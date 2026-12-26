@@ -10,16 +10,16 @@ Target budget: **`< 60 KB`** stripped binary, instant startup, zero heavy runtim
 - [x] Graceful dry-run fallback when no API key / endpoint is configured
 
 ## Milestone 2 — Agentic Tool Loop
-- [ ] 4 core tools: `read_file`, `write_file`, `run_cmd`, `compile_wg_tool`
-- [ ] Multi-step tool-calling loop with `max_steps` cap
-- [ ] Safety confirmation `[y/N]` when `safe_mode=1`
+- [x] Core tool primitives: `/read`, `/run`, `compile_wg_tool` (`nw tool new`)
+- [x] Safety confirmation `[y/N]` before `/run`
+- [ ] Full autonomous LLM tool-call JSON parser loop (`max_steps`)
 
 ## Milestone 3 — Proof-First & Token-Stingy Context
-- [ ] Auto-run `nw prove` (`make test`) after edits and feed failures back to LLM
-- [ ] Token-stingy outline context via `wangc outline --json`
-- [ ] Session persistence (`.numbawang.session`)
+- [x] Proof-first runner (`nw prove` / `/prove`) printing `NUMBAWANG!`
+- [x] Token-stingy outline context via `/outline <file.wg>` (`wangc outline --json`)
+- [x] Session persistence (`.numbawang.session`)
 
 ## Milestone 4 — TUI Polish (Dogfooding in `wterm`)
-- [ ] Streaming / spinner feedback while awaiting LLM
-- [ ] Colored diff preview on file writes
+- [x] Colored emerald/amber status & prompt UI in `nw` REPL
+- [ ] Streaming token output & spinner animation
 - [ ] Arrow-key REPL history

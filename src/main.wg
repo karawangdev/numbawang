@@ -24,6 +24,7 @@ fn print_help() -> i64 {
     print("  nw prove [cmd]         Proof-first runner (default: make test)")
     print("  nw version             Show version")
     print("  nw help                Show this help")
+    print("  REPL: /status /model /read /outline /run /tool /prove /clear /quit")
     return 0
 }
 
@@ -149,6 +150,42 @@ fn ask_llm(model: str, prompt: str) -> i64 {
     return 0
 }
 
+fn confirm_action(label: str) -> i64 {
+    let ans: str = str_trim(nw_prompt("  \x1b[38;2;251;191;36m?\x1b[0m Allow " + label + "? [y/N] "))
+    if ans == "y" || ans == "Y" || ans == "yes" { return 1 }
+    print("  \x1b[38;2;148;163;184mcancelled.\x1b[0m")
+    return 0
+}
+
+fn log_session(entry: str) -> i64 {
+    let cur: str = ""
+    if fs_exists(".numbawang.session") { cur = fs_read(".numbawang.session") }
+    fs_write(".numbawang.session", cur + entry + "\n")
+    return 0
+}
+
+fn cmd_read(path: str) -> i64 {
+    if !fs_exists(path) {
+        print("  \x1b[38;2;248;113;113mfile not found:\x1b[0m " + path)
+        return 1
+    }
+    print(fs_read(path))
+    return 0
+}
+
+fn cmd_outline(path: str) -> i64 {
+    if !fs_exists(path) {
+        print("  \x1b[38;2;248;113;113mfile not found:\x1b[0m " + path)
+        return 1
+    }
+    return nw_exec("wangc outline --json '" + path + "'")
+}
+
+fn cmd_run(cmd: str) -> i64 {
+    if confirm_action("run `" + cmd + "`") == 0 { return 1 }
+    return nw_exec(cmd)
+}
+
 fn cmd_repl() -> i64 {
     print_tui_header()
     var model: str = get_default_model()
@@ -158,6 +195,7 @@ fn cmd_repl() -> i64 {
         if str_len(line) == 0 {
             continue
         }
+        log_session("> " + line)
         if line == "/quit" || line == "/exit" || line == "quit" || line == "exit" {
             print("bye.")
             running = 0
@@ -170,12 +208,19 @@ fn cmd_repl() -> i64 {
         } else if line == "/status" {
             print("  model: " + model)
             print("  url:   " + get_api_url())
+            print("  sess:  .numbawang.session")
         } else if line == "/clear" {
             print("\x1b[2J\x1b[H")
             print_tui_header()
         } else if str_starts_with(line, "/model ") {
             model = str_trim(str_slice(line, 7, str_len(line)))
             print("  model set to: " + model)
+        } else if str_starts_with(line, "/read ") {
+            cmd_read(str_trim(str_slice(line, 6, str_len(line))))
+        } else if str_starts_with(line, "/outline ") {
+            cmd_outline(str_trim(str_slice(line, 9, str_len(line))))
+        } else if str_starts_with(line, "/run ") {
+            cmd_run(str_trim(str_slice(line, 5, str_len(line))))
         } else if line == "/tool list" {
             cmd_tool_list()
         } else if line == "/prove" {
