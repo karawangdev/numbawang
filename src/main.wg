@@ -1142,7 +1142,18 @@ fn cmd_repl() -> i64 {
     }
     print("\x1b[r\x1b[?1000l\x1b[?1006l\x1b[?1049l")
     let end_sid: str = active_session_id()
-    print("Resume this chat: \x1b[38;2;52;211;153mnw resume " + end_sid + "\x1b[0m")
+    let q_idx: i64 = time_ms() % 6
+    var quote: str = "That's NumbaWang! See you on the next round."
+    if q_idx == 0 { quote = "Hope we helped you become NumbaWang!" }
+    else if q_idx == 1 { quote = "That's NumbaWang! See you on the next round." }
+    else if q_idx == 2 { quote = "Stay sharp, stay #1 — ship it!" }
+    else if q_idx == 3 { quote = "51 KB of pure Wang, signing off." }
+    else if q_idx == 4 { quote = "Rotate the board! Catch you next session." }
+    else { quote = "Another round, another #1. Back soon!" }
+    print("")
+    print("  \x1b[48;2;12;20;18m\x1b[1;38;2;45;212;191m #\x1b[38;2;251;191;36m1 \x1b[0m \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m  \x1b[38;2;148;163;184m· " + quote + "\x1b[0m")
+    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m resume \x1b[0m \x1b[1;38;2;230;242;236mnw resume " + end_sid + "\x1b[0m")
+    print("")
     return 0
 }
 
