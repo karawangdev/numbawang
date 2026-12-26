@@ -1,0 +1,78 @@
+// NumbaWang (nw) — Ultra-light AI coding agent harness written in pure Wang (.wg).
+fn print_banner() -> i64 {
+    print("NumbaWang (nw) v0.0.1 — AI coding harness in pure Wang")
+    return 0
+}
+
+fn print_help() -> i64 {
+    print_banner()
+    print("")
+    print("Usage:")
+    print("  nw <prompt>          Run a task prompt")
+    print("  nw init              Create .numbawang config in current directory")
+    print("  nw doctor            Check wangc & environment")
+    print("  nw --version | -v    Show version")
+    print("  nw --help | -h       Show this help")
+    return 0
+}
+
+fn cmd_doctor() -> i64 {
+    print_banner()
+    let home: str = env_get("HOME")
+    if str_len(home) > 0 {
+        print("HOME:   " + home)
+    }
+    let key: str = env_get("OPENAI_API_KEY")
+    if str_len(key) > 0 {
+        print("API:    OPENAI_API_KEY set")
+    } else {
+        print("API:    OPENAI_API_KEY not set (dry-run ready)")
+    }
+    let cfg: str = ".numbawang"
+    if fs_exists(cfg) {
+        print("CONFIG: " + cfg + " found")
+    } else {
+        print("CONFIG: not initialized (run `nw init`)")
+    }
+    return 0
+}
+
+fn cmd_init() -> i64 {
+    let cfg: str = ".numbawang"
+    if fs_exists(cfg) {
+        print("Already initialized: " + cfg)
+        return 0
+    }
+    let content: str = "model=auto\nmax_steps=10\nsafe_mode=1\n"
+    fs_write(cfg, content)
+    print("Initialized " + cfg)
+    return 0
+}
+
+fn main() {
+    let pos = args_pos()
+    if len(pos) == 0 {
+        print_help()
+        return
+    }
+    let cmd: str = pos[0]
+    if cmd == "-h" || cmd == "--help" || cmd == "help" {
+        print_help()
+        return
+    }
+    if cmd == "-v" || cmd == "--version" || cmd == "version" {
+        print("nw 0.0.1 (NumbaWang)")
+        return
+    }
+    if cmd == "doctor" {
+        cmd_doctor()
+        return
+    }
+    if cmd == "init" {
+        cmd_init()
+        return
+    }
+    print_banner()
+    print("Prompt: " + cmd)
+    print("Status: scaffold ready (connect LLM provider in next milestone)")
+}
