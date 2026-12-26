@@ -743,7 +743,7 @@ fn render_home_screen(cols: i64, rows: i64, sid: str, mode_str: str, model: str,
     let wm: str = "NumbaWang · \"That's NumbaWang!\""
     var wpad: i64 = (cols - str_len(wm)) / 2
     if wpad < 2 { wpad = 2 }
-    print("\x1b[" + i64_to_str(mid_r + 7) + ";1H" + str_repeat(" ", wpad) + "\x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m \x1b[38;2;100;116;139m· \"That's NumbaWang!\"\x1b[0m")
+    print("\x1b[" + i64_to_str(mid_r + 8) + ";1H" + str_repeat(" ", wpad) + "\x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m \x1b[38;2;100;116;139m· \"That's NumbaWang!\"\x1b[0m")
 
     var cwidth: i64 = 64
     if cols - 6 < cwidth { cwidth = cols - 6 }
@@ -752,7 +752,7 @@ fn render_home_screen(cols: i64, rows: i64, sid: str, mode_str: str, model: str,
     if cpad < 2 { cpad = 2 }
     let cp: str = str_repeat(" ", cpad)
     let bg_fill: str = str_repeat(" ", cwidth)
-    let r_c1: i64 = mid_r + 9
+    let r_c1: i64 = mid_r + 10
     let r_in: i64 = r_c1 + 1
     let r_c3: i64 = r_in + 1
     let r_pills: i64 = r_c3 + 2
