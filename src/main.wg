@@ -77,12 +77,13 @@ fn read_cfg(key: str, fallback: str) -> str {
     let raw: str = fs_read(p)
     let prefix: str = key + "="
     let lines: [str] = str_split(raw, "\n")
+    var out: str = fallback
     for line in lines {
         if str_starts_with(line, prefix) {
-            return str_trim(str_slice(line, str_len(prefix), str_len(line)))
+            out = str_trim(str_slice(line, str_len(prefix), str_len(line)))
         }
     }
-    return fallback
+    return out
 }
 
 fn cmd_doctor() -> i64 {
@@ -447,7 +448,8 @@ fn cmd_repl() -> i64 {
         if cols < 40 { cols = 80 }
         let rule: str = str_repeat("─", cols)
         let mode_str: str = read_cfg("mode", "ask")
-        let status_r: str = model + " · " + mode_str + " · pure Wang"
+        let effort_str: str = read_cfg("effort", "medium")
+        let status_r: str = model + " · " + mode_str + " · " + effort_str + " · pure Wang"
         let gap: i64 = cols - 22 - str_len(status_r)
         if gap < 2 { gap = 2 }
         print("\x1b[38;2;31;47;42m" + rule + "\x1b[0m")
@@ -477,6 +479,40 @@ fn cmd_repl() -> i64 {
             print("  Checking local Ollama (http://localhost:11434/api/tags)...")
             let rc: i64 = proc_system("curl -sf --max-time 2 http://localhost:11434/api/tags | python3 -c \"import json,sys; ms=json.load(sys.stdin).get('models',[]); print('\\n'.join('  - '+m['name'] for m in ms) if ms else '  (no models installed)')\"")
             if rc != 0 { print("  (Ollama not running on localhost:11434)") }
+        } else if line == "/mode" {
+            let cur_m: str = read_cfg("mode", "ask")
+            var nm: str = "ask"
+            if cur_m == "ask" { nm = "auto-edit" }
+            else if cur_m == "auto-edit" { nm = "yolo" }
+            let p: str = config_path()
+            fs_mkdir(config_dir())
+            let old: str = ""
+            if fs_exists(p) { old = fs_read(p) }
+            fs_write(p, old + "mode=" + nm + "\n")
+            print("  \x1b[38;2;52;211;153mMode:\x1b[0m " + nm)
+        } else if line == "/effort" {
+            let cur_e: str = read_cfg("effort", "medium")
+            var ne: str = "low"
+            if cur_e == "low" { ne = "medium" }
+            else if cur_e == "medium" { ne = "high" }
+            let p: str = config_path()
+            fs_mkdir(config_dir())
+            let old: str = ""
+            if fs_exists(p) { old = fs_read(p) }
+            fs_write(p, old + "effort=" + ne + "\n")
+            print("  \x1b[38;2;52;211;153mEffort:\x1b[0m " + ne)
+        } else if str_starts_with(line, "/effort ") {
+            let ne: str = str_trim(str_slice(line, 8, str_len(line)))
+            if ne == "low" || ne == "medium" || ne == "high" {
+                let p: str = config_path()
+                fs_mkdir(config_dir())
+                let old: str = ""
+                if fs_exists(p) { old = fs_read(p) }
+                fs_write(p, old + "effort=" + ne + "\n")
+                print("  \x1b[38;2;52;211;153mEffort set to:\x1b[0m " + ne)
+            } else {
+                print("  Usage: /effort low | medium | high")
+            }
         } else if str_starts_with(line, "/mode ") {
             let nm: str = str_trim(str_slice(line, 6, str_len(line)))
             if nm == "ask" || nm == "auto-edit" || nm == "yolo" {
