@@ -222,11 +222,13 @@ fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
             let el_ms: i64 = time_ms() - t_sp
             let el_s: i64 = el_ms / 1000
             let el_d: i64 = (el_ms % 1000) / 100
-            print("\x1b[s\x1b[" + i64_to_str(sp_row) + ";1H\x1b[2K  \x1b[48;2;20;36;31m\x1b[38;2;251;191;36m #" + i64_to_str(num) + " \x1b[0m \x1b[38;2;52;211;153mthinking\x1b[0m \x1b[38;2;100;116;139m· copilot · " + model + " · " + i64_to_str(el_s) + "." + i64_to_str(el_d) + "s\x1b[0m\x1b[u")
+            let sp_line: str = "\x1b[s\x1b[" + i64_to_str(sp_row) + ";1H\x1b[2K  \x1b[48;2;20;36;31m\x1b[38;2;251;191;36m #" + i64_to_str(num) + " \x1b[0m \x1b[38;2;52;211;153mthinking\x1b[0m \x1b[38;2;100;116;139m· copilot · " + model + " · " + i64_to_str(el_s) + "." + i64_to_str(el_d) + "s\x1b[0m\x1b[u"
+            proc_system("printf '%s' " + shell_quote(sp_line) + " >/dev/tty 2>/dev/null")
             sleep_ms(160)
             tick = tick + 1
         }
-        print("\x1b[s\x1b[" + i64_to_str(sp_row) + ";1H\x1b[2K\x1b[u")
+        let sp_clr: str = "\x1b[s\x1b[" + i64_to_str(sp_row) + ";1H\x1b[2K\x1b[u"
+        proc_system("printf '%s' " + shell_quote(sp_clr) + " >/dev/tty 2>/dev/null")
         if fs_exists(out_p) { resp = fs_read(out_p) }
         fs_remove(body_p)
         fs_remove(out_p)
