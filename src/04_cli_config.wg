@@ -481,12 +481,11 @@ fn ask_llm(model: str, prompt: str) -> i64 {
                     let d: str = str_trim(str_slice(bt, 9, str_len(bt)))
                     if str_len(d) == 0 { d = "." }
                     print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m list \x1b[0m \x1b[38;2;148;163;184m" + cap_output(d, 56) + "\x1b[0m")
-                    let files: [str] = fs_find_files(d)
                     var flist: str = ""
-                    var fi: i64 = 0
-                    while fi < len(files) && fi < 80 {
-                        flist = flist + files[fi] + "\n"
-                        fi = fi + 1
+                    if d == "/" {
+                        flist = proc_capture("ls -1A / 2>/dev/null | head -n 80")
+                    } else {
+                        flist = proc_capture("find " + shell_quote(d) + " -maxdepth 2 -not -path '*/.git/*' -not -path '*/node_modules/*' 2>/dev/null | head -n 80")
                     }
                     if str_len(batch_out) > 0 { batch_out = batch_out + "\n\n" }
                     batch_out = batch_out + "LIST_DIR " + d + ":\n" + cap_output(flist, 2000)
