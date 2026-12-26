@@ -778,23 +778,41 @@ fn get_copilot_session_token(gh_token: str) -> str {
 
 fn cmd_copilot_login() -> i64 {
     let client_id: str = "Iv1.b507a08c87ecfe98"
-    print("")
-    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m copilot \x1b[0m \x1b[1;38;2;230;242;236mGitHub OAuth Device Login\x1b[0m")
+    let cols: i64 = term_width()
+    if cols < 40 { cols = 80 }
+    let rows: i64 = term_height()
+    var mw: i64 = 58
+    if cols - 6 < mw { mw = cols - 6 }
+    if mw < 38 { mw = 38 }
+    var mpad: i64 = (cols - mw) / 2
+    if mpad < 2 { mpad = 2 }
+    let mp: str = str_repeat(" ", mpad)
+    let bg: str = str_repeat(" ", mw)
+    var r: i64 = (rows / 2) - 4
+    if r < 3 { r = 3 }
+
     let dresp: str = proc_capture("curl -sS --max-time 15 -X POST https://github.com/login/device/code -H 'Accept: application/json' -H 'Content-Type: application/x-www-form-urlencoded' -d 'client_id=" + client_id + "&scope=read:user' 2>&1")
     let dev_code: str = json_get(dresp, "device_code")
     let user_code: str = json_get(dresp, "user_code")
     let verify_url: str = json_get(dresp, "verification_uri")
     if str_len(verify_url) == 0 { verify_url = "https://github.com/login/device" }
     if str_len(dev_code) == 0 || str_len(user_code) == 0 {
-        print("  \x1b[38;2;248;113;113m✗\x1b[0m Gagal meminta device code dari GitHub.")
-        print("  \x1b[38;2;148;163;184m" + cap_output(dresp, 240) + "\x1b[0m")
+        show_error_modal("GitHub Copilot Login Failed", "Could not request device code from GitHub.", "Check internet connection and retry /copilot.")
         return 1
     }
     proc_system("printf '%s' " + shell_quote(user_code) + " | pbcopy 2>/dev/null || true")
-    print("")
-    print("  1. Buka: \x1b[1;38;2;45;212;191m" + verify_url + "\x1b[0m")
-    print("  2. Masukkan kode: \x1b[48;2;38;30;14m\x1b[1;38;2;251;191;36m " + user_code + " \x1b[0m  \x1b[38;2;100;116;139m(copied to clipboard)\x1b[0m")
-    print("")
+    var frame: str = "\x1b[?2026h\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mGitHub Copilot OAuth\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 1) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;148;163;184m1. Open:  \x1b[1;38;2;45;212;191m" + verify_url + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 3) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 3) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;148;163;184m2. Code:  \x1b[48;2;38;30;14m\x1b[1;38;2;251;191;36m " + user_code + " \x1b[0m\x1b[48;2;12;20;18m  \x1b[38;2;100;116;139m(copied)\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 4) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 5) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 5) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184mOpening browser...\x1b[0m"
+    print(frame + "\x1b[?2026l")
     proc_system("(command -v open >/dev/null 2>&1 && open " + shell_quote(verify_url) + " >/dev/null 2>&1) || true")
     var interval: i64 = 5
     let iv_s: str = json_get(dresp, "interval")
@@ -803,7 +821,7 @@ fn cmd_copilot_login() -> i64 {
     var gh_token: str = ""
     while attempts < 36 {
         attempts = attempts + 1
-        print("  \x1b[38;2;148;163;184mMenunggu otorisasi GitHub... (" + i64_to_str(attempts) + "/36)\x1b[0m")
+        print("\x1b[" + i64_to_str(r + 5) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[" + i64_to_str(r + 5) + ";" + i64_to_str(mpad + 3) + "H\x1b[38;2;148;163;184mWaiting for GitHub authorization... (" + i64_to_str(attempts) + "/36)\x1b[0m")
         sleep_ms(interval * 1000)
         let tresp: str = proc_capture("curl -sS --max-time 15 -X POST https://github.com/login/oauth/access_token -H 'Accept: application/json' -H 'Content-Type: application/x-www-form-urlencoded' -d 'client_id=" + client_id + "&device_code=" + dev_code + "&grant_type=urn:ietf:params:oauth:grant-type:device_code' 2>/dev/null")
         let atok: str = json_get(tresp, "access_token")
@@ -815,17 +833,21 @@ fn cmd_copilot_login() -> i64 {
         if err == "slow_down" {
             interval = interval + 2
         } else if err == "expired_token" || err == "access_denied" {
-            print("  \x1b[38;2;248;113;113m✗\x1b[0m Login dibatalkan / expired (" + err + ").")
+            print("\x1b[0m\x1b[2J\x1b[H")
+            show_error_modal("GitHub Login Cancelled", "Authorization failed or expired: " + err, "Run /copilot to try again.")
             return 1
         }
     }
     if str_len(gh_token) == 0 {
-        print("  \x1b[38;2;248;113;113m✗\x1b[0m Timeout menunggu otorisasi GitHub.")
+        print("\x1b[0m\x1b[2J\x1b[H")
+        show_error_modal("GitHub Login Timeout", "Timed out waiting for GitHub authorization.", "Run /copilot to try again.")
         return 1
     }
+    print("\x1b[" + i64_to_str(r + 5) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[" + i64_to_str(r + 5) + ";" + i64_to_str(mpad + 3) + "H\x1b[38;2;52;211;153mVerifying Copilot token & fetching models...\x1b[0m")
     let ctok: str = get_copilot_session_token(gh_token)
     if str_len(ctok) == 0 {
-        print("  \x1b[38;2;251;191;36m!\x1b[0m Login GitHub berhasil, tetapi token Copilot tidak tersedia (pastikan Copilot aktif di akunmu).")
+        print("\x1b[0m\x1b[2J\x1b[H")
+        show_error_modal("Copilot Not Active", "GitHub login succeeded, but no Copilot token returned.", "Verify your GitHub account has Copilot enabled.")
         return 1
     }
     let cur_mode: str = read_cfg("mode", "ask")
@@ -842,14 +864,15 @@ fn cmd_copilot_login() -> i64 {
                 def_model = str_trim(mparts[0])
             }
         }
-        print("  \x1b[38;2;52;211;153m→\x1b[0m Auto-fetched models from Copilot: \x1b[38;2;148;163;184m" + cap_output(models_csv, 90) + "\x1b[0m")
     }
     let prof_body: str = "provider=copilot\napi_url=https://api.githubcopilot.com/chat/completions\nmodel=" + def_model + "\nmodels=" + models_csv + "\napi_key=" + gh_token + "\nmode=" + cur_mode + "\neffort=" + cur_eff + "\nmax_steps=10\nsafe_mode=1\n"
     fs_mkdir(config_dir())
     fs_mkdir(config_dir() + "/profiles")
     fs_write(config_dir() + "/profiles/copilot", prof_body)
     fs_write(config_path(), prof_body)
-    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m \x1b[1;38;2;230;242;236mGitHub Copilot aktif!\x1b[0m  (default: " + def_model + " · saved to profiles/copilot)")
+    print("\x1b[" + i64_to_str(r + 5) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[" + i64_to_str(r + 5) + ";" + i64_to_str(mpad + 3) + "H\x1b[1;38;2;52;211;153mConnected!\x1b[0m\x1b[48;2;20;36;31m \x1b[38;2;230;242;236mdefault: " + def_model + "\x1b[0m")
+    sleep_ms(1200)
+    print("\x1b[0m\x1b[2J\x1b[H")
     return 0
 }
 

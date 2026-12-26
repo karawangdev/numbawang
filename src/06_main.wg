@@ -237,6 +237,10 @@ fn cmd_repl(is_resume: i64) -> i64 {
             print("\x1b[0m\x1b[?1000h\x1b[?1006h")
             model = get_default_model()
             if str_len(model) == 0 { model = "unconfigured" }
+            if home_mode == 0 {
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                replay_session_viewport(active_session_id(), cols, rows, model, 0)
+            }
         } else if line == "/setup" {
             print("\x1b[?1000l\x1b[?1006l")
             cmd_setup()
