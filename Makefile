@@ -1,7 +1,7 @@
 WANGC ?= wangc
 BIN ?= nw
 
-.PHONY: all build test install clean
+.PHONY: all build test e2e install clean
 
 all: build
 
@@ -15,8 +15,12 @@ build:
 test: build
 	bash tests/smoke.sh
 
+e2e: build
+	python3 tests/e2e_pty.py
+
 install: build
-	cp $(BIN) $(HOME)/.local/bin/$(BIN)
+	cp -f $(BIN) $(HOME)/.local/bin/$(BIN)
+	command -v codesign >/dev/null 2>&1 && codesign --force --sign - $(HOME)/.local/bin/$(BIN) || true
 
 clean:
 	rm -f $(BIN)
