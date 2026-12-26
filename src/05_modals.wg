@@ -531,7 +531,7 @@ fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
 fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_off: i64) -> i64 {
     let sf: str = session_file(sid)
     if !fs_exists(sf) { return 0 }
-    let cache_key: str = sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model
+    let cache_key: str = "v2:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model
     var buf: str = ""
     if fs_exists("/tmp/nw_vp.key") && fs_exists("/tmp/nw_vp.txt") && str_trim(fs_read("/tmp/nw_vp.key")) == cache_key {
         buf = fs_read("/tmp/nw_vp.txt")
