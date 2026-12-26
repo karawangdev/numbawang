@@ -4,9 +4,50 @@
 //   2. Proof-first loop (`nw prove`) enforcing test pass before claiming done.
 //   3. Zero-bloat 100% pure Wang binary, instant startup (zero C shim).
 
+fn sessions_dir() -> str {
+    return ".numbawang/sessions"
+}
+
+fn session_file(sid: str) -> str {
+    return sessions_dir() + "/" + sid + ".jsonl"
+}
+
+fn set_active_session(sid: str) -> i64 {
+    fs_mkdir(".numbawang")
+    fs_mkdir(sessions_dir())
+    fs_write(".numbawang/current", sid)
+    return 0
+}
+
+fn active_session_id() -> str {
+    if fs_exists(".numbawang/current") {
+        let s: str = str_trim(fs_read(".numbawang/current"))
+        if str_len(s) > 0 { return s }
+    }
+    return "nw-1"
+}
+
+fn new_session_id() -> str {
+    fs_mkdir(".numbawang")
+    fs_mkdir(sessions_dir())
+    var seq: i64 = 1
+    if fs_exists(".numbawang/seq") {
+        let raw: str = str_trim(fs_read(".numbawang/seq"))
+        if str_is_i64(raw) {
+            seq = str_to_i64(raw) + 1
+        }
+    }
+    fs_write(".numbawang/seq", i64_to_str(seq))
+    let sid: str = "nw-" + i64_to_str(seq)
+    set_active_session(sid)
+    return sid
+}
+
 fn llm_chat(url: str, api_key: str, model: str, prompt: str) -> str {
     fs_mkdir(".numbawang")
-    let sess: str = ".numbawang/session.jsonl"
+    fs_mkdir(sessions_dir())
+    let sid: str = active_session_id()
+    let sess: str = session_file(sid)
     let user_line: str = "{\"role\":\"user\",\"content\":\"" + json_escape(prompt) + "\"}\n"
     let prev: str = ""
     if fs_exists(sess) { prev = fs_read(sess) }
@@ -593,15 +634,30 @@ fn cmd_repl() -> i64 {
             } else {
                 print("  Usage: /mode ask | auto-edit | yolo")
             }
+        } else if line == "/new" {
+            let sid: str = new_session_id()
+            print("  \x1b[38;2;52;211;153mNew session:\x1b[0m " + sid)
         } else if line == "/sessions" {
-            if fs_exists(".numbawang/session.jsonl") {
-                proc_system("wc -l .numbawang/session.jsonl")
+            let cur_sid: str = active_session_id()
+            print("  \x1b[1;38;2;52;211;153mSaved sessions\x1b[0m (active: " + cur_sid + "):")
+            if fs_exists(sessions_dir()) {
+                proc_system("for f in .numbawang/sessions/*.jsonl; do [ -f \"$f\" ] && echo \"    $(basename \"$f\" .jsonl)  ($(wc -l < \"$f\" | tr -d ' ') msgs)\"; done")
             } else {
-                print("  (no saved session yet)")
+                print("    (no saved sessions yet)")
+            }
+            print("  resume: /resume <id>  or  nw resume <id>")
+        } else if str_starts_with(line, "/resume ") {
+            let tid: str = str_trim(str_slice(line, 8, str_len(line)))
+            if fs_exists(session_file(tid)) {
+                set_active_session(tid)
+                print("  \x1b[38;2;52;211;153mResumed session:\x1b[0m " + tid)
+            } else {
+                print("  \x1b[38;2;248;113;113mSession not found:\x1b[0m " + tid)
             }
         } else if line == "/compact" {
-            if fs_exists(".numbawang/session.jsonl") {
-                proc_system("tail -n 12 .numbawang/session.jsonl > /tmp/nw_s.tmp && mv /tmp/nw_s.tmp .numbawang/session.jsonl")
+            let sess_p: str = session_file(active_session_id())
+            if fs_exists(sess_p) {
+                proc_system("tail -n 12 '" + sess_p + "' > /tmp/nw_s.tmp && mv /tmp/nw_s.tmp '" + sess_p + "'")
                 print("  \x1b[38;2;52;211;153mCompacted\x1b[0m session to last 12 messages.")
             } else {
                 print("  (nothing to compact)")
@@ -609,7 +665,7 @@ fn cmd_repl() -> i64 {
         } else if line == "/status" {
             print("  model: " + model)
             print("  url:   " + get_api_url())
-            print("  sess:  .numbawang.session")
+            print("  sess:  " + active_session_id())
         } else if line == "/clear" {
             print("\x1b[2J\x1b[H")
             print_tui_header()
@@ -640,16 +696,32 @@ fn cmd_repl() -> i64 {
         }
     }
     print("\x1b[?1000l\x1b[?1006l\x1b[?1049l")
+    let end_sid: str = active_session_id()
+    if fs_exists(session_file(end_sid)) {
+        print("Resume this chat: \x1b[38;2;52;211;153mnw resume " + end_sid + "\x1b[0m")
+    }
     return 0
 }
 
 fn main() {
     let pos = args_pos()
     if len(pos) == 0 {
+        if !fs_exists(".numbawang/current") {
+            new_session_id()
+        }
         cmd_repl()
         return
     }
     let cmd: str = pos[0]
+    if cmd == "resume" || cmd == "-r" {
+        if len(pos) >= 2 && fs_exists(session_file(pos[1])) {
+            set_active_session(pos[1])
+            cmd_repl()
+            return
+        }
+        print("Usage: nw resume <id>  (e.g. nw resume nw-1)")
+        return
+    }
     if cmd == "help" {
         print_help()
         return
