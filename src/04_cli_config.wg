@@ -675,22 +675,48 @@ fn save_undo_snapshot(path: str) -> i64 {
     if !fs_exists(path) { return 0 }
     let udir: str = config_dir() + "/undo"
     fs_mkdir(udir)
-    fs_write(udir + "/last.path", path)
-    fs_write(udir + "/last.bak", fs_read(path))
+    var top: i64 = 0
+    let cf: str = udir + "/stack.top"
+    if fs_exists(cf) {
+        let ts: str = str_trim(fs_read(cf))
+        if str_is_i64(ts) { top = str_to_i64(ts) }
+    }
+    top = top + 1
+    if top > 20 { top = 1 }
+    let idx_s: str = i64_to_str(top)
+    fs_write(udir + "/s_" + idx_s + ".path", path)
+    fs_write(udir + "/s_" + idx_s + ".bak", fs_read(path))
+    fs_write(cf, idx_s)
     return 1
 }
 
 fn cmd_rewind() -> i64 {
     let udir: str = config_dir() + "/undo"
-    let pf: str = udir + "/last.path"
-    let bf: str = udir + "/last.bak"
-    if !fs_exists(pf) || !fs_exists(bf) {
-        print("  \x1b[38;2;148;163;184m(no snapshot to rewind yet)\x1b[0m")
-        return 0
+    let cf: str = udir + "/stack.top"
+    var top: i64 = 0
+    if fs_exists(cf) {
+        let ts: str = str_trim(fs_read(cf))
+        if str_is_i64(ts) { top = str_to_i64(ts) }
     }
-    let target: str = str_trim(fs_read(pf))
-    fs_write(target, fs_read(bf))
-    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m rewind \x1b[0m restored \x1b[1;38;2;230;242;236m" + target + "\x1b[0m")
+    while top > 0 {
+        let idx_s: str = i64_to_str(top)
+        let pf: str = udir + "/s_" + idx_s + ".path"
+        let bf: str = udir + "/s_" + idx_s + ".bak"
+        if fs_exists(pf) && fs_exists(bf) {
+            let target: str = str_trim(fs_read(pf))
+            fs_write(target, fs_read(bf))
+            fs_remove(pf)
+            fs_remove(bf)
+            let next_top: i64 = top - 1
+            fs_write(cf, i64_to_str(next_top))
+            let msg: str = "rewound " + target + " (" + i64_to_str(next_top) + " left)"
+            print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m rewind \x1b[0m " + msg)
+            log_zero_tok("/rewind", msg)
+            return 0
+        }
+        top = top - 1
+    }
+    print("  \x1b[38;2;148;163;184m(no snapshot to rewind yet)\x1b[0m")
     return 0
 }
 
