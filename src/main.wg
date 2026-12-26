@@ -1289,6 +1289,7 @@ fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_of
 }
 
 fn cmd_repl(is_resume: i64) -> i64 {
+    proc_system("stty -echo < /dev/tty 2>/dev/null")
     print("\x1b[?1049h\x1b[?1000h\x1b[?1006h\x1b[2J\x1b[H")
     let init_rows: i64 = term_height()
     let cached_branch: str = str_trim(proc_capture("git branch --show-current 2>/dev/null"))
@@ -1617,6 +1618,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             ask_llm(model, line)
         }
     }
+    proc_system("stty echo < /dev/tty 2>/dev/null")
     print("\x1b[r\x1b[?1000l\x1b[?1006l\x1b[?1049l")
     let end_sid: str = active_session_id()
     let q_idx: i64 = time_ms() % 6
