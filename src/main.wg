@@ -971,6 +971,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             in_col = (packed % 1000) + 3
             pill_row = r_in + 3
         } else {
+            print("\x1b[s")
             let branch: str = str_trim(proc_capture("git branch --show-current 2>/dev/null"))
             let sid_str: str = active_session_id()
             var p_dot: str = "\x1b[38;2;52;211;153m●\x1b[0m"
@@ -1046,6 +1047,8 @@ fn cmd_repl(is_resume: i64) -> i64 {
             if rc_top < 4 { rc_top = 4 }
             print("\x1b[2;" + i64_to_str(rc_top) + "r")
             print("\x1b[2;1H")
+        } else {
+            print("\x1b[u")
         }
         print("")
         var up_pad: i64 = cols - str_len(line) - 9
