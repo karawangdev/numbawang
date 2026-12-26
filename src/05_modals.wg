@@ -733,7 +733,7 @@ fn cmd_memory_modal() -> i64 {
         let bg: str = str_repeat(" ", mw)
         var r: i64 = (rows / 2) - 6
         if r < 2 { r = 2 }
-        var frame: str = "\x1b[?2026h"
+        var frame: str = "\x1b[?2026h\x1b[0m\x1b[2J\x1b[H"
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
         frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mMemory (auto-learned)\x1b[0m"
         frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m"
@@ -771,6 +771,7 @@ fn cmd_memory_modal() -> i64 {
             if str_len(nr) > 0 { save_memory_rule(nr) }
         }
     }
+    print("\x1b[0m\x1b[2J\x1b[H")
     return 0
 }
 
@@ -794,7 +795,7 @@ fn cmd_skills_modal() -> i64 {
         let bg: str = str_repeat(" ", mw)
         var r: i64 = (rows / 2) - 8
         if r < 2 { r = 2 }
-        var frame: str = "\x1b[?2026h"
+        var frame: str = "\x1b[?2026h\x1b[0m\x1b[2J\x1b[H"
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
         frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mSkills (SKILL.md)\x1b[0m"
         frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m"
@@ -819,7 +820,7 @@ fn cmd_skills_modal() -> i64 {
             i = i + 1
         }
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
-        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m1..9 toggle active  ·  q close\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m1..15 toggle active  ·  q close\x1b[0m"
         r = r + 1
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
         print(frame + "\x1b[?2026l")
@@ -848,14 +849,11 @@ fn cmd_skills_modal() -> i64 {
                     if str_len(new_list) > 0 { new_list = new_list + "," }
                     new_list = new_list + target
                 }
-                let p: str = config_path()
-                fs_mkdir(config_dir())
-                var old: str = ""
-                if fs_exists(p) { old = fs_read(p) }
-                fs_write(p, old + "skills=" + new_list + "\n")
+                set_cfg("skills", new_list)
             }
         }
     }
+    print("\x1b[0m\x1b[2J\x1b[H")
     return 0
 }
 
@@ -996,8 +994,8 @@ fn cmd_sessions_modal() -> i64 {
                 set_active_session(str_trim(parts[idx]))
                 done = 1
             }
-        } else if str_starts_with(act, "d ") && str_len(listing) > 0 {
-            let num: str = str_trim(str_slice(act, 2, str_len(act)))
+        } else if (str_starts_with(act, "d ") || (str_starts_with(act, "d") && str_len(act) >= 2 && str_is_i64(str_slice(act, 1, str_len(act))))) && str_len(listing) > 0 {
+            var num: str = str_trim(str_slice(act, 1, str_len(act)))
             if str_is_i64(num) {
                 let parts: [str] = str_split(listing, "\n")
                 let idx: i64 = str_to_i64(num) - 1
@@ -1005,11 +1003,13 @@ fn cmd_sessions_modal() -> i64 {
                     let target: str = str_trim(parts[idx])
                     if confirm_action("delete session `" + target + "`") == 1 {
                         fs_remove(session_file(target))
+                        if target == cur_s { new_session_id() }
                     }
                 }
             }
         }
     }
+    print("\x1b[0m\x1b[2J\x1b[H")
     return 0
 }
 
