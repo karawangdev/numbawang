@@ -302,6 +302,10 @@ fn cmd_repl() -> i64 {
             cmd_setup()
             model = get_default_model()
             if str_len(model) == 0 { model = "unconfigured" }
+        } else if line == "/models" {
+            print("  Checking local Ollama (http://localhost:11434/api/tags)...")
+            let rc: i64 = nw_exec("curl -sf --max-time 2 http://localhost:11434/api/tags | python3 -c \"import json,sys; ms=json.load(sys.stdin).get('models',[]); print('\\n'.join('  - '+m['name'] for m in ms) if ms else '  (no models installed)')\"")
+            if rc != 0 { print("  (Ollama not running on localhost:11434)") }
         } else if line == "/status" {
             print("  model: " + model)
             print("  url:   " + get_api_url())

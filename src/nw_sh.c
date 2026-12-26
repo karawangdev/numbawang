@@ -33,13 +33,46 @@ static void write_json_escaped(FILE *f, const char *s) {
 }
 
 const char *nw_llm_chat(const char *url, const char *api_key, const char *model, const char *prompt) {
+    (void)system("mkdir -p .numbawang");
+    FILE *hist = fopen(".numbawang/session.jsonl", "a");
+    if (hist) {
+        fputs("{\"role\":\"user\",\"content\":", hist);
+        write_json_escaped(hist, prompt ? prompt : "");
+        fputs("}\n", hist);
+        fclose(hist);
+    }
+
     FILE *req = fopen("/tmp/nw_req.json", "w");
     if (!req) return "error: cannot open /tmp/nw_req.json";
     fputs("{\"model\":", req);
-    write_json_escaped(req, model ? model : "gpt-4o-mini");
-    fputs(",\"messages\":[{\"role\":\"user\",\"content\":", req);
-    write_json_escaped(req, prompt ? prompt : "");
-    fputs("}]}", req);
+    write_json_escaped(req, model ? model : "");
+    fputs(",\"messages\":[", req);
+    int first = 1;
+    FILE *ag = fopen("AGENTS.md", "r");
+    if (ag) {
+        char buf[4096];
+        size_t nr = fread(buf, 1, sizeof(buf) - 1, ag);
+        buf[nr] = '\0';
+        fclose(ag);
+        fputs("{\"role\":\"system\",\"content\":", req);
+        write_json_escaped(req, buf);
+        fputs("}", req);
+        first = 0;
+    }
+    FILE *hf = fopen(".numbawang/session.jsonl", "r");
+    if (hf) {
+        char line[8192];
+        while (fgets(line, sizeof(line), hf)) {
+            size_t ln = strlen(line);
+            while (ln > 0 && (line[ln - 1] == '\n' || line[ln - 1] == '\r')) line[--ln] = '\0';
+            if (ln == 0) continue;
+            if (!first) fputc(',', req);
+            fputs(line, req);
+            first = 0;
+        }
+        fclose(hf);
+    }
+    fputs("]}", req);
     fclose(req);
 
     char cmd[1024];
@@ -72,5 +105,13 @@ const char *nw_llm_chat(const char *url, const char *api_key, const char *model,
     g_reply[nr] = '\0';
     pclose(pp);
     while (nr > 0 && (g_reply[nr - 1] == '\n' || g_reply[nr - 1] == '\r')) g_reply[--nr] = '\0';
+
+    hist = fopen(".numbawang/session.jsonl", "a");
+    if (hist) {
+        fputs("{\"role\":\"assistant\",\"content\":", hist);
+        write_json_escaped(hist, g_reply);
+        fputs("}\n", hist);
+        fclose(hist);
+    }
     return g_reply;
 }

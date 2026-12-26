@@ -18,12 +18,12 @@ Remove hardcoded `gpt-4o-mini` fallback and make switching providers effortless.
 - [x] Persistent config file (`~/.config/numbawang/config`) storing `provider`, `api_url`, `model`, `max_steps`, `safe_mode`.
 - [x] Interactive **`/setup`** wizard (OpenAI, OpenRouter, Groq, Ollama local, Custom URL).
 - [x] Honest unconfigured state: show `unconfigured — run /setup` instead of guessing `gpt-4o-mini`.
-- [ ] Auto-detect running local **Ollama** (`http://localhost:11434/api/tags`) and list installed models.
-- [ ] **`/models`** command to fetch & pick available models from the active provider API.
+- [x] Auto-detect running local **Ollama** (`http://localhost:11434/api/tags`) and list installed models.
+- [x] **`/models`** command to fetch & list installed models from local Ollama.
 
 ## Phase 2 — Real Multi-Turn Conversation & Resumable Sessions
-- [ ] Send full `messages[]` array (`system`, `user`, `assistant`, `tool`) to the LLM instead of single-shot prompts.
-- [ ] Store full structured conversation history in `.numbawang/sessions/<id>.jsonl` (JSONL per session).
+- [x] Send full `messages[]` array (`system` from `AGENTS.md`, `user`, `assistant`) to the LLM instead of single-shot prompts.
+- [x] Store full structured conversation history in `.numbawang/session.jsonl` (auto-resumed across runs).
 - [ ] **`nw --resume`** / **`/resume`** to continue previous conversations.
 - [ ] **`/sessions`** to list, rename, or delete saved sessions.
 - [ ] **`/compact`** command to summarize older messages when context grows large.
