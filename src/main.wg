@@ -112,16 +112,39 @@ fn wrap_words(s: str, max_w: i64) -> str {
     return out
 }
 
+fn highlight_code_line(ln: str) -> str {
+    let t: str = str_trim(ln)
+    if str_starts_with(t, "//") || str_starts_with(t, "# ") {
+        return "\x1b[38;2;100;116;139m" + ln
+    }
+    if str_starts_with(t, "#include") || str_starts_with(t, "#define") {
+        return "\x1b[38;2;251;191;36m" + ln
+    }
+    var out: str = ln
+    let kws: str = "return,using,namespace,include,for,while,if,else,int,long,void,bool,char,float,double,const,let,var,fn,def,class,import,from,cout,cin,endl,true,false,std"
+    let klist: [str] = str_split(kws, ",")
+    for kw in klist {
+        out = str_replace(out, kw + " ", "\x1b[38;2;52;211;153m" + kw + "\x1b[38;2;230;242;236m ")
+        out = str_replace(out, " " + kw + ";", " \x1b[38;2;52;211;153m" + kw + "\x1b[38;2;230;242;236m;")
+        out = str_replace(out, " " + kw + "(", " \x1b[38;2;52;211;153m" + kw + "\x1b[38;2;230;242;236m(")
+    }
+    return "\x1b[38;2;230;242;236m" + out
+}
+
 fn format_response(content: str) -> str {
     var cols: i64 = term_width()
     if cols < 40 { cols = 80 }
     var max_w: i64 = cols - 12
     if max_w > 76 { max_w = 76 }
     if max_w < 28 { max_w = 28 }
-    var out: str = str_replace(content, "\\n", "\n")
+    var out: str = content
+    out = str_replace(out, "\\\\n", "\n")
+    out = str_replace(out, "\\n", "\n")
+    out = str_replace(out, "\\\\\"", "\"")
     out = str_replace(out, "\\\"", "\"")
     out = str_replace(out, "\\t", "  ")
     out = str_replace(out, "\\\\", "\\")
+    out = str_replace(out, "\\\n", "\n")
     let olines: [str] = str_split(out, "\n")
     var pretty: str = ""
     var in_code: i64 = 0
@@ -129,6 +152,9 @@ fn format_response(content: str) -> str {
     if code_w < 36 { code_w = 36 }
     for ol in olines {
         var ln: str = ol
+        if str_ends_with(ln, "\\") {
+            ln = str_slice(ln, 0, str_len(ln) - 1)
+        }
         if str_starts_with(str_trim(ln), "```") {
             if in_code == 0 {
                 in_code = 1
@@ -147,8 +173,9 @@ fn format_response(content: str) -> str {
         } else if in_code == 1 {
             var pad_n: i64 = code_w - 2 - str_len(ln)
             if pad_n < 0 { pad_n = 0 }
+            let hl: str = highlight_code_line(ln)
             if str_len(pretty) > 0 { pretty = pretty + "\n" }
-            pretty = pretty + "  \x1b[48;2;12;20;18m\x1b[38;2;45;212;191m  " + ln + str_repeat(" ", pad_n) + "\x1b[0m"
+            pretty = pretty + "  \x1b[48;2;12;20;18m  " + hl + "\x1b[48;2;12;20;18m" + str_repeat(" ", pad_n) + "\x1b[0m"
         } else if str_starts_with(ln, "- ") || str_starts_with(ln, "* ") {
             let wrapped: str = wrap_words(str_slice(ln, 2, str_len(ln)), max_w - 2)
             let wlines: [str] = str_split(wrapped, "\n")
