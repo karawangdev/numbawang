@@ -437,8 +437,51 @@ fn cmd_run(cmd: str) -> i64 {
     return cmd_run_mode(cmd, read_cfg("mode", "ask"))
 }
 
+fn cycle_mode() -> str {
+    let cur_m: str = read_cfg("mode", "ask")
+    var nm: str = "ask"
+    if cur_m == "ask" { nm = "auto-edit" }
+    else if cur_m == "auto-edit" { nm = "yolo" }
+    let p: str = config_path()
+    fs_mkdir(config_dir())
+    let old: str = ""
+    if fs_exists(p) { old = fs_read(p) }
+    fs_write(p, old + "mode=" + nm + "\n")
+    return nm
+}
+
+fn cycle_effort() -> str {
+    let cur_e: str = read_cfg("effort", "medium")
+    var ne: str = "low"
+    if cur_e == "low" { ne = "medium" }
+    else if cur_e == "medium" { ne = "high" }
+    let p: str = config_path()
+    fs_mkdir(config_dir())
+    let old: str = ""
+    if fs_exists(p) { old = fs_read(p) }
+    fs_write(p, old + "effort=" + ne + "\n")
+    return ne
+}
+
+fn cycle_model(cur_model: str) -> str {
+    let saved: str = read_cfg("models", cur_model)
+    if !str_contains(saved, ",") { return cur_model }
+    let parts: [str] = str_split(saved, ",")
+    let n: i64 = len(parts)
+    if n <= 1 { return cur_model }
+    var i: i64 = 0
+    while i < n {
+        if str_trim(parts[i]) == cur_model {
+            let nxt: i64 = (i + 1) % n
+            return str_trim(parts[nxt])
+        }
+        i = i + 1
+    }
+    return str_trim(parts[0])
+}
+
 fn cmd_repl() -> i64 {
-    print("\x1b[?1049h\x1b[2J\x1b[H")
+    print("\x1b[?1049h\x1b[?1000h\x1b[?1006h\x1b[2J\x1b[H")
     print_tui_header()
     var model: str = get_default_model()
     if str_len(model) == 0 { model = "unconfigured" }
@@ -459,6 +502,33 @@ fn cmd_repl() -> i64 {
         let line: str = str_trim(input("\x1b[3A\x1b[1G\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m ❯ \x1b[38;2;230;242;236m"))
         print("\x1b[0m\x1b[2B\x1b[1G")
         if str_len(line) == 0 {
+            continue
+        }
+        if line == "__SHIFT_TAB__" {
+            let nm: str = cycle_mode()
+            print("  \x1b[38;2;52;211;153mMode:\x1b[0m " + nm)
+            continue
+        }
+        if str_starts_with(line, "__CLICK__:") {
+            let cparts: [str] = str_split(line, ":")
+            if len(cparts) >= 3 && str_is_i64(cparts[1]) {
+                let ccol: i64 = str_to_i64(cparts[1])
+                let x_start: i64 = 22 + gap
+                let x_model_end: i64 = x_start + str_len(model)
+                let x_mode_start: i64 = x_model_end + 3
+                let x_mode_end: i64 = x_mode_start + str_len(mode_str)
+                let x_eff_start: i64 = x_mode_end + 3
+                if ccol >= x_start && ccol <= x_model_end {
+                    model = cycle_model(model)
+                    print("  \x1b[38;2;52;211;153mModel:\x1b[0m " + model)
+                } else if ccol >= x_mode_start && ccol <= x_mode_end {
+                    let nm: str = cycle_mode()
+                    print("  \x1b[38;2;52;211;153mMode:\x1b[0m " + nm)
+                } else if ccol >= x_eff_start {
+                    let ne: str = cycle_effort()
+                    print("  \x1b[38;2;52;211;153mEffort:\x1b[0m " + ne)
+                }
+            }
             continue
         }
         log_session("> " + line)
@@ -571,7 +641,7 @@ fn cmd_repl() -> i64 {
             ask_llm(model, line)
         }
     }
-    print("\x1b[?1049l")
+    print("\x1b[?1000l\x1b[?1006l\x1b[?1049l")
     return 0
 }
 
