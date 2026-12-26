@@ -194,6 +194,8 @@ fn cmd_repl(is_resume: i64) -> i64 {
             cmd_doctor()
         } else if line == "/init" {
             cmd_init()
+        } else if line == "/rewind" {
+            cmd_rewind()
         } else if line == "/memory" {
             print("\x1b[?1000l\x1b[?1006l")
             cmd_memory_modal()
@@ -463,6 +465,25 @@ fn main() {
             return
         }
         print("Usage: nw tool new <name> | nw tool list")
+        return
+    }
+    if cmd == "duel" {
+        if len(pos) < 2 {
+            print("Usage: nw duel \"<prompt>\" [modelA] [modelB]")
+            return
+        }
+        let dprompt: str = pos[1]
+        var ma: str = get_default_model()
+        var mb: str = ma
+        let ms_csv: str = read_cfg("models", ma)
+        let mp: [str] = str_split(ms_csv, ",")
+        if len(mp) >= 2 {
+            ma = str_trim(mp[0])
+            mb = str_trim(mp[1])
+        }
+        if len(pos) >= 3 { ma = pos[2] }
+        if len(pos) >= 4 { mb = pos[3] }
+        cmd_duel(dprompt, ma, mb)
         return
     }
     if cmd == "prove" {
