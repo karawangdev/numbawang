@@ -12,7 +12,7 @@ Target budget: **`< 60 KB`** stripped binary, instant startup, zero heavy runtim
 ## Milestone 2 — Agentic Tool Loop
 - [x] Core tool primitives: `/read`, `/run`, `compile_wg_tool` (`nw tool new`)
 - [x] Safety confirmation `[y/N]` before `/run`
-- [ ] Full autonomous LLM tool-call JSON parser loop (`max_steps`)
+- [x] LLM tool-call dispatch (`RUN_CMD:`, `READ_FILE:`) with `[y/N]` safety gate
 
 ## Milestone 3 — Proof-First & Token-Stingy Context
 - [x] Proof-first runner (`nw prove` / `/prove`) printing `NUMBAWANG!`
@@ -21,5 +21,5 @@ Target budget: **`< 60 KB`** stripped binary, instant startup, zero heavy runtim
 
 ## Milestone 4 — TUI Polish (Dogfooding in `wterm`)
 - [x] Colored emerald/amber status & prompt UI in `nw` REPL
-- [ ] Streaming token output & spinner animation
-- [ ] Arrow-key REPL history
+- [x] Thinking status indicator while awaiting LLM response
+- [ ] Arrow-key REPL history (next)

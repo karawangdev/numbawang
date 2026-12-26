@@ -1,4 +1,5 @@
 nw
 .numbawang
+.numbawang.session
 *.o
 .DS_Store

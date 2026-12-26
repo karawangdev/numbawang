@@ -145,8 +145,16 @@ fn ask_llm(model: str, prompt: str) -> i64 {
         print("  \x1b[38;2;100;116;139mSet OPENAI_API_KEY (or NW_API_URL=http://localhost:11434/v1/chat/completions for Ollama)\x1b[0m")
         return 0
     }
+    print("  \x1b[38;2;52;211;153m⋯\x1b[0m thinking (" + model + ")...")
     let reply: str = nw_llm_chat(url, key, model, prompt)
     print(reply)
+    if str_starts_with(reply, "RUN_CMD: ") {
+        let c: str = str_trim(str_slice(reply, 9, str_len(reply)))
+        cmd_run(c)
+    } else if str_starts_with(reply, "READ_FILE: ") {
+        let p: str = str_trim(str_slice(reply, 11, str_len(reply)))
+        cmd_read(p)
+    }
     return 0
 }
 
