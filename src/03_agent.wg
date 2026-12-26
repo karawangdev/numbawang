@@ -229,7 +229,9 @@ fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
     if str_len(content) == 0 {
         let errmsg: str = json_get(resp, "message")
         if str_len(errmsg) > 0 {
-            return "  \x1b[38;2;248;113;113m✗\x1b[0m API error: " + errmsg
+            let err_out: str = "API error: " + errmsg
+            fs_write(sess, fs_read(sess) + "{\"role\":\"assistant\",\"content\":\"" + json_escape(err_out) + "\"}\n")
+            return err_out
         }
         content = resp
     }

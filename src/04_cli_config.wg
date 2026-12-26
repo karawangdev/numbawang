@@ -853,8 +853,8 @@ fn cmd_copilot_login() -> i64 {
     let cur_mode: str = read_cfg("mode", "ask")
     let cur_eff: str = read_cfg("effort", "medium")
     let cop_hdr: str = "Authorization: Bearer " + ctok
-    let mraw: str = str_trim(proc_capture("curl -sS --max-time 15 -H " + shell_quote(cop_hdr) + " -H 'Editor-Version: vscode/1.96.2' -H 'Editor-Plugin-Version: copilot-chat/0.24.0' -H 'Copilot-Integration-Id: vscode-chat' https://api.githubcopilot.com/models 2>/dev/null | grep -o '\"id\"[[:space:]]*:[[:space:]]*\"[^\"]*\"' | sed 's/.*\"\\([^\"]*\\)\"$/\\1/' | grep -viE 'embedding|whisper|tts|dall-e' | awk '!seen[$0]++' | head -n 25 | paste -sd, -"))
-    var models_csv: str = "gpt-4o,claude-3.5-sonnet,o3-mini,gemini-2.0-flash-001"
+    let mraw: str = str_trim(proc_capture("curl -sS --max-time 15 -H " + shell_quote(cop_hdr) + " -H 'Editor-Version: vscode/1.99.0' -H 'Editor-Plugin-Version: copilot-chat/0.26.0' -H 'Copilot-Integration-Id: vscode-chat' https://api.githubcopilot.com/models 2>/dev/null | python3 -c \"import json,sys; d=json.load(sys.stdin); ms=[m['id'] for m in d.get('data',[]) if m.get('model_picker_enabled') and '/chat/completions' in (m.get('supported_endpoints') or ['/chat/completions'])]; print(','.join(ms[:20]))\" 2>/dev/null"))
+    var models_csv: str = "gpt-4o,gpt-4.1,o3-mini,o4-mini,claude-3.5-sonnet,claude-sonnet-4,gemini-2.0-flash-001"
     var def_model: str = "gpt-4o"
     if str_len(mraw) > 2 {
         models_csv = mraw
