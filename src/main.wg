@@ -1180,7 +1180,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             cmd_outline(str_trim(str_slice(line, 9, str_len(line))))
         } else if str_starts_with(line, "/run ") {
             cmd_run(str_trim(str_slice(line, 5, str_len(line))))
-        } else if line == "/tool list" {
+        } else if line == "/tool list" || line == "/tools" || line == "/tool" {
             cmd_tool_list()
         } else if line == "/prove" {
             cmd_prove("make test")
@@ -1188,6 +1188,8 @@ fn cmd_repl(is_resume: i64) -> i64 {
             cmd_prove(str_slice(line, 7, str_len(line)))
         } else if str_starts_with(line, "/tool new ") {
             cmd_tool_new(str_trim(str_slice(line, 10, str_len(line))))
+        } else if str_starts_with(line, "/") {
+            print("  \x1b[48;2;46;20;22m\x1b[38;2;248;113;113m unknown \x1b[0m \x1b[38;2;230;242;236m" + line + "\x1b[0m  \x1b[38;2;100;116;139m→ ketik \x1b[38;2;52;211;153m/help\x1b[38;2;100;116;139m untuk daftar command.\x1b[0m")
         } else {
             ask_llm(model, line)
         }
