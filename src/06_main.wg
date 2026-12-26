@@ -487,6 +487,22 @@ fn cmd_repl(is_resume: i64) -> i64 {
 }
 
 fn main() {
+    if args_count() >= 2 {
+        let a1: str = arg(1)
+        var flag_sid: str = ""
+        if str_starts_with(a1, "--conversation=") { flag_sid = str_trim(str_slice(a1, 15, str_len(a1))) }
+        else if str_starts_with(a1, "--session=") { flag_sid = str_trim(str_slice(a1, 10, str_len(a1))) }
+        else if str_starts_with(a1, "--resume=") { flag_sid = str_trim(str_slice(a1, 9, str_len(a1))) }
+        if str_len(flag_sid) > 0 {
+            if fs_exists(session_file(flag_sid)) {
+                set_active_session(flag_sid)
+                cmd_repl(1)
+                return
+            }
+            print("Session not found: " + flag_sid + " (saved in " + sessions_dir() + ")")
+            return
+        }
+    }
     let pos = args_pos()
     if len(pos) == 0 {
         new_session_id()
