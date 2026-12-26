@@ -842,12 +842,14 @@ fn cmd_repl() -> i64 {
         let prov_str: str = read_cfg("provider", "none")
         let mode_str: str = read_cfg("mode", "ask")
         let effort_str: str = read_cfg("effort", "medium")
-        var r_in: i64 = rows - 2
+        var r_in: i64 = rows - 3
         var in_col: i64 = 3
+        var pill_row: i64 = rows - 1
         if home_mode == 1 {
             let packed: i64 = render_home_screen(cols, rows, active_session_id(), mode_str, model, prov_str, effort_str)
             r_in = packed / 1000
             in_col = (packed % 1000) + 3
+            pill_row = r_in + 3
         } else {
             let branch: str = str_trim(proc_capture("git branch --show-current 2>/dev/null"))
             let sid_str: str = active_session_id()
@@ -856,9 +858,9 @@ fn cmd_repl() -> i64 {
             var top_r: str = prov_str + " · " + sid_str
             if str_len(branch) > 0 { top_r = top_r + " · " + branch }
             top_r = top_r + "  v0.0.5"
-            var tgap: i64 = cols - 12 - str_len(top_r)
+            var tgap: i64 = cols - 19 - str_len(top_r)
             if tgap < 2 { tgap = 2 }
-            print("\x1b[1;1H\x1b[2K\x1b[48;2;10;16;14m  \x1b[1;38;2;45;212;191m#\x1b[38;2;251;191;36m1\x1b[0m\x1b[48;2;10;16;14m \x1b[1;38;2;230;242;236mnw\x1b[0m\x1b[48;2;10;16;14m" + str_repeat(" ", tgap) + p_dot + "\x1b[48;2;10;16;14m\x1b[38;2;148;163;184m " + top_r + "  \x1b[0m")
+            print("\x1b[1;1H\x1b[2K\x1b[48;2;10;16;14m  \x1b[1;38;2;45;212;191m#\x1b[38;2;251;191;36m1\x1b[0m\x1b[48;2;10;16;14m \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m\x1b[48;2;10;16;14m" + str_repeat(" ", tgap) + p_dot + "\x1b[48;2;10;16;14m\x1b[38;2;148;163;184m " + top_r + "  \x1b[0m")
 
             var cwidth: i64 = cols - 4
             if cwidth > 88 { cwidth = 88 }
@@ -887,26 +889,29 @@ fn cmd_repl() -> i64 {
         }
         if str_starts_with(line, "__CLICK__:") {
             let cparts: [str] = str_split(line, ":")
-            if len(cparts) >= 3 && str_is_i64(cparts[1]) {
+            if len(cparts) >= 3 && str_is_i64(cparts[1]) && str_is_i64(cparts[2]) {
                 let ccol: i64 = str_to_i64(cparts[1])
-                let x_mode_start: i64 = in_col
-                let x_mode_end: i64 = x_mode_start + str_len(mode_str)
-                let x_model_start: i64 = x_mode_end + 3
-                let x_model_end: i64 = x_model_start + str_len(model)
-                let x_prov_start: i64 = x_model_end + 2
-                let x_prov_end: i64 = x_prov_start + str_len(prov_str)
-                let x_eff_start: i64 = x_prov_end + 3
-                let x_eff_end: i64 = x_eff_start + str_len(effort_str)
-                if ccol >= x_mode_start && ccol <= x_mode_end {
-                    cycle_mode()
-                } else if ccol >= x_model_start && ccol <= x_model_end {
-                    model = cycle_model(model)
-                } else if ccol >= x_prov_start && ccol <= x_prov_end {
-                    cycle_provider()
-                    model = get_default_model()
-                    if str_len(model) == 0 { model = "unconfigured" }
-                } else if ccol >= x_eff_start && ccol <= x_eff_end {
-                    cycle_effort()
+                let crow: i64 = str_to_i64(cparts[2])
+                if crow == pill_row {
+                    let x_mode_start: i64 = in_col
+                    let x_mode_end: i64 = x_mode_start + str_len(mode_str) + 1
+                    let x_model_start: i64 = x_mode_end + 3
+                    let x_model_end: i64 = x_model_start + str_len(model) + 1
+                    let x_prov_start: i64 = x_model_end + 3
+                    let x_prov_end: i64 = x_prov_start + str_len(prov_str) + 1
+                    let x_eff_start: i64 = x_prov_end + 3
+                    let x_eff_end: i64 = x_eff_start + str_len(effort_str) + 1
+                    if ccol >= x_mode_start && ccol <= x_mode_end {
+                        cycle_mode()
+                    } else if ccol >= x_model_start && ccol <= x_model_end {
+                        model = cycle_model(model)
+                    } else if ccol >= x_prov_start && ccol <= x_prov_end {
+                        cycle_provider()
+                        model = get_default_model()
+                        if str_len(model) == 0 { model = "unconfigured" }
+                    } else if ccol >= x_eff_start && ccol <= x_eff_end {
+                        cycle_effort()
+                    }
                 }
             }
             continue
