@@ -588,6 +588,101 @@ fn cycle_provider() -> str {
     return next_p
 }
 
+fn cmd_profiles() -> i64 {
+    let pdir: str = config_dir() + "/profiles"
+    fs_mkdir(pdir)
+    var done: i64 = 0
+    while done == 0 {
+        let cur_p: str = read_cfg("provider", "")
+        let listing: str = str_trim(proc_capture("ls -1 '" + pdir + "' 2>/dev/null"))
+        let cols: i64 = term_width()
+        if cols < 40 { cols = 60 }
+        let w: i64 = cols - 4
+        if w > 72 { w = 72 }
+        let top: str = "  \x1b[38;2;31;47;42m┌" + str_repeat("─", w) + "┐\x1b[0m"
+        let bot: str = "  \x1b[38;2;31;47;42m└" + str_repeat("─", w) + "┘\x1b[0m"
+        print("")
+        print(top)
+        print("  \x1b[38;2;31;47;42m│\x1b[0m \x1b[1;38;2;52;211;153mProfiles\x1b[0m  \x1b[38;2;100;116;139m(1..9 switch · n new · e <n> model · d <n> del · q back)\x1b[0m")
+        print("  \x1b[38;2;31;47;42m├" + str_repeat("─", w) + "┤\x1b[0m")
+        if str_len(listing) == 0 {
+            print("  \x1b[38;2;31;47;42m│\x1b[0m  \x1b[38;2;148;163;184m(no saved profiles yet — press n to create)\x1b[0m")
+        } else {
+            let parts: [str] = str_split(listing, "\n")
+            var i: i64 = 0
+            while i < len(parts) {
+                let name: str = str_trim(parts[i])
+                if str_len(name) > 0 {
+                    let pf: str = pdir + "/" + name
+                    let pm: str = read_cfg_file(pf, "model", "-")
+                    let pu: str = read_cfg_file(pf, "api_url", "-")
+                    var dot: str = "  "
+                    if name == cur_p { dot = "\x1b[38;2;52;211;153m● \x1b[0m" }
+                    print("  \x1b[38;2;31;47;42m│\x1b[0m " + dot + i64_to_str(i + 1) + ") \x1b[1;38;2;230;242;236m" + name + "\x1b[0m  \x1b[38;2;251;191;36m" + pm + "\x1b[0m")
+                    print("  \x1b[38;2;31;47;42m│\x1b[0m    \x1b[38;2;100;116;139m" + pu + "\x1b[0m")
+                }
+                i = i + 1
+            }
+        }
+        print(bot)
+        let act: str = str_trim(input("  \x1b[38;2;52;211;153mprofiles ❯\x1b[0m "))
+        if str_len(act) == 0 || act == "q" || act == "Q" || act == "__CTRL_C__" {
+            done = 1
+        } else if act == "n" || act == "N" {
+            cmd_setup()
+        } else if str_is_i64(act) && str_len(listing) > 0 {
+            let parts: [str] = str_split(listing, "\n")
+            let idx: i64 = str_to_i64(act) - 1
+            if idx >= 0 && idx < len(parts) {
+                let target: str = str_trim(parts[idx])
+                let pf: str = pdir + "/" + target
+                let cur_mode: str = read_cfg("mode", "ask")
+                let cur_eff: str = read_cfg("effort", "medium")
+                let new_body: str = "provider=" + read_cfg_file(pf, "provider", target) + "\napi_url=" + read_cfg_file(pf, "api_url", "") + "\nmodel=" + read_cfg_file(pf, "model", "") + "\nmodels=" + read_cfg_file(pf, "models", "") + "\napi_key=" + read_cfg_file(pf, "api_key", "") + "\nmode=" + cur_mode + "\neffort=" + cur_eff + "\nmax_steps=10\nsafe_mode=1\n"
+                fs_write(config_path(), new_body)
+                print("  \x1b[38;2;52;211;153m✓ Switched to:\x1b[0m " + target)
+                done = 1
+            }
+        } else if str_starts_with(act, "d ") && str_len(listing) > 0 {
+            let num: str = str_trim(str_slice(act, 2, str_len(act)))
+            if str_is_i64(num) {
+                let parts: [str] = str_split(listing, "\n")
+                let idx: i64 = str_to_i64(num) - 1
+                if idx >= 0 && idx < len(parts) {
+                    let target: str = str_trim(parts[idx])
+                    if confirm_action("delete profile `" + target + "`") == 1 {
+                        fs_remove(pdir + "/" + target)
+                        print("  \x1b[38;2;248;113;113mDeleted:\x1b[0m " + target)
+                    }
+                }
+            }
+        } else if str_starts_with(act, "e ") && str_len(listing) > 0 {
+            let num: str = str_trim(str_slice(act, 2, str_len(act)))
+            if str_is_i64(num) {
+                let parts: [str] = str_split(listing, "\n")
+                let idx: i64 = str_to_i64(num) - 1
+                if idx >= 0 && idx < len(parts) {
+                    let target: str = str_trim(parts[idx])
+                    let pf: str = pdir + "/" + target
+                    let new_m: str = str_trim(input("  New model(s) for " + target + " (comma-separated): "))
+                    if str_len(new_m) > 0 {
+                        let first_m: str = new_m
+                        if str_contains(new_m, ",") {
+                            let mp: [str] = str_split(new_m, ",")
+                            first_m = str_trim(mp[0])
+                        }
+                        let nb: str = "provider=" + read_cfg_file(pf, "provider", target) + "\napi_url=" + read_cfg_file(pf, "api_url", "") + "\nmodel=" + first_m + "\nmodels=" + new_m + "\napi_key=" + read_cfg_file(pf, "api_key", "") + "\nmode=" + read_cfg("mode", "ask") + "\neffort=" + read_cfg("effort", "medium") + "\nmax_steps=10\nsafe_mode=1\n"
+                        fs_write(pf, nb)
+                        if target == cur_p { fs_write(config_path(), nb) }
+                        print("  \x1b[38;2;52;211;153m✓ Updated:\x1b[0m " + target + " (" + first_m + ")")
+                    }
+                }
+            }
+        }
+    }
+    return 0
+}
+
 fn cmd_repl() -> i64 {
     print("\x1b[?1049h\x1b[?1000h\x1b[?1006h\x1b[2J\x1b[H")
     print_tui_header()
@@ -659,6 +754,12 @@ fn cmd_repl() -> i64 {
             cmd_doctor()
         } else if line == "/init" {
             cmd_init()
+        } else if line == "/profiles" {
+            print("\x1b[?1000l\x1b[?1006l")
+            cmd_profiles()
+            print("\x1b[?1000h\x1b[?1006h")
+            model = get_default_model()
+            if str_len(model) == 0 { model = "unconfigured" }
         } else if line == "/setup" {
             print("\x1b[?1000l\x1b[?1006l")
             cmd_setup()
