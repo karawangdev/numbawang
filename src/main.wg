@@ -6,6 +6,7 @@
 extern fn nw_exec(cmd: str) -> i64
 extern fn nw_prompt(prompt: str) -> str
 extern fn nw_llm_chat(url: str, api_key: str, model: str, prompt: str) -> str
+extern fn nw_term_cols() -> i64
 
 fn print_banner() -> i64 {
     print("NumbaWang (nw) v0.0.2 — self-compiling harness in pure Wang")
@@ -98,19 +99,35 @@ fn cmd_prove(cmd: str) -> i64 {
     return rc
 }
 
+fn repeat_str(s: str, count: i64) -> str {
+    var out: str = ""
+    var i: i64 = 0
+    while i < count {
+        out = out + s
+        i = i + 1
+    }
+    return out
+}
+
 fn print_tui_header() -> i64 {
+    let cols: i64 = nw_term_cols()
+    let pad_n: i64 = (cols - 48) / 2
+    if pad_n < 2 { pad_n = 2 }
+    let pad: str = repeat_str(" ", pad_n)
+    let rule: str = repeat_str("─", cols)
     let model: str = "dry-run"
     if str_len(get_api_key()) > 0 { model = get_default_model() }
     else if str_contains(get_api_url(), "localhost") || str_contains(get_api_url(), "127.0.0.1") { model = get_default_model() }
     print("")
-    print("  \x1b[38;2;52;211;153m██▄  ██ ██   ██\x1b[0m   \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m  \x1b[38;2;52;211;153mv0.0.4\x1b[0m")
-    print("  \x1b[38;2;45;212;191m██▀█ ██ ██   ██\x1b[0m   \x1b[38;2;148;163;184mself-compiling harness · pure Wang · ~34 KB\x1b[0m")
-    print("  \x1b[38;2;56;189;248m██ ▀███ ██ █ ██\x1b[0m   \x1b[38;2;100;116;139mproof-first · ephemeral native tools\x1b[0m")
-    print("  \x1b[38;2;129;140;248m██  ▀██ ▀██▀██▀\x1b[0m")
     print("")
-    print("  \x1b[38;2;51;65;85m╭──────────────────────────────────────────────────────────────────────────╮\x1b[0m")
-    print("  \x1b[38;2;51;65;85m│\x1b[0m \x1b[38;2;52;211;153m●\x1b[0m \x1b[38;2;226;232;240m" + model + "\x1b[0m   \x1b[38;2;71;85;105m│\x1b[0m  \x1b[38;2;148;163;184m/status  /model  /read  /outline  /run  /tool  /prove  /quit\x1b[0m  \x1b[38;2;51;65;85m│\x1b[0m")
-    print("  \x1b[38;2;51;65;85m╰──────────────────────────────────────────────────────────────────────────╯\x1b[0m")
+    print(pad + "\x1b[38;2;52;211;153m██▄  ██ ██   ██\x1b[0m   \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m  \x1b[38;2;52;211;153mv0.0.5\x1b[0m")
+    print(pad + "\x1b[38;2;45;212;191m██▀█ ██ ██   ██\x1b[0m   \x1b[38;2;148;163;184mself-compiling harness · pure Wang\x1b[0m")
+    print(pad + "\x1b[38;2;56;189;248m██ ▀███ ██ █ ██\x1b[0m   \x1b[38;2;100;116;139mproof-first · ~34 KB native binary\x1b[0m")
+    print(pad + "\x1b[38;2;129;140;248m██  ▀██ ▀██▀██▀\x1b[0m   \x1b[38;2;167;139;250m\"That's NumbaWang!\"\x1b[0m")
+    print("")
+    print("\x1b[38;2;51;65;85m" + rule + "\x1b[0m")
+    print("  \x1b[38;2;52;211;153m●\x1b[0m \x1b[1;38;2;226;232;240m" + model + "\x1b[0m   \x1b[38;2;71;85;105m│\x1b[0m   \x1b[38;2;148;163;184m/status   /model   /read   /outline   /run   /tool   /prove   /clear   /quit\x1b[0m")
+    print("\x1b[38;2;51;65;85m" + rule + "\x1b[0m")
     print("")
     return 0
 }
