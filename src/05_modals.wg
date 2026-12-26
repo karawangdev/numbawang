@@ -997,10 +997,12 @@ fn confirm_folder_trust_modal() -> i64 {
     let cwd: str = fs_cwd()
     let tfile: str = config_dir() + "/trusted_dirs"
     if fs_exists(tfile) {
-        let cur: str = "\n" + fs_read(tfile) + "\n"
-        let needle: str = "\n" + cwd + "\n"
-        if str_contains(cur, needle) {
-            return 1
+        let tlines: [str] = str_split(fs_read(tfile), "\n")
+        for tl in tlines {
+            let td: str = str_trim(tl)
+            if str_len(td) == 0 { continue }
+            if cwd == td { return 1 }
+            if td != "/" && str_starts_with(cwd, td + "/") { return 1 }
         }
     }
     let cols: i64 = term_width()
