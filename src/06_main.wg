@@ -179,10 +179,21 @@ fn cmd_repl(is_resume: i64) -> i64 {
         print("")
         var bp: i64 = cols - 7
         if bp < 2 { bp = 2 }
-        var up_pad: i64 = cols - str_len(line) - 4
-        if up_pad < 2 { up_pad = 2 }
+        var udisp: str = compact_user_display(line)
         print(str_repeat(" ", bp) + "\x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m")
-        print(str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + line + " \x1b[0m")
+        var umax: i64 = cols - 10
+        if umax > 68 { umax = 68 }
+        if umax < 24 { umax = 24 }
+        let dlines: [str] = str_split(udisp, "\n")
+        for dl in dlines {
+            let wtxt: str = wrap_words(dl, umax)
+            let wps: [str] = str_split(wtxt, "\n")
+            for wp in wps {
+                var up_pad: i64 = cols - str_len(wp) - 4
+                if up_pad < 2 { up_pad = 2 }
+                print(str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + wp + " \x1b[0m")
+            }
+        }
         print("")
         log_session("> " + line)
         if line == "/quit" || line == "/exit" || line == "quit" || line == "exit" {

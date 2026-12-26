@@ -389,6 +389,23 @@ fn format_tool_summary(s: str, max_w: i64) -> str {
     return "  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m tool \x1b[0m \x1b[38;2;148;163;184m" + clean + "\x1b[0m"
 }
 
+fn compact_user_display(content: str) -> str {
+    var uclean: str = str_replace(str_replace(content, "\\\\n", "\n"), "\\n", "\n")
+    let ul: str = str_lower(str_trim(uclean))
+    if !str_contains(ul, "\n") && (str_ends_with(ul, ".png") || str_ends_with(ul, ".jpg") || str_ends_with(ul, ".jpeg") || str_ends_with(ul, ".webp") || str_ends_with(ul, ".gif")) {
+        let pparts: [str] = str_split(str_trim(uclean), "/")
+        let bname: str = pparts[len(pparts) - 1]
+        return "[pasted image: " + bname + "]"
+    }
+    let ulines: [str] = str_split(uclean, "\n")
+    if len(ulines) > 4 {
+        var first: str = str_trim(ulines[0])
+        if str_len(first) > 42 { first = str_slice(first, 0, 42) + "..." }
+        return "[pasted " + i64_to_str(len(ulines)) + " lines] " + first
+    }
+    return uclean
+}
+
 fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
     let sf: str = session_file(sid)
     if !fs_exists(sf) { return 0 }
@@ -408,7 +425,7 @@ fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
             } else {
                 var bp: i64 = cols - 7
                 if bp < 2 { bp = 2 }
-                var uclean: str = str_replace(str_replace(content, "\\\\n", "\n"), "\\n", "\n")
+                var uclean: str = compact_user_display(content)
                 var umax: i64 = cols - 10
                 if umax > 68 { umax = 68 }
                 if umax < 24 { umax = 24 }
@@ -462,7 +479,7 @@ fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_of
                 } else {
                     var bp: i64 = cols - 7
                     if bp < 2 { bp = 2 }
-                    var uclean: str = str_replace(str_replace(content, "\\\\n", "\n"), "\\n", "\n")
+                    var uclean: str = compact_user_display(content)
                     var umax: i64 = cols - 10
                     if umax > 68 { umax = 68 }
                     if umax < 24 { umax = 24 }
