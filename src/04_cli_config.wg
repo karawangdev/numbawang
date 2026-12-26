@@ -386,9 +386,9 @@ fn ask_llm(model: str, prompt: str) -> i64 {
     var last_tool_sig: str = ""
     let prov_lbl: str = read_cfg("provider", "none")
     let eff_lbl: str = read_cfg("effort", "medium")
-    var max_steps: i64 = 8
-    if eff_lbl == "low" { max_steps = 4 }
-    else if eff_lbl == "high" { max_steps = 16 }
+    var max_steps: i64 = 12
+    if eff_lbl == "low" { max_steps = 6 }
+    else if eff_lbl == "high" { max_steps = 20 }
     while step < max_steps {
         step = step + 1
         let t0: i64 = time_ms()
@@ -576,7 +576,12 @@ fn ask_llm(model: str, prompt: str) -> i64 {
             return 0
         }
     }
-    print("  \x1b[38;2;251;191;36m(reached max_steps)\x1b[0m")
+    let limit_msg: str = "Reached step limit (" + i64_to_str(max_steps) + " steps at effort=" + eff_lbl + "). Type `/effort medium` or reply `continue` to finish."
+    let sf_lim: str = session_file(active_session_id())
+    if fs_exists(sf_lim) {
+        fs_write(sf_lim, fs_read(sf_lim) + "{\"role\":\"assistant\",\"content\":\"" + json_escape(limit_msg) + "\"}\n")
+    }
+    print("  \x1b[38;2;251;191;36m" + limit_msg + "\x1b[0m")
     return 0
 }
 
