@@ -738,17 +738,21 @@ fn render_home_screen(cols: i64, rows: i64, sid: str, mode_str: str, model: str,
     if cpad < 1 { cpad = 1 }
     let cp: str = str_repeat(" ", cpad)
     let r_top: i64 = mid_r + 7
-    let r_in: i64 = r_top + 1
-    let r_meta: i64 = r_in + 1
+    let r_pad: i64 = r_top + 1
+    let r_in: i64 = r_pad + 1
+    let r_gap: i64 = r_in + 1
+    let r_meta: i64 = r_gap + 1
     let r_bot: i64 = r_meta + 1
     let r_news: i64 = r_bot + 2
     let rule: str = str_repeat("─", cwidth)
     let bg_fill: str = str_repeat(" ", cwidth)
-    let pills: str = " \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[48;2;12;20;18m \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[48;2;12;20;18m \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[48;2;12;20;18m \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[48;2;12;20;18m"
+    let pills: str = "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[48;2;12;20;18m \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[48;2;12;20;18m \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[48;2;12;20;18m \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[48;2;12;20;18m"
     print("\x1b[" + i64_to_str(r_top) + ";1H" + cp + "\x1b[38;2;31;47;42m╭" + rule + "╮\x1b[0m")
+    print("\x1b[" + i64_to_str(r_pad) + ";1H" + cp + "\x1b[38;2;31;47;42m│\x1b[48;2;12;20;18m" + bg_fill + "\x1b[0m\x1b[38;2;31;47;42m│\x1b[0m")
     print("\x1b[" + i64_to_str(r_in) + ";1H" + cp + "\x1b[38;2;31;47;42m│\x1b[48;2;12;20;18m" + bg_fill + "\x1b[0m\x1b[38;2;31;47;42m│\x1b[0m")
-    print("\x1b[" + i64_to_str(r_meta) + ";1H" + cp + "\x1b[38;2;31;47;42m│\x1b[48;2;12;20;18m" + pills + "\x1b[0m")
-    print("\x1b[" + i64_to_str(r_meta) + ";" + i64_to_str(cpad + cwidth + 2) + "H\x1b[38;2;31;47;42m│\x1b[0m")
+    print("\x1b[" + i64_to_str(r_gap) + ";1H" + cp + "\x1b[38;2;31;47;42m│\x1b[48;2;12;20;18m" + bg_fill + "\x1b[0m\x1b[38;2;31;47;42m│\x1b[0m")
+    print("\x1b[" + i64_to_str(r_meta) + ";1H" + cp + "\x1b[38;2;31;47;42m│\x1b[48;2;12;20;18m" + bg_fill + "\x1b[0m\x1b[38;2;31;47;42m│\x1b[0m")
+    print("\x1b[" + i64_to_str(r_meta) + ";" + i64_to_str(cpad + 2) + "H" + pills + "\x1b[0m")
     print("\x1b[" + i64_to_str(r_bot) + ";1H" + cp + "\x1b[38;2;31;47;42m╰" + rule + "╯\x1b[0m")
 
     let news: str = "✦ What's new  ·  /profiles panel  ·  clickable pills  ·  folder sessions"
@@ -756,7 +760,7 @@ fn render_home_screen(cols: i64, rows: i64, sid: str, mode_str: str, model: str,
     if npad < 2 { npad = 2 }
     print("\x1b[" + i64_to_str(r_news) + ";1H" + str_repeat(" ", npad) + "\x1b[38;2;251;191;36m✦\x1b[38;2;100;116;139m What's new  ·  /profiles panel  ·  clickable pills  ·  folder sessions\x1b[0m")
 
-    return r_in * 1000 + cpad + 1
+    return r_in * 1000 + cpad + 3
 }
 
 fn cmd_repl() -> i64 {
