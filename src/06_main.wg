@@ -365,7 +365,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
         } else if line == "/compact" {
             let sess_p: str = session_file(active_session_id())
             if fs_exists(sess_p) {
-                proc_system("tail -n 12 '" + sess_p + "' > /tmp/nw_s.tmp && mv /tmp/nw_s.tmp '" + sess_p + "'")
+                proc_system("tail -n 12 " + shell_quote(sess_p) + " > /tmp/nw_s.tmp && mv /tmp/nw_s.tmp " + shell_quote(sess_p))
                 print("  \x1b[38;2;52;211;153mCompacted\x1b[0m session to last 12 messages.")
             } else {
                 print("  (nothing to compact)")

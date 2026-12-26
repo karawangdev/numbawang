@@ -414,7 +414,9 @@ fn unescape_json_str(s: str) -> str {
     out = str_replace(out, "\\t", "  ")
     out = str_replace(out, "\\\\", "\\")
     out = str_replace(out, "\\u0026", "&")
+    out = str_replace(out, "\\u0027", "'")
     out = str_replace(out, "\\u003c", "<")
+    out = str_replace(out, "\\u003d", "=")
     out = str_replace(out, "\\u003e", ">")
     return out
 }
@@ -590,7 +592,7 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
     let sf: str = session_file(sid)
     if !fs_exists(sf) { return 0 }
     let trace_open: str = read_cfg("trace", "0")
-    let cache_key: str = "v9:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off)
+    let cache_key: str = "v10:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off)
     var buf: str = ""
     if fs_exists("/tmp/nw_vp.key") && fs_exists("/tmp/nw_vp.txt") && str_trim(fs_read("/tmp/nw_vp.key")) == cache_key {
         buf = fs_read("/tmp/nw_vp.txt")

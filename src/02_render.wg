@@ -1,4 +1,4 @@
-fn render_md_inline(s: str) -> str {
+fn render_md_emphasis(s: str) -> str {
     var out: str = s
     var parts: [str] = str_split(out, "**")
     if len(parts) >= 3 {
@@ -13,20 +13,6 @@ fn render_md_inline(s: str) -> str {
             i = i + 1
         }
         out = rebuilt
-    }
-    var cparts: [str] = str_split(out, "`")
-    if len(cparts) >= 3 {
-        var crebuilt: str = ""
-        var j: i64 = 0
-        while j < len(cparts) {
-            if j % 2 == 1 && j < len(cparts) - 1 {
-                crebuilt = crebuilt + "\x1b[48;2;18;32;29m\x1b[38;2;45;212;191m " + cparts[j] + " \x1b[0m"
-            } else {
-                crebuilt = crebuilt + cparts[j]
-            }
-            j = j + 1
-        }
-        out = crebuilt
     }
     var iparts: [str] = str_split(out, "*")
     if len(iparts) >= 3 {
@@ -48,6 +34,24 @@ fn render_md_inline(s: str) -> str {
         out = irebuilt
     }
     return out
+}
+
+fn render_md_inline(s: str) -> str {
+    var cparts: [str] = str_split(s, "`")
+    if len(cparts) >= 3 {
+        var crebuilt: str = ""
+        var j: i64 = 0
+        while j < len(cparts) {
+            if j % 2 == 1 && j < len(cparts) - 1 {
+                crebuilt = crebuilt + "\x1b[48;2;18;32;29m\x1b[38;2;45;212;191m " + cparts[j] + " \x1b[0m"
+            } else {
+                crebuilt = crebuilt + render_md_emphasis(cparts[j])
+            }
+            j = j + 1
+        }
+        return crebuilt
+    }
+    return render_md_emphasis(s)
 }
 
 fn wrap_words(s: str, max_w: i64) -> str {
@@ -196,7 +200,9 @@ fn format_response_h(content: str, h_off: i64) -> str {
     out = str_replace(out, "\\t", "  ")
     out = str_replace(out, "\\\\", "\\")
     out = str_replace(out, "\\u0026", "&")
+    out = str_replace(out, "\\u0027", "'")
     out = str_replace(out, "\\u003c", "<")
+    out = str_replace(out, "\\u003d", "=")
     out = str_replace(out, "\\u003e", ">")
     out = str_replace(out, "\\\n", "\n")
     let olines: [str] = str_split(out, "\n")
@@ -208,7 +214,7 @@ fn format_response_h(content: str, h_off: i64) -> str {
     if code_w < 36 { code_w = 36 }
     for ol in olines {
         var ln: str = ol
-        if str_ends_with(ln, "\\") {
+        if in_code == 0 && str_ends_with(ln, "\\") {
             ln = str_slice(ln, 0, str_len(ln) - 1)
         }
         if str_starts_with(str_trim(ln), "```") {
