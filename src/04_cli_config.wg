@@ -830,12 +830,26 @@ fn cmd_copilot_login() -> i64 {
     }
     let cur_mode: str = read_cfg("mode", "ask")
     let cur_eff: str = read_cfg("effort", "medium")
-    let prof_body: str = "provider=copilot\napi_url=https://api.githubcopilot.com/chat/completions\nmodel=gpt-4o\nmodels=gpt-4o,claude-3.5-sonnet,o3-mini,gemini-2.0-flash-001\napi_key=" + gh_token + "\nmode=" + cur_mode + "\neffort=" + cur_eff + "\nmax_steps=10\nsafe_mode=1\n"
+    let cop_hdr: str = "Authorization: Bearer " + ctok
+    let mraw: str = str_trim(proc_capture("curl -sS --max-time 15 -H " + shell_quote(cop_hdr) + " -H 'Editor-Version: vscode/1.96.2' -H 'Editor-Plugin-Version: copilot-chat/0.24.0' -H 'Copilot-Integration-Id: vscode-chat' https://api.githubcopilot.com/models 2>/dev/null | grep -o '\"id\"[[:space:]]*:[[:space:]]*\"[^\"]*\"' | sed 's/.*\"\\([^\"]*\\)\"$/\\1/' | grep -viE 'embedding|whisper|tts|dall-e' | awk '!seen[$0]++' | head -n 25 | paste -sd, -"))
+    var models_csv: str = "gpt-4o,claude-3.5-sonnet,o3-mini,gemini-2.0-flash-001"
+    var def_model: str = "gpt-4o"
+    if str_len(mraw) > 2 {
+        models_csv = mraw
+        if !str_contains("," + models_csv + ",", ",gpt-4o,") {
+            let mparts: [str] = str_split(models_csv, ",")
+            if len(mparts) > 0 && str_len(str_trim(mparts[0])) > 0 {
+                def_model = str_trim(mparts[0])
+            }
+        }
+        print("  \x1b[38;2;52;211;153m→\x1b[0m Auto-fetched models from Copilot: \x1b[38;2;148;163;184m" + cap_output(models_csv, 90) + "\x1b[0m")
+    }
+    let prof_body: str = "provider=copilot\napi_url=https://api.githubcopilot.com/chat/completions\nmodel=" + def_model + "\nmodels=" + models_csv + "\napi_key=" + gh_token + "\nmode=" + cur_mode + "\neffort=" + cur_eff + "\nmax_steps=10\nsafe_mode=1\n"
     fs_mkdir(config_dir())
     fs_mkdir(config_dir() + "/profiles")
     fs_write(config_dir() + "/profiles/copilot", prof_body)
     fs_write(config_path(), prof_body)
-    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m \x1b[1;38;2;230;242;236mGitHub Copilot aktif!\x1b[0m  (default: gpt-4o · saved to profiles/copilot)")
+    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m \x1b[1;38;2;230;242;236mGitHub Copilot aktif!\x1b[0m  (default: " + def_model + " · saved to profiles/copilot)")
     return 0
 }
 
