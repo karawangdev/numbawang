@@ -298,7 +298,7 @@ fn confirm_action_modal(label: str) -> i64 {
 }
 
 fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
-    let items: str = "/copilot|Login GitHub Copilot provider (OAuth)\n/rewind|Undo last file edit/write\n/memory|View/edit learned preferences\n/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|Pick or switch active provider models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
+    let items: str = "/trace|Toggle expand/collapse tool trace\n/copilot|Login GitHub Copilot provider (OAuth)\n/rewind|Undo last file edit/write\n/memory|View/edit learned preferences\n/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|Pick or switch active provider models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
     let rows_list: [str] = str_split(items, "\n")
     var filt: str = initial_filter
     print("\x1b[?1000l\x1b[?1006l")
@@ -535,7 +535,8 @@ fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
 fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_off: i64) -> i64 {
     let sf: str = session_file(sid)
     if !fs_exists(sf) { return 0 }
-    let cache_key: str = "v3:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model
+    let trace_open: str = read_cfg("trace", "0")
+    let cache_key: str = "v4:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open
     var buf: str = ""
     if fs_exists("/tmp/nw_vp.key") && fs_exists("/tmp/nw_vp.txt") && str_trim(fs_read("/tmp/nw_vp.key")) == cache_key {
         buf = fs_read("/tmp/nw_vp.txt")
@@ -545,6 +546,8 @@ fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_of
         let p_r: str = read_cfg("provider", "none")
         let e_r: str = read_cfg("effort", "medium")
         var prev_was_tool: i64 = 0
+        var trace_buf: str = ""
+        var trace_n: i64 = 0
         for ln in lines {
             let t: str = str_trim(ln)
             if str_len(t) == 0 { continue }
@@ -553,13 +556,22 @@ fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_of
             if str_len(content) == 0 { continue }
             if role == "user" {
                 if is_tool_feedback(content) == 1 {
-                    if prev_was_tool == 0 {
+                    if prev_was_tool == 0 && trace_open == "1" {
                         var tmax: i64 = cols - 12
                         if tmax < 24 { tmax = 24 }
                         buf = buf + format_tool_summary(content, tmax) + "\n"
                     }
                     prev_was_tool = 0
                 } else {
+                    if trace_n > 0 {
+                        if trace_open == "1" {
+                            buf = buf + "  \x1b[38;2;100;116;139m▾ " + i64_to_str(trace_n) + " steps · /trace to collapse\x1b[0m\n" + trace_buf
+                        } else {
+                            buf = buf + "  \x1b[38;2;100;116;139m▸ " + i64_to_str(trace_n) + " steps · /trace to expand\x1b[0m\n"
+                        }
+                        trace_buf = ""
+                        trace_n = 0
+                    }
                     prev_was_tool = 0
                     var bp: i64 = cols - 7
                     if bp < 2 { bp = 2 }
@@ -581,17 +593,35 @@ fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_of
                     buf = buf + "\n"
                 }
             } else if role == "assistant" {
-                var tmax_a: i64 = cols - 14
+                var tmax_a: i64 = cols - 16
+                if tmax_a > 60 { tmax_a = 60 }
                 if tmax_a < 24 { tmax_a = 24 }
                 let tbadges: str = format_assistant_tool_calls(content, tmax_a)
                 if str_len(tbadges) > 0 {
-                    buf = buf + tbadges + "\n"
+                    trace_buf = trace_buf + tbadges + "\n"
+                    trace_n = trace_n + 1
                     prev_was_tool = 1
                 } else {
+                    if trace_n > 0 {
+                        if trace_open == "1" {
+                            buf = buf + "  \x1b[38;2;100;116;139m▾ " + i64_to_str(trace_n) + " steps · /trace to collapse\x1b[0m\n" + trace_buf
+                        } else {
+                            buf = buf + "  \x1b[38;2;100;116;139m▸ " + i64_to_str(trace_n) + " steps · /trace to expand\x1b[0m\n"
+                        }
+                        trace_buf = ""
+                        trace_n = 0
+                    }
                     prev_was_tool = 0
                     buf = buf + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + "\x1b[0m\n"
                     buf = buf + format_response(content) + "\n"
                 }
+            }
+        }
+        if trace_n > 0 {
+            if trace_open == "1" {
+                buf = buf + "  \x1b[38;2;100;116;139m▾ " + i64_to_str(trace_n) + " steps · /trace to collapse\x1b[0m\n" + trace_buf
+            } else {
+                buf = buf + "  \x1b[38;2;100;116;139m▸ " + i64_to_str(trace_n) + " steps · /trace to expand\x1b[0m\n"
             }
         }
         fs_write("/tmp/nw_vp.key", cache_key)

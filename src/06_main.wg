@@ -205,6 +205,18 @@ fn cmd_repl(is_resume: i64) -> i64 {
             cmd_doctor()
         } else if line == "/init" {
             cmd_init()
+        } else if line == "/trace" {
+            let cur_t: str = read_cfg("trace", "0")
+            var nt: str = "1"
+            if cur_t == "1" { nt = "0" }
+            let p: str = config_path()
+            fs_mkdir(config_dir())
+            let old: str = ""
+            if fs_exists(p) { old = fs_read(p) }
+            fs_write(p, old + "trace=" + nt + "\n")
+            if home_mode == 0 {
+                replay_session_viewport(active_session_id(), cols, rows, model, scroll_off)
+            }
         } else if line == "/rewind" {
             cmd_rewind()
         } else if line == "/memory" {
