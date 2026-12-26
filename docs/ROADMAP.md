@@ -41,6 +41,23 @@ Remove hardcoded `gpt-4o-mini` fallback and make switching providers effortless.
 - [ ] Token usage & estimated cost tracker in the bottom status bar.
 - [ ] `.gitignore`-aware file search so the agent never reads `node_modules` or build artifacts.
 
+## Critical ROI Matrix (Highest Return → Lowest Return)
+
+| Priority | Item | Why it matters (Honest Critique) | Effort |
+| :--- | :--- | :--- | :--- |
+| **P0 (Critical)** | Real multi-turn `messages[]` + JSONL session resume | Without this, `nw` forgets everything after 1 prompt — not a real harness yet. | Medium |
+| **P0 (Critical)** | Autonomous `max_steps` tool loop (`read_file`, `write_file`, `edit_file`, `run_cmd`) | Core value of a harness: read → edit → test → self-heal without human copy-paste. | High |
+| **P1 (High)** | Auto-detect local Ollama & `/models` picker | Zero-cost daily dogfooding with local models, zero manual URL typing. | Low |
+| **P1 (High)** | Auto-load `AGENTS.md` + `wangc outline --json` repo map | Cuts token usage and stops the LLM from hallucinating repo structure. | Low |
+| **P1 (High)** | Auto-prove loop (`make test` after edits) | What makes `NumbaWang` genuinely distinct (*proof-first harness*). | Low |
+| **P2 (Medium)** | Unified diff preview (`+`/`-`) before writes | Builds trust so users actually approve edits instead of blindly hitting `y`. | Medium |
+| **P2 (Medium)** | Permission modes (`ask` / `auto-edit` / `yolo`) | Reduces prompt fatigue during multi-step runs. | Low |
+| **P2 (Medium)** | `/compact` context summarizer | Keeps long sessions cheap and inside small local-LLM context windows. | Medium |
+| **P3 (Low)** | Arrow-key REPL history & line editing | Nice UX comfort, but doesn't unlock new agent capabilities. | Medium |
+| **P3 (Low)** | SSE streaming + spinner animation | Makes waiting feel faster, but non-blocking correctness comes first. | Medium |
+| **P3 (Low)** | Slash-command autocomplete & `SIGWINCH` redraw | Polish for power users once core loop works reliably. | Low |
+| **P4 (Last)** | Register `nw` in `karawangdev/krwg-tap` | Only worth shipping publicly once P0 + P1 are battle-tested. | Low |
+
 ## Phase 5 — TUI & REPL Polish (Dogfooding in `wterm`)
 - [ ] Arrow-key (`↑`/`↓`) input history & line editing (cursor left/right, backspace, Home/End).
 - [ ] Streaming token output (`SSE` / `curl -N`) with live spinner animation.
