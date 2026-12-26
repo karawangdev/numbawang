@@ -703,9 +703,10 @@ fn cmd_profiles() -> i64 {
 }
 
 fn term_height() -> i64 {
-    let raw: str = str_trim(proc_capture("tput lines 2>/dev/null"))
-    if str_is_i64(raw) {
-        let h: i64 = str_to_i64(raw)
+    let raw: str = str_trim(proc_capture("stty size < /dev/tty 2>/dev/null"))
+    let parts: [str] = str_split(raw, " ")
+    if len(parts) >= 1 && str_is_i64(parts[0]) {
+        let h: i64 = str_to_i64(parts[0])
         if h >= 10 { return h }
     }
     return 24
