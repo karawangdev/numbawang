@@ -764,7 +764,7 @@ fn ask_llm(model: str, prompt: str) -> i64 {
         } else if str_starts_with(trimmed, "SEARCH:") {
             let pat: str = str_trim(str_slice(trimmed, 7, str_len(trimmed)))
             print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m search \x1b[0m " + pat + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
-            let hit: str = proc_capture("grep -rn --exclude-dir=.git --exclude-dir=node_modules " + shell_quote(pat) + " . 2>/dev/null | head -n 40")
+            let hit: str = proc_capture("(command -v wgrep >/dev/null 2>&1 && wgrep " + shell_quote(pat) + " . || grep -rn --exclude-dir=.git --exclude-dir=node_modules " + shell_quote(pat) + " .) 2>/dev/null | head -n 40")
             cur_prompt = "SEARCH " + pat + ":\n" + cap_output(hit, 3500)
         } else if str_starts_with(trimmed, "OUTLINE:") {
             let p: str = str_trim(str_slice(trimmed, 8, str_len(trimmed)))
