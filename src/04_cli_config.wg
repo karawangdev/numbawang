@@ -232,12 +232,18 @@ fn cmd_setup() -> i64 {
     print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m4) Groq           \x1b[38;2;100;116;139mapi.groq.com\x1b[0m")
     r = r + 1
     print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m5) Custom URL     \x1b[38;2;100;116;139mOpenAI-compatible\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m5) GitHub Copilot \x1b[38;2;52;211;153mOAuth Device Flow\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m6) GitHub Models  \x1b[38;2;100;116;139mmodels.inference.ai.azure.com\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m7) Custom URL     \x1b[38;2;100;116;139mOpenAI-compatible\x1b[0m")
     r = r + 1
     print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
     r = r + 1
     print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
-    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139mSelect 1-5 to configure · q to cancel\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139mSelect 1-7 to configure · q to cancel\x1b[0m")
     r = r + 1
     print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
     let choice: str = str_trim(input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m❯ \x1b[38;2;230;242;236m"))
@@ -259,6 +265,12 @@ fn cmd_setup() -> i64 {
         prov = "groq"
         url = "https://api.groq.com/openai/v1/chat/completions"
     } else if choice == "5" {
+        print("\x1b[0m\x1b[2J\x1b[H")
+        return cmd_copilot_login()
+    } else if choice == "6" {
+        prov = "github-models"
+        url = "https://models.inference.ai.azure.com/chat/completions"
+    } else if choice == "7" {
         let raw_url: str = str_trim(input("  API URL (https://...): "))
         url = normalize_api_url(raw_url)
         if str_len(url) == 0 {
