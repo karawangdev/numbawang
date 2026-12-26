@@ -353,7 +353,7 @@ fn cmd_setup() -> i64 {
 
 fn ask_llm(model: str, prompt: str) -> i64 {
     if try_zero_token_reflex(prompt) == 1 {
-        return 0
+        return 2
     }
     let url: str = get_api_url()
     let key: str = get_api_key()

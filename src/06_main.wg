@@ -364,9 +364,11 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 replay_session_history(active_session_id(), cols, model)
             }
         } else {
-            ask_llm(model, line)
-            scroll_off = 0
-            replay_session_viewport(active_session_id(), cols, rows, model, 0)
+            let arc: i64 = ask_llm(model, line)
+            if arc != 2 {
+                scroll_off = 0
+                replay_session_viewport(active_session_id(), cols, rows, model, 0)
+            }
         }
     }
     proc_system("stty echo < /dev/tty 2>/dev/null")
