@@ -248,9 +248,13 @@ fn cmd_repl(is_resume: i64) -> i64 {
             model = get_default_model()
             if str_len(model) == 0 { model = "unconfigured" }
         } else if line == "/models" {
-            print("  Checking local Ollama (http://localhost:11434/api/tags)...")
-            let rc: i64 = proc_system("curl -sf --max-time 2 http://localhost:11434/api/tags | python3 -c \"import json,sys; ms=json.load(sys.stdin).get('models',[]); print('\\n'.join('  - '+m['name'] for m in ms) if ms else '  (no models installed)')\"")
-            if rc != 0 { print("  (Ollama not running on localhost:11434)") }
+            print("\x1b[?1000l\x1b[?1006l")
+            model = cmd_models_modal(model)
+            print("\x1b[0m\x1b[?1000h\x1b[?1006h")
+            if home_mode == 0 {
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                replay_session_viewport(active_session_id(), cols, rows, model, 0)
+            }
         } else if line == "/mode" {
             let cur_m: str = read_cfg("mode", "ask")
             var nm: str = "ask"
