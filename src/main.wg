@@ -19,26 +19,32 @@ fn set_active_session(sid: str) -> i64 {
     return 0
 }
 
+fn folder_slug() -> str {
+    let base: str = str_trim(path_base(fs_cwd()))
+    if str_len(base) == 0 || base == "/" || base == "." {
+        return "nw"
+    }
+    return str_replace(str_lower(base), " ", "-")
+}
+
 fn active_session_id() -> str {
     if fs_exists(".numbawang/current") {
         let s: str = str_trim(fs_read(".numbawang/current"))
         if str_len(s) > 0 { return s }
     }
-    return "nw-1"
+    return folder_slug()
 }
 
 fn new_session_id() -> str {
     fs_mkdir(".numbawang")
     fs_mkdir(sessions_dir())
-    var seq: i64 = 1
-    if fs_exists(".numbawang/seq") {
-        let raw: str = str_trim(fs_read(".numbawang/seq"))
-        if str_is_i64(raw) {
-            seq = str_to_i64(raw) + 1
-        }
+    let base: str = folder_slug()
+    var sid: str = base
+    var n: i64 = 2
+    while fs_exists(session_file(sid)) {
+        sid = base + "-" + i64_to_str(n)
+        n = n + 1
     }
-    fs_write(".numbawang/seq", i64_to_str(seq))
-    let sid: str = "nw-" + i64_to_str(seq)
     set_active_session(sid)
     return sid
 }
