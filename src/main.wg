@@ -990,12 +990,19 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
     let rows_list: [str] = str_split(items, "\n")
     var filt: str = initial_filter
     print("\x1b[?1000l\x1b[?1006l")
+    let top_clear: i64 = anchor_row - 12
+    if top_clear < 2 { top_clear = 2 }
     while 1 == 1 {
         var mw: i64 = box_w
         if mw < 34 { mw = 34 }
         let mpad: i64 = anchor_col
         let mp: str = str_repeat(" ", mpad)
         let bg: str = str_repeat(" ", mw)
+        var cr: i64 = top_clear
+        while cr <= anchor_row - 2 {
+            print("\x1b[" + i64_to_str(cr) + ";1H\x1b[2K")
+            cr = cr + 1
+        }
         var shown_count: i64 = 0
         var first_match: str = ""
         for entry in rows_list {
@@ -1013,7 +1020,7 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
         if r < 2 { r = 2 }
         print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m")
         print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mCommands\x1b[0m")
-        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m")
+        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mesc\x1b[0m")
         r = r + 1
         var shown: i64 = 0
         for entry in rows_list {
@@ -1035,14 +1042,28 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
             r = r + 1
         }
         print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
-        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139mType to filter · Enter run first · q cancel\x1b[0m")
-        let q: str = str_trim(input("\x1b[" + i64_to_str(anchor_row) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m/\x1b[38;2;230;242;236m"))
-        print("\x1b[0m\x1b[?1000h\x1b[?1006h")
-        if q == "q" || q == "__CTRL_C__" { return "" }
-        if str_len(q) == 0 { return first_match }
-        if str_starts_with(q, "/") { return q }
-        filt = q
-        print("\x1b[?1000l\x1b[?1006l")
+        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139mType to filter · Enter run first · Esc cancel\x1b[0m")
+        print("\x1b[" + i64_to_str(anchor_row) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+        print("\x1b[" + i64_to_str(anchor_row) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m/\x1b[38;2;230;242;236m" + filt + "\x1b[0m")
+        let k: str = read_key()
+        if k == "__ESC__" || k == "__CTRL_C__" {
+            print("\x1b[0m\x1b[?1000h\x1b[?1006h")
+            return ""
+        }
+        if k == "__ENTER__" {
+            print("\x1b[0m\x1b[?1000h\x1b[?1006h")
+            if str_len(first_match) > 0 { return first_match }
+            return ""
+        }
+        if k == "__BS__" {
+            if str_len(filt) == 0 {
+                print("\x1b[0m\x1b[?1000h\x1b[?1006h")
+                return ""
+            }
+            filt = str_slice(filt, 0, str_len(filt) - 1)
+        } else if str_len(k) == 1 {
+            filt = filt + k
+        }
     }
     return ""
 }
