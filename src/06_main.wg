@@ -231,6 +231,12 @@ fn cmd_repl(is_resume: i64) -> i64 {
             print("\x1b[0m")
             model = get_default_model()
             if str_len(model) == 0 { model = "unconfigured" }
+        } else if line == "/copilot" || line == "/login copilot" || line == "/login" {
+            print("\x1b[?1000l\x1b[?1006l")
+            cmd_copilot_login()
+            print("\x1b[0m\x1b[?1000h\x1b[?1006h")
+            model = get_default_model()
+            if str_len(model) == 0 { model = "unconfigured" }
         } else if line == "/setup" {
             print("\x1b[?1000l\x1b[?1006l")
             cmd_setup()
@@ -455,6 +461,11 @@ fn main() {
             print("FAILED to update nw (exit " + i64_to_str(rc) + ").")
             os_exit(1)
         }
+        return
+    }
+    if cmd == "copilot" || cmd == "login" {
+        let rc: i64 = cmd_copilot_login()
+        if rc != 0 { os_exit(1) }
         return
     }
     if cmd == "doctor" {

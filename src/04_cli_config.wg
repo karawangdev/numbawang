@@ -736,3 +736,94 @@ fn cycle_provider() -> str {
     return next_p
 }
 
+fn copilot_cache_path() -> str {
+    return config_dir() + "/copilot_token.cache"
+}
+
+fn get_copilot_session_token(gh_token: str) -> str {
+    let cp: str = copilot_cache_path()
+    let now_s: i64 = time_ms() / 1000
+    if fs_exists(cp) {
+        let exp_s: str = read_cfg_file(cp, "expires_at", "0")
+        let cached_tok: str = read_cfg_file(cp, "token", "")
+        if str_is_i64(exp_s) && str_len(cached_tok) > 10 && str_to_i64(exp_s) > (now_s + 60) {
+            return cached_tok
+        }
+    }
+    let auth_hdr: str = "Authorization: token " + gh_token
+    let resp: str = proc_capture("curl -sS --max-time 15 -H 'Accept: application/json' -H " + shell_quote(auth_hdr) + " -H 'Editor-Version: vscode/1.96.2' -H 'Editor-Plugin-Version: copilot-chat/0.24.0' -H 'User-Agent: GitHubCopilotChat/0.24.0' https://api.github.com/copilot_internal/v2/token 2>/dev/null")
+    let tok: str = json_get(resp, "token")
+    if str_len(tok) < 10 { return "" }
+    var exp_val: i64 = now_s + 1500
+    let exp_raw: str = json_get(resp, "expires_at")
+    if str_is_i64(exp_raw) && str_to_i64(exp_raw) > now_s {
+        exp_val = str_to_i64(exp_raw)
+    }
+    fs_mkdir(config_dir())
+    fs_write(cp, "token=" + tok + "\nexpires_at=" + i64_to_str(exp_val) + "\n")
+    return tok
+}
+
+fn cmd_copilot_login() -> i64 {
+    let client_id: str = "Iv1.b507a08c87ecfe98"
+    print("")
+    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m copilot \x1b[0m \x1b[1;38;2;230;242;236mGitHub OAuth Device Login\x1b[0m")
+    let dresp: str = proc_capture("curl -sS --max-time 15 -X POST https://github.com/login/device/code -H 'Accept: application/json' -H 'Content-Type: application/x-www-form-urlencoded' -d 'client_id=" + client_id + "&scope=read:user' 2>&1")
+    let dev_code: str = json_get(dresp, "device_code")
+    let user_code: str = json_get(dresp, "user_code")
+    let verify_url: str = json_get(dresp, "verification_uri")
+    if str_len(verify_url) == 0 { verify_url = "https://github.com/login/device" }
+    if str_len(dev_code) == 0 || str_len(user_code) == 0 {
+        print("  \x1b[38;2;248;113;113m✗\x1b[0m Gagal meminta device code dari GitHub.")
+        print("  \x1b[38;2;148;163;184m" + cap_output(dresp, 240) + "\x1b[0m")
+        return 1
+    }
+    proc_system("printf '%s' " + shell_quote(user_code) + " | pbcopy 2>/dev/null || true")
+    print("")
+    print("  1. Buka: \x1b[1;38;2;45;212;191m" + verify_url + "\x1b[0m")
+    print("  2. Masukkan kode: \x1b[48;2;38;30;14m\x1b[1;38;2;251;191;36m " + user_code + " \x1b[0m  \x1b[38;2;100;116;139m(copied to clipboard)\x1b[0m")
+    print("")
+    proc_system("(command -v open >/dev/null 2>&1 && open " + shell_quote(verify_url) + " >/dev/null 2>&1) || true")
+    var interval: i64 = 5
+    let iv_s: str = json_get(dresp, "interval")
+    if str_is_i64(iv_s) && str_to_i64(iv_s) >= 3 { interval = str_to_i64(iv_s) }
+    var attempts: i64 = 0
+    var gh_token: str = ""
+    while attempts < 36 {
+        attempts = attempts + 1
+        print("  \x1b[38;2;148;163;184mMenunggu otorisasi GitHub... (" + i64_to_str(attempts) + "/36)\x1b[0m")
+        sleep_ms(interval * 1000)
+        let tresp: str = proc_capture("curl -sS --max-time 15 -X POST https://github.com/login/oauth/access_token -H 'Accept: application/json' -H 'Content-Type: application/x-www-form-urlencoded' -d 'client_id=" + client_id + "&device_code=" + dev_code + "&grant_type=urn:ietf:params:oauth:grant-type:device_code' 2>/dev/null")
+        let atok: str = json_get(tresp, "access_token")
+        if str_len(atok) > 10 {
+            gh_token = atok
+            break
+        }
+        let err: str = json_get(tresp, "error")
+        if err == "slow_down" {
+            interval = interval + 2
+        } else if err == "expired_token" || err == "access_denied" {
+            print("  \x1b[38;2;248;113;113m✗\x1b[0m Login dibatalkan / expired (" + err + ").")
+            return 1
+        }
+    }
+    if str_len(gh_token) == 0 {
+        print("  \x1b[38;2;248;113;113m✗\x1b[0m Timeout menunggu otorisasi GitHub.")
+        return 1
+    }
+    let ctok: str = get_copilot_session_token(gh_token)
+    if str_len(ctok) == 0 {
+        print("  \x1b[38;2;251;191;36m!\x1b[0m Login GitHub berhasil, tetapi token Copilot tidak tersedia (pastikan Copilot aktif di akunmu).")
+        return 1
+    }
+    let cur_mode: str = read_cfg("mode", "ask")
+    let cur_eff: str = read_cfg("effort", "medium")
+    let prof_body: str = "provider=copilot\napi_url=https://api.githubcopilot.com/chat/completions\nmodel=gpt-4o\nmodels=gpt-4o,claude-3.5-sonnet,o3-mini,gemini-2.0-flash-001\napi_key=" + gh_token + "\nmode=" + cur_mode + "\neffort=" + cur_eff + "\nmax_steps=10\nsafe_mode=1\n"
+    fs_mkdir(config_dir())
+    fs_mkdir(config_dir() + "/profiles")
+    fs_write(config_dir() + "/profiles/copilot", prof_body)
+    fs_write(config_path(), prof_body)
+    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m \x1b[1;38;2;230;242;236mGitHub Copilot aktif!\x1b[0m  (default: gpt-4o · saved to profiles/copilot)")
+    return 0
+}
+
