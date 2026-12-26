@@ -33,7 +33,7 @@ Remove hardcoded `gpt-4o-mini` fallback and make switching providers effortless.
 - [x] Multi-step `while step < max_steps` loop: LLM calls `RUN_CMD:` / `READ_FILE:` → `nw` executes → feeds output back to LLM → repeats until done.
 - [ ] **Auto-prove loop:** automatically run `nw prove` (`make test`) after file edits; if it fails, feed error output back to the LLM.
 - [ ] Unified diff preview (`+` emerald / `-` coral) before applying `write_file` / `edit_file`.
-- [ ] Granular permission modes: `ask` (default `[y/N]`), `auto-edit` (auto-approve edits, ask commands), `yolo` (auto-approve all).
+- [x] Granular permission modes: `/mode ask | auto-edit | yolo`.
 
 ## Phase 4 — Context Engineering & Token Efficiency
 - [ ] Project instruction file (`AGENTS.md` / `.numbawang/rules.md`) auto-loaded into system prompt.
@@ -63,4 +63,4 @@ Remove hardcoded `gpt-4o-mini` fallback and make switching providers effortless.
 - [ ] Streaming token output (`SSE` / `curl -N`) with live spinner animation.
 - [ ] Slash-command autocomplete preview (`/h` → `/help`, `/m` → `/models`).
 - [ ] Proper terminal resize redraw (`SIGWINCH` handling).
-- [ ] Register `nw` in `karawangdev/krwg-tap` (`kw install nw`).
+- [x] Register `nw` in `karawangdev/krwg-tap` (`kw install numbawang`).

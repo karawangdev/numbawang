@@ -275,9 +275,15 @@ fn cmd_outline(path: str) -> i64 {
     return nw_exec("wangc outline --json '" + path + "'")
 }
 
-fn cmd_run(cmd: str) -> i64 {
-    if confirm_action("run `" + cmd + "`") == 0 { return 1 }
+fn cmd_run_mode(cmd: str, mode: str) -> i64 {
+    if mode != "yolo" {
+        if confirm_action("run `" + cmd + "`") == 0 { return 1 }
+    }
     return nw_exec(cmd)
+}
+
+fn cmd_run(cmd: str) -> i64 {
+    return cmd_run_mode(cmd, read_cfg("mode", "ask"))
 }
 
 fn cmd_repl() -> i64 {
@@ -320,6 +326,18 @@ fn cmd_repl() -> i64 {
             print("  Checking local Ollama (http://localhost:11434/api/tags)...")
             let rc: i64 = nw_exec("curl -sf --max-time 2 http://localhost:11434/api/tags | python3 -c \"import json,sys; ms=json.load(sys.stdin).get('models',[]); print('\\n'.join('  - '+m['name'] for m in ms) if ms else '  (no models installed)')\"")
             if rc != 0 { print("  (Ollama not running on localhost:11434)") }
+        } else if str_starts_with(line, "/mode ") {
+            let nm: str = str_trim(str_slice(line, 6, str_len(line)))
+            if nm == "ask" || nm == "auto-edit" || nm == "yolo" {
+                let p: str = config_path()
+                if fs_exists(p) {
+                    let old: str = fs_read(p)
+                    fs_write(p, old + "mode=" + nm + "\n")
+                }
+                print("  \x1b[38;2;52;211;153mMode set to:\x1b[0m " + nm)
+            } else {
+                print("  Usage: /mode ask | auto-edit | yolo")
+            }
         } else if line == "/sessions" {
             if fs_exists(".numbawang/session.jsonl") {
                 nw_exec("wc -l .numbawang/session.jsonl")
