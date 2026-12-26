@@ -325,7 +325,7 @@ fn llm_chat(url: str, api_key: str, model: str, prompt: str) -> str {
         msgs = "{\"role\":\"user\",\"content\":\"" + json_escape(prompt) + "\"}"
     }
     let body: str = "{\"model\":\"" + json_escape(model) + "\",\"messages\":[" + msgs + "]}"
-    let resp: str = http_post(url, body, api_key)
+    let resp: str = http_post_spin(url, body, api_key, read_cfg("provider", "none") + " · " + model)
     if str_starts_with(resp, "curl:") || str_contains(resp, "Could not resolve host") || str_contains(resp, "Failed to connect") || str_contains(resp, "Connection refused") {
         if str_contains(resp, "Could not resolve host") {
             return "  \x1b[38;2;248;113;113m✗\x1b[0m Host tidak ditemukan: " + url + "\n  \x1b[38;2;148;163;184m→ Jalankan /setup untuk perbaiki API URL.\x1b[0m"
@@ -727,7 +727,6 @@ fn ask_llm(model: str, prompt: str) -> i64 {
     while step < max_steps {
         step = step + 1
         let t0: i64 = time_ms()
-        print("  \x1b[48;2;20;36;31m\x1b[38;2;45;212;191m #" + i64_to_str(step) + " \x1b[0m \x1b[38;2;251;191;36m" + prov_lbl + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + eff_lbl + "\x1b[0m")
         let reply: str = llm_chat(url, key, model, cur_prompt)
         let dt_ms: i64 = time_ms() - t0
         let dt_s: str = i64_to_str(dt_ms / 1000) + "." + i64_to_str((dt_ms % 1000) / 100) + "s"
@@ -751,8 +750,12 @@ fn ask_llm(model: str, prompt: str) -> i64 {
                 cur_prompt = "File not found: " + p
             }
         } else {
-            print("\x1b[1A\x1b[2K  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #" + i64_to_str(step) + " \x1b[0m \x1b[38;2;251;191;36m" + prov_lbl + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + eff_lbl + " · " + dt_s + "\x1b[0m")
-            print(reply)
+            print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #" + i64_to_str(step) + " \x1b[0m \x1b[38;2;251;191;36m" + prov_lbl + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + eff_lbl + " · " + dt_s + "\x1b[0m")
+            let rlines: [str] = str_split(reply, "\n")
+            for rl in rlines {
+                print(rl)
+                sleep_ms(18)
+            }
             return 0
         }
     }
