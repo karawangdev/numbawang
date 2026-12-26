@@ -240,8 +240,6 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
             }
-        } else if line == "/help" || line == "help" {
-            print_help()
         } else if line == "/doctor" {
             cmd_doctor()
         } else if line == "/init" {
@@ -456,7 +454,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
     if q_idx == 0 { quote = "Hope we helped you become NumbaWang!" }
     else if q_idx == 1 { quote = "That's NumbaWang! See you on the next round." }
     else if q_idx == 2 { quote = "Stay sharp, stay #1 — ship it!" }
-    else if q_idx == 3 { quote = "51 KB of pure Wang, signing off." }
+    else if q_idx == 3 { quote = "~197 KB of pure Wang, signing off." }
     else if q_idx == 4 { quote = "Rotate the board! Catch you next session." }
     else { quote = "Another round, another #1. Back soon!" }
     print("")
@@ -511,7 +509,7 @@ fn main() {
         return
     }
     if cmd == "version" {
-        print("nw 0.0.2 (NumbaWang)")
+        print("nw 0.0.5 (NumbaWang)")
         return
     }
     if cmd == "update" || cmd == "upgrade" {

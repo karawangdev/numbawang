@@ -157,7 +157,7 @@ fn print_tui_header() -> i64 {
         let sp: str = str_repeat(" ", gap)
         print("  \x1b[38;2;45;212;191m     ██  ██      ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m  \x1b[38;2;251;191;36mv0.0.5\x1b[0m      " + sp + "\x1b[38;2;31;47;42m╭────────────────────────────╮\x1b[0m")
         print("  \x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m   \x1b[38;2;148;163;184mself-compiling harness\x1b[0m  " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;52;211;153m●\x1b[0m \x1b[1;38;2;226;232;240m" + model + "\x1b[0m" + str_repeat(" ", 24 - str_len(model)) + " \x1b[38;2;31;47;42m│\x1b[0m")
-        print("  \x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m   \x1b[38;2;100;116;139mpure Wang · ~51 KB\x1b[0m      " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;100;116;139mmode:\x1b[0m \x1b[38;2;251;191;36m" + mode_str + "\x1b[0m" + str_repeat(" ", 20 - str_len(mode_str)) + " \x1b[38;2;31;47;42m│\x1b[0m")
+        print("  \x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m   \x1b[38;2;100;116;139mpure Wang · ~197 KB\x1b[0m     " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;100;116;139mmode:\x1b[0m \x1b[38;2;251;191;36m" + mode_str + "\x1b[0m" + str_repeat(" ", 20 - str_len(mode_str)) + " \x1b[38;2;31;47;42m│\x1b[0m")
         print("  \x1b[38;2;5;150;105m ██████████    ██   \x1b[0m   \x1b[38;2;52;211;153m\"That's NumbaWang!\"\x1b[0m     " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;148;163;184m/setup  /models  /compact\x1b[0m  \x1b[38;2;31;47;42m│\x1b[0m")
         print("  \x1b[38;2;251;191;36m   ██  ██   ▄██████ \x1b[0m                           " + sp + "\x1b[38;2;31;47;42m╰────────────────────────────╯\x1b[0m")
     } else if cols >= 64 {
@@ -166,7 +166,7 @@ fn print_tui_header() -> i64 {
         let pad: str = str_repeat(" ", pad_n)
         print(pad + "\x1b[38;2;45;212;191m     ██  ██      ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m  \x1b[38;2;251;191;36mv0.0.5\x1b[0m")
         print(pad + "\x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m   \x1b[38;2;148;163;184mself-compiling harness · pure Wang\x1b[0m")
-        print(pad + "\x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m   \x1b[38;2;100;116;139mproof-first · ~51 KB native binary\x1b[0m")
+        print(pad + "\x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m   \x1b[38;2;100;116;139mproof-first · ~197 KB native binary\x1b[0m")
         print(pad + "\x1b[38;2;5;150;105m ██████████    ██   \x1b[0m   \x1b[38;2;52;211;153m\"That's NumbaWang!\"\x1b[0m")
         print(pad + "\x1b[38;2;251;191;36m   ██  ██   ▄██████ \x1b[0m")
     } else {
@@ -177,7 +177,7 @@ fn print_tui_header() -> i64 {
         print("  \x1b[38;2;5;150;105m ██████████    ██   \x1b[0m")
         print("  \x1b[38;2;251;191;36m   ██  ██   ▄██████ \x1b[0m")
         print("")
-        print("  \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m \x1b[38;2;251;191;36mv0.0.5\x1b[0m  \x1b[38;2;100;116;139m~51 KB\x1b[0m")
+        print("  \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m \x1b[38;2;251;191;36mv0.0.5\x1b[0m  \x1b[38;2;100;116;139m~197 KB\x1b[0m")
         print("  \x1b[38;2;52;211;153m\"That's NumbaWang!\"\x1b[0m")
     }
     print("")
@@ -210,6 +210,31 @@ fn get_default_model() -> str {
     let m: str = env_get("NW_MODEL")
     if str_len(m) > 0 { return m }
     return read_cfg("model", "")
+}
+
+fn json_extract_list(raw: str, key: str, max_n: i64) -> str {
+    let needle: str = "\"" + key + "\":"
+    var out: str = ""
+    var cnt: i64 = 0
+    var rest: str = str_replace(raw, "\": \"", "\":\"")
+    while cnt < max_n {
+        let idx: i64 = str_index_of(rest, needle)
+        if idx < 0 { break }
+        rest = str_slice(rest, idx + str_len(needle), str_len(rest))
+        let q1: i64 = str_index_of(rest, "\"")
+        if q1 < 0 { break }
+        rest = str_slice(rest, q1 + 1, str_len(rest))
+        let q2: i64 = str_index_of(rest, "\"")
+        if q2 < 0 { break }
+        let val: str = str_trim(str_slice(rest, 0, q2))
+        rest = str_slice(rest, q2 + 1, str_len(rest))
+        if str_len(val) > 0 && !str_contains("," + out + ",", "," + val + ",") {
+            if str_len(out) > 0 { out = out + "," }
+            out = out + val
+            cnt = cnt + 1
+        }
+    }
+    return out
 }
 
 fn normalize_api_url(raw: str) -> str {
@@ -333,20 +358,25 @@ fn cmd_setup() -> i64 {
 
     print("  \x1b[38;2;148;163;184m⋯ Checking endpoint & fetching models...\x1b[0m")
     var auth_hdr: str = ""
-    if str_len(key) > 0 { auth_hdr = " -H 'Authorization: Bearer " + key + "'" }
-    let status_cmd: str = "curl -sS -o /tmp/nw_models.json -w '%{http_code}' --max-time 5" + auth_hdr + " '" + models_url + "'"
+    if str_len(key) > 0 {
+        let bh: str = "Authorization: Bearer " + key
+        auth_hdr = " -H " + shell_quote(bh)
+    }
+    let status_cmd: str = "curl -sS -o /tmp/nw_models.json -w '%{http_code}' --max-time 5" + auth_hdr + " " + shell_quote(models_url)
     let http_code: str = str_trim(proc_capture(status_cmd))
     var fetched: str = ""
-    if http_code == "200" {
+    if http_code == "200" && fs_exists("/tmp/nw_models.json") {
+        let mjson: str = fs_read("/tmp/nw_models.json")
         if prov == "ollama" {
-            fetched = str_trim(proc_capture("python3 -c \"import json; d=json.load(open('/tmp/nw_models.json')); print(','.join(m['name'] for m in d.get('models',[])[:12]))\" 2>/dev/null"))
+            fetched = json_extract_list(mjson, "name", 12)
         } else {
-            fetched = str_trim(proc_capture("python3 -c \"import json; d=json.load(open('/tmp/nw_models.json')); print(','.join(m['id'] for m in d.get('data',[])[:12]))\" 2>/dev/null"))
+            fetched = json_extract_list(mjson, "id", 12)
         }
         print("  \x1b[38;2;52;211;153m✓ Endpoint reachable (HTTP 200)\x1b[0m")
     } else {
         print("  \x1b[38;2;251;191;36m! Could not fetch models (HTTP " + http_code + "). You can still enter model(s) manually.\x1b[0m")
     }
+    fs_remove("/tmp/nw_models.json")
 
     if str_len(fetched) > 0 {
         let flist: [str] = str_split(fetched, ",")
@@ -931,7 +961,21 @@ fn cmd_copilot_login() -> i64 {
     let cur_mode: str = read_cfg("mode", "ask")
     let cur_eff: str = read_cfg("effort", "medium")
     let cop_hdr: str = "Authorization: Bearer " + ctok
-    let mraw: str = str_trim(proc_capture("curl -sS --max-time 15 -H " + shell_quote(cop_hdr) + " -H 'Editor-Version: vscode/1.99.0' -H 'Editor-Plugin-Version: copilot-chat/0.26.0' -H 'Copilot-Integration-Id: vscode-chat' https://api.githubcopilot.com/models 2>/dev/null | python3 -c \"import json,sys; d=json.load(sys.stdin); ms=[m['id'] for m in d.get('data',[]) if m.get('model_picker_enabled') and '/chat/completions' in (m.get('supported_endpoints') or ['/chat/completions'])]; print(','.join(ms[:20]))\" 2>/dev/null"))
+    let mjson_raw: str = proc_capture("curl -sS --max-time 15 -H " + shell_quote(cop_hdr) + " -H 'Editor-Version: vscode/1.99.0' -H 'Editor-Plugin-Version: copilot-chat/0.26.0' -H 'Copilot-Integration-Id: vscode-chat' https://api.githubcopilot.com/models 2>/dev/null")
+    var mraw: str = ""
+    if str_contains(mjson_raw, "\"data\"") {
+        let all_ids: str = json_extract_list(mjson_raw, "id", 40)
+        let id_list: [str] = str_split(all_ids, ",")
+        var mcnt: i64 = 0
+        for mid in id_list {
+            let tm: str = str_trim(mid)
+            if str_len(tm) > 0 && (str_starts_with(tm, "gpt-4") || str_starts_with(tm, "o3") || str_starts_with(tm, "o4") || str_starts_with(tm, "claude-3") || str_starts_with(tm, "claude-sonnet-4") || str_starts_with(tm, "gemini-2")) && mcnt < 20 {
+                if str_len(mraw) > 0 { mraw = mraw + "," }
+                mraw = mraw + tm
+                mcnt = mcnt + 1
+            }
+        }
+    }
     var models_csv: str = "gpt-4o,gpt-4.1,o3-mini,o4-mini,claude-3.5-sonnet,claude-sonnet-4,gemini-2.0-flash-001"
     var def_model: str = "gpt-4o"
     if str_len(mraw) > 2 {
