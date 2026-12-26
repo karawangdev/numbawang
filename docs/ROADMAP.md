@@ -15,11 +15,11 @@ Target budget: **`< 60 KB`** stripped binary, instant startup (`< 5 ms`), zero h
 
 ## Phase 1 — Proper Provider & Model Management (Priority #1)
 Remove hardcoded `gpt-4o-mini` fallback and make switching providers effortless.
-- [ ] Persistent config file (`~/.config/numbawang/config`) storing `provider`, `api_url`, `model`, `max_steps`, `safe_mode`.
-- [ ] Interactive **`/login`** / **`/setup`** wizard (choose: OpenAI, OpenRouter, Groq, Anthropic-compat, Gemini, Ollama local, Custom URL).
+- [x] Persistent config file (`~/.config/numbawang/config`) storing `provider`, `api_url`, `model`, `max_steps`, `safe_mode`.
+- [x] Interactive **`/setup`** wizard (OpenAI, OpenRouter, Groq, Ollama local, Custom URL).
+- [x] Honest unconfigured state: show `unconfigured — run /setup` instead of guessing `gpt-4o-mini`.
 - [ ] Auto-detect running local **Ollama** (`http://localhost:11434/api/tags`) and list installed models.
 - [ ] **`/models`** command to fetch & pick available models from the active provider API.
-- [ ] Honest unconfigured state: show `no model configured — run /setup` instead of guessing `gpt-4o-mini`.
 
 ## Phase 2 — Real Multi-Turn Conversation & Resumable Sessions
 - [ ] Send full `messages[]` array (`system`, `user`, `assistant`, `tool`) to the LLM instead of single-shot prompts.

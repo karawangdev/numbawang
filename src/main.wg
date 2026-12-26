@@ -28,10 +28,32 @@ fn print_help() -> i64 {
     return 0
 }
 
-fn tools_dir() -> str {
+fn config_dir() -> str {
     let home: str = env_get("HOME")
-    if str_len(home) == 0 { return ".config/numbawang/tools" }
-    return home + "/.config/numbawang/tools"
+    if str_len(home) == 0 { return ".config/numbawang" }
+    return home + "/.config/numbawang"
+}
+
+fn config_path() -> str {
+    return config_dir() + "/config"
+}
+
+fn tools_dir() -> str {
+    return config_dir() + "/tools"
+}
+
+fn read_cfg(key: str, fallback: str) -> str {
+    let p: str = config_path()
+    if !fs_exists(p) { return fallback }
+    let raw: str = fs_read(p)
+    let prefix: str = key + "="
+    let lines: [str] = str_split(raw, "\n")
+    for line in lines {
+        if str_starts_with(line, prefix) {
+            return str_trim(str_slice(line, str_len(prefix), str_len(line)))
+        }
+    }
+    return fallback
 }
 
 fn cmd_doctor() -> i64 {
@@ -105,9 +127,8 @@ fn print_tui_header() -> i64 {
     if pad_n < 2 { pad_n = 2 }
     let pad: str = str_repeat(" ", pad_n)
     let rule: str = str_repeat("─", cols)
-    let model: str = "dry-run"
-    if str_len(get_api_key()) > 0 { model = get_default_model() }
-    else if str_contains(get_api_url(), "localhost") || str_contains(get_api_url(), "127.0.0.1") { model = get_default_model() }
+    let model: str = get_default_model()
+    if str_len(model) == 0 { model = "unconfigured" }
     print("")
     print("")
     print(pad + "\x1b[38;2;251;191;36m     ██  ██      ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m  \x1b[38;2;52;211;153mv0.0.5\x1b[0m")
@@ -126,19 +147,59 @@ fn print_tui_header() -> i64 {
 fn get_api_url() -> str {
     let u: str = env_get("NW_API_URL")
     if str_len(u) > 0 { return u }
-    return "https://api.openai.com/v1/chat/completions"
+    return read_cfg("api_url", "")
 }
 
 fn get_api_key() -> str {
     let k: str = env_get("NW_API_KEY")
     if str_len(k) > 0 { return k }
-    return env_get("OPENAI_API_KEY")
+    let o: str = env_get("OPENAI_API_KEY")
+    if str_len(o) > 0 { return o }
+    return read_cfg("api_key", "")
 }
 
 fn get_default_model() -> str {
     let m: str = env_get("NW_MODEL")
     if str_len(m) > 0 { return m }
-    return "gpt-4o-mini"
+    return read_cfg("model", "")
+}
+
+fn cmd_setup() -> i64 {
+    print("")
+    print("  \x1b[1;38;2;52;211;153mNumbaWang Provider Setup\x1b[0m")
+    print("  1) Ollama local   (http://localhost:11434/v1/chat/completions)")
+    print("  2) OpenAI         (https://api.openai.com/v1/chat/completions)")
+    print("  3) OpenRouter     (https://openrouter.ai/api/v1/chat/completions)")
+    print("  4) Groq           (https://api.groq.com/openai/v1/chat/completions)")
+    print("  5) Custom URL")
+    let choice: str = str_trim(nw_prompt("  Choose [1-5]: "))
+    var prov: str = "custom"
+    var url: str = ""
+    if choice == "1" {
+        prov = "ollama"
+        url = "http://localhost:11434/v1/chat/completions"
+    } else if choice == "2" {
+        prov = "openai"
+        url = "https://api.openai.com/v1/chat/completions"
+    } else if choice == "3" {
+        prov = "openrouter"
+        url = "https://openrouter.ai/api/v1/chat/completions"
+    } else if choice == "4" {
+        prov = "groq"
+        url = "https://api.groq.com/openai/v1/chat/completions"
+    } else {
+        url = str_trim(nw_prompt("  API URL: "))
+    }
+    let model: str = str_trim(nw_prompt("  Model name (e.g. qwen2.5-coder:7b): "))
+    let key: str = ""
+    if prov != "ollama" {
+        key = str_trim(nw_prompt("  API Key (leave blank to use env): "))
+    }
+    fs_mkdir(config_dir())
+    let body: str = "provider=" + prov + "\napi_url=" + url + "\nmodel=" + model + "\napi_key=" + key + "\nmax_steps=10\nsafe_mode=1\n"
+    fs_write(config_path(), body)
+    print("  \x1b[38;2;52;211;153mNUMBAWANG!\x1b[0m Saved config to " + config_path())
+    return 0
 }
 
 fn ask_llm(model: str, prompt: str) -> i64 {
@@ -148,9 +209,12 @@ fn ask_llm(model: str, prompt: str) -> i64 {
     if str_contains(url, "localhost") || str_contains(url, "127.0.0.1") {
         is_local = 1
     }
+    if str_len(url) == 0 || str_len(model) == 0 || model == "unconfigured" {
+        print("  \x1b[38;2;251;191;36mno model configured\x1b[0m — run \x1b[38;2;52;211;153m/setup\x1b[0m")
+        return 0
+    }
     if str_len(key) == 0 && is_local == 0 {
-        print("  \x1b[38;2;148;163;184m[dry-run]\x1b[0m " + prompt)
-        print("  \x1b[38;2;100;116;139mSet OPENAI_API_KEY (or NW_API_URL=http://localhost:11434/v1/chat/completions for Ollama)\x1b[0m")
+        print("  \x1b[38;2;251;191;36mmissing API key\x1b[0m — run \x1b[38;2;52;211;153m/setup\x1b[0m or export NW_API_KEY")
         return 0
     }
     print("  \x1b[38;2;52;211;153m⋯\x1b[0m thinking (" + model + ")...")
@@ -206,6 +270,7 @@ fn cmd_repl() -> i64 {
     print("\x1b[?1049h\x1b[2J\x1b[H")
     print_tui_header()
     var model: str = get_default_model()
+    if str_len(model) == 0 { model = "unconfigured" }
     var running: i64 = 1
     while running == 1 {
         let cols: i64 = term_width()
@@ -233,6 +298,10 @@ fn cmd_repl() -> i64 {
             cmd_doctor()
         } else if line == "/init" {
             cmd_init()
+        } else if line == "/setup" {
+            cmd_setup()
+            model = get_default_model()
+            if str_len(model) == 0 { model = "unconfigured" }
         } else if line == "/status" {
             print("  model: " + model)
             print("  url:   " + get_api_url())
