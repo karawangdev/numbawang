@@ -113,4 +113,4 @@ nw prove [cmd]      # Proof-first runner (default: make test)
 
 ## License
 
-MIT
+AGPL-3.0 (see [LICENSE](LICENSE) and [TRADEMARKS.md](TRADEMARKS.md))
