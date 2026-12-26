@@ -7,6 +7,7 @@ long long nw_exec(const char *cmd) {
 }
 
 static char g_line[4096];
+static char g_reply[16384];
 
 const char *nw_prompt(const char *prompt) {
     if (prompt) {
@@ -17,4 +18,59 @@ const char *nw_prompt(const char *prompt) {
     size_t n = strlen(g_line);
     while (n > 0 && (g_line[n - 1] == '\n' || g_line[n - 1] == '\r')) g_line[--n] = '\0';
     return g_line;
+}
+
+static void write_json_escaped(FILE *f, const char *s) {
+    fputc('"', f);
+    for (; *s; s++) {
+        if (*s == '"' || *s == '\\') { fputc('\\', f); fputc(*s, f); }
+        else if (*s == '\n') fputs("\\n", f);
+        else if (*s == '\r') fputs("\\r", f);
+        else if (*s == '\t') fputs("\\t", f);
+        else fputc(*s, f);
+    }
+    fputc('"', f);
+}
+
+const char *nw_llm_chat(const char *url, const char *api_key, const char *model, const char *prompt) {
+    FILE *req = fopen("/tmp/nw_req.json", "w");
+    if (!req) return "error: cannot open /tmp/nw_req.json";
+    fputs("{\"model\":", req);
+    write_json_escaped(req, model ? model : "gpt-4o-mini");
+    fputs(",\"messages\":[{\"role\":\"user\",\"content\":", req);
+    write_json_escaped(req, prompt ? prompt : "");
+    fputs("}]}", req);
+    fclose(req);
+
+    char cmd[1024];
+    if (api_key && api_key[0]) {
+        snprintf(cmd, sizeof(cmd),
+                 "curl -sS --max-time 60 -H 'Content-Type: application/json' -H 'Authorization: Bearer %s' "
+                 "-d @/tmp/nw_req.json '%s' > /tmp/nw_resp.json 2>/tmp/nw_err.txt",
+                 api_key, url);
+    } else {
+        snprintf(cmd, sizeof(cmd),
+                 "curl -sS --max-time 60 -H 'Content-Type: application/json' "
+                 "-d @/tmp/nw_req.json '%s' > /tmp/nw_resp.json 2>/tmp/nw_err.txt",
+                 url);
+    }
+    if (system(cmd) != 0) {
+        FILE *ef = fopen("/tmp/nw_err.txt", "r");
+        if (ef) {
+            size_t nr = fread(g_reply, 1, sizeof(g_reply) - 1, ef);
+            g_reply[nr] = '\0';
+            fclose(ef);
+            return g_reply;
+        }
+        return "error: curl request failed";
+    }
+
+    FILE *pp = popen("python3 -c \"import json,sys; d=json.load(open('/tmp/nw_resp.json')); "
+                     "print(d['choices'][0]['message']['content'] if 'choices' in d else d.get('error',{}).get('message',str(d)))\" 2>&1", "r");
+    if (!pp) return "error: cannot parse response";
+    size_t nr = fread(g_reply, 1, sizeof(g_reply) - 1, pp);
+    g_reply[nr] = '\0';
+    pclose(pp);
+    while (nr > 0 && (g_reply[nr - 1] == '\n' || g_reply[nr - 1] == '\r')) g_reply[--nr] = '\0';
+    return g_reply;
 }
