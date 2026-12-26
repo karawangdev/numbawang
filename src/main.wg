@@ -449,7 +449,7 @@ fn cmd_repl() -> i64 {
         let rule: str = str_repeat("─", cols)
         let mode_str: str = read_cfg("mode", "ask")
         let effort_str: str = read_cfg("effort", "medium")
-        let status_r: str = model + " · " + mode_str + " · " + effort_str + " · pure Wang"
+        let status_r: str = model + " · " + mode_str + " · " + effort_str
         let gap: i64 = cols - 22 - str_len(status_r)
         if gap < 2 { gap = 2 }
         print("\x1b[38;2;31;47;42m" + rule + "\x1b[0m")
