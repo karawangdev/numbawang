@@ -49,7 +49,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
         } else if home_mode == 1 {
             let packed: i64 = render_home_screen(cols, rows, active_session_id(), mode_str, model, prov_str, effort_str)
             r_in = packed / 1000
-            in_col = (packed % 1000) + 3
+            in_col = packed % 1000
             pill_row = r_in + 3
         } else {
             print("\x1b[s")
