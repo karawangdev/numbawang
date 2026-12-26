@@ -829,7 +829,7 @@ fn render_home_screen(cols: i64, rows: i64, sid: str, mode_str: str, model: str,
     print("\x1b[" + i64_to_str(r_in) + ";1H" + cp + "\x1b[48;2;12;20;18m" + bg_fill + "\x1b[0m")
     print("\x1b[" + i64_to_str(r_c3) + ";1H" + cp + "\x1b[48;2;12;20;18m" + bg_fill + "\x1b[0m")
 
-    let pills: str = "\x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[0m  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[0m"
+    let pills: str = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[0m  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[0m"
     print("\x1b[" + i64_to_str(r_pills) + ";1H" + cp + pills)
 
     let starters: str = "jelaskan repo  ·  cek error  ·  review diff"
@@ -888,7 +888,7 @@ fn cmd_repl() -> i64 {
             r_in = rows - 3
             in_col = cpad + 3
             let r_ft: i64 = rows - 1
-            let pills: str = "\x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[0m  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[0m"
+            let pills: str = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[0m  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[0m"
             print("\x1b[" + i64_to_str(r_in - 1) + ";1H\x1b[2K" + cp + "\x1b[48;2;12;20;18m" + bg_fill + "\x1b[0m")
             print("\x1b[" + i64_to_str(r_in) + ";1H\x1b[2K" + cp + "\x1b[48;2;12;20;18m" + bg_fill + "\x1b[0m")
             print("\x1b[" + i64_to_str(rows - 2) + ";1H\x1b[2K")
@@ -909,22 +909,22 @@ fn cmd_repl() -> i64 {
                 let ccol: i64 = str_to_i64(cparts[1])
                 let crow: i64 = str_to_i64(cparts[2])
                 if crow == pill_row {
-                    let x_mode_start: i64 = in_col
-                    let x_mode_end: i64 = x_mode_start + str_len(mode_str) + 1
-                    let x_model_start: i64 = x_mode_end + 3
-                    let x_model_end: i64 = x_model_start + str_len(model) + 1
-                    let x_prov_start: i64 = x_model_end + 3
+                    let x_prov_start: i64 = in_col - 2
                     let x_prov_end: i64 = x_prov_start + str_len(prov_str) + 1
-                    let x_eff_start: i64 = x_prov_end + 3
+                    let x_model_start: i64 = x_prov_end + 3
+                    let x_model_end: i64 = x_model_start + str_len(model) + 1
+                    let x_mode_start: i64 = x_model_end + 3
+                    let x_mode_end: i64 = x_mode_start + str_len(mode_str) + 1
+                    let x_eff_start: i64 = x_mode_end + 3
                     let x_eff_end: i64 = x_eff_start + str_len(effort_str) + 1
-                    if ccol >= x_mode_start && ccol <= x_mode_end {
-                        cycle_mode()
-                    } else if ccol >= x_model_start && ccol <= x_model_end {
-                        model = cycle_model(model)
-                    } else if ccol >= x_prov_start && ccol <= x_prov_end {
+                    if ccol >= x_prov_start && ccol <= x_prov_end {
                         cycle_provider()
                         model = get_default_model()
                         if str_len(model) == 0 { model = "unconfigured" }
+                    } else if ccol >= x_model_start && ccol <= x_model_end {
+                        model = cycle_model(model)
+                    } else if ccol >= x_mode_start && ccol <= x_mode_end {
+                        cycle_mode()
                     } else if ccol >= x_eff_start && ccol <= x_eff_end {
                         cycle_effort()
                     }

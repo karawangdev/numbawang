@@ -27,7 +27,7 @@ All UI stays **100% pure Wang** in a single stripped binary (`~51 KB`, zero C sh
   1. Announcement badge above logo: `✦ v0.0.5 · /profiles & clickable pills`
   2. `#1` Sanggabuana logo + 1-line gap + `NumbaWang · "That's NumbaWang!"`
   3. **Flat borderless** `#0C1412` composer card (3 padded rows, **no** ASCII `╭─╮│╰─╯` borders).
-  4. Colored pill badges **below** the card: ` mode `  ` model `  ` provider `  ` effort ` (all clickable).
+  4. Colored pill badges **below** the card: ` provider `  ` model `  ` mode `  ` effort ` (all clickable).
   5. Quiet starter hints row below pills.
 - **Chat mode:**
   - Smooth transition from home screen on first message.
