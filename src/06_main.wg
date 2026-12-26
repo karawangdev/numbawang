@@ -9,6 +9,9 @@ fn cmd_repl(is_resume: i64) -> i64 {
     var home_mode: i64 = 1
     var scroll_off: i64 = 0
     var skip_chrome: i64 = 0
+    var prov_str: str = read_cfg("provider", "none")
+    var mode_str: str = read_cfg("mode", "ask")
+    var effort_str: str = read_cfg("effort", "medium")
     var cursor_row: i64 = 3
     if is_resume == 1 && fs_exists(session_file(active_session_id())) {
         home_mode = 0
@@ -27,9 +30,11 @@ fn cmd_repl(is_resume: i64) -> i64 {
         if rows != init_rows && rows >= 10 && home_mode == 0 {
             cursor_row = rows - 5
         }
-        let prov_str: str = read_cfg("provider", "none")
-        let mode_str: str = read_cfg("mode", "ask")
-        let effort_str: str = read_cfg("effort", "medium")
+        if skip_chrome == 0 {
+            prov_str = read_cfg("provider", "none")
+            mode_str = read_cfg("mode", "ask")
+            effort_str = read_cfg("effort", "medium")
+        }
         var r_in: i64 = rows - 3
         var in_col: i64 = 3
         var pill_row: i64 = rows - 1
