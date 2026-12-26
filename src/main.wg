@@ -985,37 +985,43 @@ fn show_error_modal(title: str, msg: str, hint: str) -> i64 {
     return 0
 }
 
-fn cmd_palette(initial_filter: str) -> str {
+fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
     let items: str = "/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|List local Ollama models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|List all saved sessions\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
     let rows_list: [str] = str_split(items, "\n")
     var filt: str = initial_filter
     print("\x1b[?1000l\x1b[?1006l")
     while 1 == 1 {
-        let cols: i64 = term_width()
-        if cols < 40 { cols = 80 }
-        let rows: i64 = term_height()
-        var mw: i64 = 58
-        if cols - 6 < mw { mw = cols - 6 }
+        var mw: i64 = box_w
         if mw < 34 { mw = 34 }
-        var mpad: i64 = (cols - mw) / 2
-        if mpad < 2 { mpad = 2 }
+        let mpad: i64 = anchor_col
         let mp: str = str_repeat(" ", mpad)
         let bg: str = str_repeat(" ", mw)
-        var r: i64 = (rows / 2) - 7
-        if r < 3 { r = 3 }
+        var shown_count: i64 = 0
+        var first_match: str = ""
+        for entry in rows_list {
+            let ep: [str] = str_split(entry, "|")
+            if str_len(filt) == 0 || str_contains(ep[0], filt) || str_contains(ep[1], filt) {
+                if shown_count < 8 {
+                    if str_len(first_match) == 0 { first_match = ep[0] }
+                    shown_count = shown_count + 1
+                }
+            }
+        }
+        var body_h: i64 = shown_count
+        if body_h == 0 { body_h = 1 }
+        var r: i64 = anchor_row - body_h - 3
+        if r < 2 { r = 2 }
         print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m")
         print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mCommands\x1b[0m")
         print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m")
         r = r + 1
         var shown: i64 = 0
-        var first_match: str = ""
         for entry in rows_list {
             let ep: [str] = str_split(entry, "|")
             let name: str = ep[0]
             let desc: str = ep[1]
             if str_len(filt) == 0 || str_contains(name, filt) || str_contains(desc, filt) {
-                if shown < 10 {
-                    if str_len(first_match) == 0 { first_match = name }
+                if shown < 8 {
                     print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
                     print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[1;38;2;251;191;36m" + name + "\x1b[0m\x1b[48;2;12;20;18m  \x1b[38;2;148;163;184m" + desc + "\x1b[0m")
                     r = r + 1
@@ -1030,9 +1036,7 @@ fn cmd_palette(initial_filter: str) -> str {
         }
         print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
         print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139mType to filter · Enter run first · q cancel\x1b[0m")
-        r = r + 1
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-        let q: str = str_trim(input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m/ \x1b[38;2;230;242;236m"))
+        let q: str = str_trim(input("\x1b[" + i64_to_str(anchor_row) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m/\x1b[38;2;230;242;236m"))
         print("\x1b[0m\x1b[?1000h\x1b[?1006h")
         if q == "q" || q == "__CTRL_C__" { return "" }
         if str_len(q) == 0 { return first_match }
@@ -1180,7 +1184,14 @@ fn cmd_repl(is_resume: i64) -> i64 {
             continue
         }
         if line == "/" {
-            let picked: str = cmd_palette("")
+            var pw: i64 = 64
+            if home_mode == 0 {
+                pw = cols - 4
+                if pw > 88 { pw = 88 }
+            }
+            if cols - 6 < pw { pw = cols - 6 }
+            if pw < 32 { pw = 32 }
+            let picked: str = cmd_palette("", r_in, in_col - 3, pw)
             if str_len(picked) == 0 {
                 if home_mode == 0 {
                     print("\x1b[2J\x1b[H")
