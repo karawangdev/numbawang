@@ -314,19 +314,31 @@ fn find_skill_path(name: str) -> str {
     return ""
 }
 
+fn skill_summary(path: str) -> str {
+    let raw: str = cap_output(fs_read(path), 600)
+    let lines: [str] = str_split(raw, "\n")
+    for ln in lines {
+        let t: str = str_trim(ln)
+        if str_starts_with(t, "description:") {
+            return str_trim(str_slice(t, 12, str_len(t)))
+        }
+    }
+    return "Active skill (read " + path + " if needed)"
+}
+
 fn load_active_skills() -> str {
     let csv: str = read_cfg("skills", "krwg-tools")
     if str_len(str_trim(csv)) == 0 { return "" }
     let parts: [str] = str_split(csv, ",")
-    var out: str = ""
+    var out: str = "\nActive skills (lazy-loaded):"
     for s in parts {
         let nm: str = str_trim(s)
         if str_len(nm) == 0 { continue }
         let sp: str = find_skill_path(nm)
         if str_len(sp) > 0 {
-            out = out + "\n\n[Skill: " + nm + "]\n" + cap_output(fs_read(sp), 1500)
+            out = out + "\n- " + nm + ": " + cap_output(skill_summary(sp), 180)
         } else if nm == "krwg-tools" {
-            out = out + "\n\n[Skill: krwg-tools]\nPrefer ultra-fast native Wang (.wg) CLI tools (wgrep, wangc outline, wstat, nw tool new) over throwaway Python/Node scripts."
+            out = out + "\n- krwg-tools: prefer native Wang (.wg) CLI tools (wgrep, wangc outline, wstat, nw tool new) over Python/Node scripts."
         }
     }
     return out
@@ -356,16 +368,29 @@ fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
 
     var sys_txt: str = agent_system_prompt()
     if fs_exists("AGENTS.md") {
-        sys_txt = sys_txt + "\n\nProject AGENTS.md:\n" + cap_output(fs_read("AGENTS.md"), 2000)
+        sys_txt = sys_txt + "\n\nAGENTS.md:\n" + cap_output(fs_read("AGENTS.md"), 1200)
     }
     var msgs: str = "{\"role\":\"system\",\"content\":\"" + json_escape(sys_txt) + "\"}"
+    let eff: str = read_cfg("effort", "medium")
+    var win_n: i64 = 10
+    if eff == "low" { win_n = 6 }
+    else if eff == "high" { win_n = 20 }
     let hist: str = fs_read(sess)
     let hlines: [str] = str_split(hist, "\n")
+    var non_empty: i64 = 0
+    for hl in hlines {
+        if str_len(str_trim(hl)) > 0 { non_empty = non_empty + 1 }
+    }
+    var skip_n: i64 = non_empty - win_n
+    if skip_n < 0 { skip_n = 0 }
+    var seen_n: i64 = 0
     for hl in hlines {
         let t: str = str_trim(hl)
         if str_len(t) > 0 {
-            if str_len(msgs) > 0 { msgs = msgs + "," }
-            msgs = msgs + t
+            if seen_n >= skip_n {
+                msgs = msgs + "," + t
+            }
+            seen_n = seen_n + 1
         }
     }
     if str_len(msgs) == 0 {
@@ -768,17 +793,27 @@ fn ask_llm(model: str, prompt: str) -> i64 {
     }
     var cur_prompt: str = prompt
     var step: i64 = 0
-    let max_steps: i64 = 12
     let prov_lbl: str = read_cfg("provider", "none")
     let eff_lbl: str = read_cfg("effort", "medium")
+    var max_steps: i64 = 8
+    if eff_lbl == "low" { max_steps = 4 }
+    else if eff_lbl == "high" { max_steps = 16 }
     while step < max_steps {
         step = step + 1
         let t0: i64 = time_ms()
         let raw_reply: str = llm_chat_raw(url, key, model, cur_prompt)
         let dt_ms: i64 = time_ms() - t0
         let dt_s: str = i64_to_str(dt_ms / 1000) + "." + i64_to_str((dt_ms % 1000) / 100) + "s"
-        let clean: str = str_replace(str_replace(raw_reply, "\\\\n", "\n"), "\\n", "\n")
-        let trimmed: str = str_trim(clean)
+        var clean: str = str_replace(str_replace(raw_reply, "\\\\n", "\n"), "\\n", "\n")
+        var trimmed: str = str_trim(clean)
+        if str_starts_with(trimmed, "```") {
+            let fnl: i64 = str_index_of(trimmed, "\n")
+            if fnl > 0 {
+                trimmed = str_trim(str_slice(trimmed, fnl + 1, str_len(trimmed)))
+                let fe: i64 = str_index_of(trimmed, "```")
+                if fe > 0 { trimmed = str_trim(str_slice(trimmed, 0, fe)) }
+            }
+        }
         if str_starts_with(trimmed, "LIST_DIR:") {
             let d: str = str_trim(str_slice(trimmed, 9, str_len(trimmed)))
             if str_len(d) == 0 { d = "." }
@@ -1930,7 +1965,10 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 print("  (nothing to compact)")
             }
         } else if line == "/status" {
-            let s_info: str = "provider: " + read_cfg("provider", "none") + "\nmodel:    " + model + "\nmode:     " + read_cfg("mode", "ask") + "\neffort:   " + read_cfg("effort", "medium") + "\nsession:  " + active_session_id() + "\nurl:      " + get_api_url()
+            let sf: str = session_file(active_session_id())
+            var tok_est: i64 = 0
+            if fs_exists(sf) { tok_est = str_len(fs_read(sf)) / 4 }
+            let s_info: str = "provider: " + read_cfg("provider", "none") + "\nmodel:    " + model + "\nmode:     " + read_cfg("mode", "ask") + "\neffort:   " + read_cfg("effort", "medium") + "\nsession:  " + active_session_id() + " (~" + i64_to_str(tok_est) + " tok)\nskills:   " + read_cfg("skills", "krwg-tools") + "\nurl:      " + get_api_url()
             show_info_modal("Status", s_info, "NumbaWang v0.0.5 · pure Wang")
             if home_mode == 0 {
                 print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
