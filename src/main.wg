@@ -815,14 +815,20 @@ fn cmd_repl() -> i64 {
             r_in = packed / 1000
             in_col = (packed % 1000) + 3
         } else {
-            let left_meta: str = mode_str + " · " + model + " · " + prov_str + " · " + effort_str
-            let right_hint: str = "shift+tab mode  /profiles  /setup"
-            var gap: i64 = cols - 4 - str_len(left_meta) - str_len(right_hint)
-            if gap < 2 { gap = 2 }
+            var cwidth: i64 = cols - 4
+            if cwidth > 88 { cwidth = 88 }
+            if cwidth < 32 { cwidth = 32 }
+            var cpad: i64 = (cols - cwidth) / 2
+            if cpad < 2 { cpad = 2 }
+            let cp: str = str_repeat(" ", cpad)
+            let bg_fill: str = str_repeat(" ", cwidth)
+            r_in = rows - 2
+            in_col = cpad + 3
             let r_ft: i64 = rows - 1
-            let footer: str = "  \x1b[38;2;52;211;153m" + mode_str + "\x1b[38;2;100;116;139m · \x1b[38;2;230;242;236m" + model + "\x1b[38;2;100;116;139m · \x1b[38;2;251;191;36m" + prov_str + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + effort_str + str_repeat(" ", gap) + "\x1b[38;2;100;116;139m" + right_hint + "\x1b[0m"
-            print("\x1b[" + i64_to_str(r_in) + ";1H\x1b[2K\x1b[38;2;52;211;153m┃\x1b[0m")
-            print("\x1b[" + i64_to_str(r_ft) + ";1H\x1b[2K" + footer)
+            let pills: str = "\x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[0m  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[0m"
+            print("\x1b[" + i64_to_str(r_in - 1) + ";1H\x1b[2K" + cp + "\x1b[48;2;12;20;18m" + bg_fill + "\x1b[0m")
+            print("\x1b[" + i64_to_str(r_in) + ";1H\x1b[2K" + cp + "\x1b[48;2;12;20;18m" + bg_fill + "\x1b[0m")
+            print("\x1b[" + i64_to_str(r_ft) + ";1H\x1b[2K" + cp + pills)
         }
         let line: str = str_trim(input("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[38;2;230;242;236m"))
         if line == "__CTRL_C__" {
