@@ -469,7 +469,7 @@ fn format_assistant_tool_calls(content: str, max_w: i64) -> str {
 }
 
 fn is_tool_feedback(s: str) -> i64 {
-    if str_starts_with(s, "LIST_DIR ") || str_starts_with(s, "SEARCH ") || str_starts_with(s, "OUTLINE ") || str_starts_with(s, "Content of ") || str_starts_with(s, "Tool RUN_CMD") || str_starts_with(s, "Tool WRITE_FILE") || str_starts_with(s, "Tool EDIT_FILE") || str_starts_with(s, "File not found:") || str_starts_with(s, "EDIT_FILE failed:") || str_starts_with(s, "Invalid WRITE_FILE") || str_starts_with(s, "Invalid EDIT_FILE") {
+    if str_starts_with(s, "LIST_DIR ") || str_starts_with(s, "SEARCH ") || str_starts_with(s, "OUTLINE ") || str_starts_with(s, "Content of ") || str_starts_with(s, "Tool RUN_CMD") || str_starts_with(s, "Tool WRITE_FILE") || str_starts_with(s, "Tool EDIT_FILE") || str_starts_with(s, "File not found:") || str_starts_with(s, "EDIT_FILE failed:") || str_starts_with(s, "Invalid WRITE_FILE") || str_starts_with(s, "Invalid EDIT_FILE") || str_starts_with(s, "Do not announce a step") || str_starts_with(s, "Duplicate tool call blocked:") {
         return 1
     }
     return 0
@@ -570,7 +570,7 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
     let sf: str = session_file(sid)
     if !fs_exists(sf) { return 0 }
     let trace_open: str = read_cfg("trace", "0")
-    let cache_key: str = "v6:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off)
+    let cache_key: str = "v7:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off)
     var buf: str = ""
     if fs_exists("/tmp/nw_vp.key") && fs_exists("/tmp/nw_vp.txt") && str_trim(fs_read("/tmp/nw_vp.key")) == cache_key {
         buf = fs_read("/tmp/nw_vp.txt")

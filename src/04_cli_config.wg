@@ -572,8 +572,8 @@ fn ask_llm(model: str, prompt: str) -> i64 {
             }
         } else {
             let lr: str = str_lower(str_trim(raw_reply))
-            if nudged == 0 && step < max_steps && (str_ends_with(lr, ":") || str_contains(lr, "berikut prosesnya") || str_contains(lr, "berikut langkah") || str_contains(lr, "akan saya buat") || str_contains(lr, "let me check") || str_contains(lr, "i will now")) {
-                nudged = 1
+            if nudged < 2 && step < max_steps && (str_ends_with(lr, ":") || str_contains(lr, "berikut prosesnya") || str_contains(lr, "berikut langkah") || str_contains(lr, "akan saya buat") || str_contains(lr, "let me check") || str_contains(lr, "i will now")) {
+                nudged = nudged + 1
                 cur_prompt = "Do not announce a step without acting. Emit the exact tool call (WRITE_FILE:, EDIT_FILE:, READ_FILE:, LIST_DIR:, SEARCH:, or RUN_CMD:) right now."
                 continue
             }
