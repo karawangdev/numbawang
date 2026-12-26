@@ -99,7 +99,23 @@ fn llm_chat(url: str, api_key: str, model: str, prompt: str) -> str {
     }
     let asst_line: str = "{\"role\":\"assistant\",\"content\":\"" + json_escape(content) + "\"}\n"
     fs_write(sess, fs_read(sess) + asst_line)
-    return content
+    var out: str = str_replace(content, "\\n", "\n")
+    out = str_replace(out, "\\\"", "\"")
+    out = str_replace(out, "\\t", "  ")
+    out = str_replace(out, "\\\\", "\\")
+    let olines: [str] = str_split(out, "\n")
+    var pretty: str = ""
+    for ol in olines {
+        var ln: str = ol
+        if str_starts_with(ln, "- ") || str_starts_with(ln, "* ") {
+            ln = "\x1b[38;2;52;211;153m•\x1b[0m " + str_slice(ln, 2, str_len(ln))
+        } else if str_starts_with(ln, "### ") || str_starts_with(ln, "## ") || str_starts_with(ln, "# ") {
+            ln = "\x1b[1;38;2;45;212;191m" + ln + "\x1b[0m"
+        }
+        if str_len(pretty) > 0 { pretty = pretty + "\n" }
+        pretty = pretty + "  " + ln
+    }
+    return pretty
 }
 
 fn print_banner() -> i64 {
