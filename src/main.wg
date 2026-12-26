@@ -1464,7 +1464,7 @@ fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_of
 
 fn cmd_skills_modal() -> i64 {
     let home: str = env_get("HOME")
-    let scan_cmd: str = "(ls -1 '" + home + "/.config/numbawang/skills' 2>/dev/null; ls -1 '" + home + "/.gemini/skills' 2>/dev/null; echo krwg-tools) | sort -u | head -n 9"
+    let scan_cmd: str = "echo krwg-tools; (ls -1 '" + home + "/.config/numbawang/skills' 2>/dev/null; ls -1 '" + home + "/.gemini/skills' 2>/dev/null) | grep -v '^krwg-tools$' | sort -u | head -n 14"
     let listing: str = str_trim(proc_capture(scan_cmd))
     let parts: [str] = str_split(listing, "\n")
     var done: i64 = 0
@@ -1480,15 +1480,15 @@ fn cmd_skills_modal() -> i64 {
         if mpad < 2 { mpad = 2 }
         let mp: str = str_repeat(" ", mpad)
         let bg: str = str_repeat(" ", mw)
-        var r: i64 = (rows / 2) - 6
-        if r < 3 { r = 3 }
+        var r: i64 = (rows / 2) - 8
+        if r < 2 { r = 2 }
         var frame: str = "\x1b[?2026h"
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
         frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mSkills (SKILL.md)\x1b[0m"
         frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m"
         r = r + 1
         var i: i64 = 0
-        while i < len(parts) && i < 9 {
+        while i < len(parts) && i < 15 {
             let nm: str = str_trim(parts[i])
             if str_len(nm) > 0 {
                 var dot: str = "  "
