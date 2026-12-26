@@ -99,9 +99,9 @@ fn try_zero_token_reflex(prompt: str) -> i64 {
         has_tech = 1
     }
     if has_tech == 0 && str_len(lp) <= 24 {
-        let thanks_set: str = ",ok,oke,okay,sip,mantap,keren,nice,cool,good,great,thanks,thank you,thx,ty,makasih,terimakasih,terima kasih,hatur nuhun,nuhun,matur nuwun,suwun,gracias,arigato,arigatou,got it,siap,sip lah,mantap jiwa,gg,"
-        let greet_set: str = ",hi,hello,hey,halo,hai,yo,p,tes,test,ping,hola,ohayo,sampurasun,oy,oi,sup,"
-        let vent_set: str = ",anjir,anjay,anjing,bangke,bangsat,jancok,asu,kampret,wtf,bruh,damn,shit,fuck,ugh,argh,hadeh,aduh,capek,ribet,kesel,"
+        let thanks_set: str = ",ok,oke,okay,sip,siap,mantap,mantul,keren,gokil,cakep,bagus,jos,nice,cool,good,great,awesome,perfect,done,thanks,thank you,thanks a lot,thx,ty,tysm,makasih,makasih ya,makasih banyak,terimakasih,terima kasih,terima kasih banyak,hatur nuhun,nuhun,matur nuwun,suwun,gracias,muchas gracias,arigato,arigatou,domo,got it,sip lah,mantap jiwa,gg,wp,noted,oke sip,ok sip,sip dah,oke deh,gas,gass,"
+        let greet_set: str = ",hi,hello,hey,hii,hiii,halo,halllo,hai,hay,yo,yoo,p,pp,tes,test,testing,ping,hola,ohayo,konnichiwa,sampurasun,oy,oi,sup,wassup,whatsup,pagi,siang,sore,malam,gm,gn,good morning,good night,"
+        let vent_set: str = ",anjir,anjay,anj,njir,njay,anjing,anjg,ajg,babi,bangke,bangsat,bgst,jancok,jancuk,cok,cuk,asu,kampret,brengsek,keparat,sial,sialan,setan,iblis,tolol,bego,goblok,bodoh,dungu,idiot,moron,stupid,dumb,sucks,suck,trash,garbage,crap,bs,wtf,wth,omfg,omg,fml,smh,bruh,bro,damn,dammit,shit,bullshit,fuck,fucking,hell,heck,ugh,argh,aargh,sigh,meh,hadeh,haduh,aduh,waduh,astaga,ya ampun,capek,cape,lelah,pusing,mumet,stress,stres,ribet,rempong,nyebelin,kacau,berantakan,rusak,parah,gila,gilak,kesel,bête,bete,bosan,gabut,"
         let key: str = "," + lp + ","
         if str_contains(thanks_set, key) {
             print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;230;242;236mYou're welcome — That's NumbaWang!\x1b[0m")
