@@ -1272,29 +1272,32 @@ fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_of
     if end_i > total { end_i = total }
     var start_i: i64 = end_i - vh
     if start_i < 0 { start_i = 0 }
-    print("\x1b[2;1H")
+    var frame: str = "\x1b[?2026h"
     var r: i64 = 2
     var i: i64 = start_i
     while i < end_i && r <= rows - 5 {
-        print("\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + vlines[i])
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + vlines[i]
         r = r + 1
         i = i + 1
     }
     while r <= rows - 5 {
-        print("\x1b[" + i64_to_str(r) + ";1H\x1b[2K")
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K"
         r = r + 1
     }
+    print(frame + "\x1b[?2026l")
     return total
 }
 
 fn cmd_repl(is_resume: i64) -> i64 {
     print("\x1b[?1049h\x1b[?1000h\x1b[?1006h\x1b[2J\x1b[H")
     let init_rows: i64 = term_height()
+    let cached_branch: str = str_trim(proc_capture("git branch --show-current 2>/dev/null"))
     var model: str = get_default_model()
     if str_len(model) == 0 { model = "unconfigured" }
     var running: i64 = 1
     var home_mode: i64 = 1
     var scroll_off: i64 = 0
+    var skip_chrome: i64 = 0
     var cursor_row: i64 = 3
     if is_resume == 1 && fs_exists(session_file(active_session_id())) {
         home_mode = 0
@@ -1309,7 +1312,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
     while running == 1 {
         let cols: i64 = term_width()
         if cols < 40 { cols = 80 }
-        let rows: i64 = term_height()
+        let rows: i64 = init_rows
         if rows != init_rows && rows >= 10 && home_mode == 0 {
             cursor_row = rows - 5
         }
@@ -1319,14 +1322,22 @@ fn cmd_repl(is_resume: i64) -> i64 {
         var r_in: i64 = rows - 3
         var in_col: i64 = 3
         var pill_row: i64 = rows - 1
-        if home_mode == 1 {
+        if skip_chrome == 1 {
+            skip_chrome = 0
+            var cwidth: i64 = cols - 4
+            if cwidth > 88 { cwidth = 88 }
+            if cwidth < 32 { cwidth = 32 }
+            var cpad: i64 = (cols - cwidth) / 2
+            if cpad < 2 { cpad = 2 }
+            in_col = cpad + 3
+        } else if home_mode == 1 {
             let packed: i64 = render_home_screen(cols, rows, active_session_id(), mode_str, model, prov_str, effort_str)
             r_in = packed / 1000
             in_col = (packed % 1000) + 3
             pill_row = r_in + 3
         } else {
             print("\x1b[s")
-            let branch: str = str_trim(proc_capture("git branch --show-current 2>/dev/null"))
+            let branch: str = cached_branch
             let sid_str: str = active_session_id()
             var p_dot: str = "\x1b[38;2;52;211;153m●\x1b[0m"
             if prov_str == "none" || str_len(prov_str) == 0 { p_dot = "\x1b[38;2;248;113;113m●\x1b[0m" }
@@ -1364,19 +1375,21 @@ fn cmd_repl(is_resume: i64) -> i64 {
         }
         if line == "__PGUP__" {
             if home_mode == 0 {
-                scroll_off = scroll_off + 6
+                scroll_off = scroll_off + 3
                 let tot: i64 = replay_session_viewport(active_session_id(), cols, rows, model, scroll_off)
                 var max_off: i64 = tot - (rows - 6)
                 if max_off < 0 { max_off = 0 }
                 if scroll_off > max_off { scroll_off = max_off }
+                skip_chrome = 1
             }
             continue
         }
         if line == "__PGDN__" {
             if home_mode == 0 {
-                scroll_off = scroll_off - 6
+                scroll_off = scroll_off - 3
                 if scroll_off < 0 { scroll_off = 0 }
                 replay_session_viewport(active_session_id(), cols, rows, model, scroll_off)
+                skip_chrome = 1
             }
             continue
         }
