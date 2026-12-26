@@ -218,15 +218,38 @@ fn get_default_model() -> str {
     return read_cfg("model", "")
 }
 
+fn normalize_api_url(raw: str) -> str {
+    var u: str = str_trim(raw)
+    if str_len(u) == 0 { return "" }
+    if !str_starts_with(u, "http://") && !str_starts_with(u, "https://") {
+        return ""
+    }
+    if str_ends_with(u, "/") {
+        u = str_slice(u, 0, str_len(u) - 1)
+    }
+    if !str_contains(u, "/chat/completions") {
+        if str_ends_with(u, "/v1") {
+            u = u + "/chat/completions"
+        } else {
+            u = u + "/v1/chat/completions"
+        }
+    }
+    return u
+}
+
 fn cmd_setup() -> i64 {
     print("")
-    print("  \x1b[1;38;2;52;211;153mNumbaWang Provider Setup\x1b[0m")
+    print("  \x1b[1;38;2;52;211;153mNumbaWang Provider Setup\x1b[0m  (empty / q to cancel)")
     print("  1) Ollama local   (http://localhost:11434/v1/chat/completions)")
     print("  2) OpenAI         (https://api.openai.com/v1/chat/completions)")
     print("  3) OpenRouter     (https://openrouter.ai/api/v1/chat/completions)")
     print("  4) Groq           (https://api.groq.com/openai/v1/chat/completions)")
     print("  5) Custom URL")
     let choice: str = str_trim(input("  Choose [1-5]: "))
+    if str_len(choice) == 0 || choice == "q" || choice == "0" {
+        print("  \x1b[38;2;148;163;184mcancelled (config unchanged).\x1b[0m")
+        return 0
+    }
     var prov: str = "custom"
     var url: str = ""
     if choice == "1" {
@@ -241,18 +264,91 @@ fn cmd_setup() -> i64 {
     } else if choice == "4" {
         prov = "groq"
         url = "https://api.groq.com/openai/v1/chat/completions"
+    } else if choice == "5" {
+        let raw_url: str = str_trim(input("  API URL (https://...): "))
+        url = normalize_api_url(raw_url)
+        if str_len(url) == 0 {
+            print("  \x1b[38;2;248;113;113mInvalid URL:\x1b[0m must start with http:// or https:// (cancelled).")
+            return 1
+        }
+        print("  \x1b[38;2;148;163;184m→ Normalized URL:\x1b[0m " + url)
     } else {
-        url = str_trim(input("  API URL: "))
+        print("  \x1b[38;2;248;113;113mInvalid choice.\x1b[0m")
+        return 1
     }
-    let model: str = str_trim(input("  Model name (e.g. qwen2.5-coder:7b): "))
-    let key: str = ""
+
+    var key: str = ""
     if prov != "ollama" {
-        key = str_trim(input("  API Key (leave blank to use env): "))
+        key = str_trim(input("  API Key (leave blank to use env OPENAI_API_KEY/NW_API_KEY): "))
     }
+
+    var models_url: str = ""
+    if prov == "ollama" {
+        models_url = "http://localhost:11434/api/tags"
+    } else {
+        models_url = str_replace(url, "/chat/completions", "/models")
+    }
+
+    print("  \x1b[38;2;148;163;184m⋯ Checking endpoint & fetching models...\x1b[0m")
+    var auth_hdr: str = ""
+    if str_len(key) > 0 { auth_hdr = " -H 'Authorization: Bearer " + key + "'" }
+    let status_cmd: str = "curl -sS -o /tmp/nw_models.json -w '%{http_code}' --max-time 5" + auth_hdr + " '" + models_url + "'"
+    let http_code: str = str_trim(proc_capture(status_cmd))
+    var fetched: str = ""
+    if http_code == "200" {
+        if prov == "ollama" {
+            fetched = str_trim(proc_capture("python3 -c \"import json; d=json.load(open('/tmp/nw_models.json')); print(','.join(m['name'] for m in d.get('models',[])[:12]))\" 2>/dev/null"))
+        } else {
+            fetched = str_trim(proc_capture("python3 -c \"import json; d=json.load(open('/tmp/nw_models.json')); print(','.join(m['id'] for m in d.get('data',[])[:12]))\" 2>/dev/null"))
+        }
+        print("  \x1b[38;2;52;211;153m✓ Endpoint reachable (HTTP 200)\x1b[0m")
+    } else {
+        print("  \x1b[38;2;251;191;36m! Could not fetch models (HTTP " + http_code + "). You can still enter model(s) manually.\x1b[0m")
+    }
+
+    if str_len(fetched) > 0 {
+        let flist: [str] = str_split(fetched, ",")
+        var idx: i64 = 1
+        for fm in flist {
+            if str_len(fm) > 0 {
+                print("    " + i64_to_str(idx) + ") " + fm)
+                idx = idx + 1
+            }
+        }
+    }
+
+    let raw_models: str = str_trim(input("  Model(s) (comma-separated, or number from list): "))
+    if str_len(raw_models) == 0 {
+        print("  \x1b[38;2;148;163;184mcancelled (no model entered).\x1b[0m")
+        return 0
+    }
+    var models_csv: str = raw_models
+    var active_model: str = raw_models
+    if str_is_i64(raw_models) && str_len(fetched) > 0 {
+        let pick: i64 = str_to_i64(raw_models) - 1
+        let flist: [str] = str_split(fetched, ",")
+        if pick >= 0 && pick < len(flist) {
+            active_model = str_trim(flist[pick])
+            models_csv = active_model
+        }
+    } else if str_contains(raw_models, ",") {
+        let mparts: [str] = str_split(raw_models, ",")
+        active_model = str_trim(mparts[0])
+    }
+
+    if http_code != "200" {
+        if confirm_action("save config even though endpoint check returned HTTP " + http_code) == 0 {
+            return 0
+        }
+    }
+
     fs_mkdir(config_dir())
-    let body: str = "provider=" + prov + "\napi_url=" + url + "\nmodel=" + model + "\napi_key=" + key + "\nmax_steps=10\nsafe_mode=1\n"
+    let pdir: str = config_dir() + "/profiles"
+    fs_mkdir(pdir)
+    let body: str = "provider=" + prov + "\napi_url=" + url + "\nmodel=" + active_model + "\nmodels=" + models_csv + "\napi_key=" + key + "\nmax_steps=10\nsafe_mode=1\n"
     fs_write(config_path(), body)
-    print("  \x1b[38;2;52;211;153mNUMBAWANG!\x1b[0m Saved config to " + config_path())
+    fs_write(pdir + "/" + prov, body)
+    print("  \x1b[38;2;52;211;153mNUMBAWANG!\x1b[0m Saved " + prov + " (" + active_model + ") to " + config_path())
     return 0
 }
 
@@ -413,6 +509,11 @@ fn cmd_repl() -> i64 {
         } else if line == "/clear" {
             print("\x1b[2J\x1b[H")
             print_tui_header()
+        } else if line == "/model" {
+            let saved: str = read_cfg("models", model)
+            print("  active: " + model)
+            print("  saved:  " + saved)
+            print("  switch: /model <name>")
         } else if str_starts_with(line, "/model ") {
             model = str_trim(str_slice(line, 7, str_len(line)))
             print("  model set to: " + model)
