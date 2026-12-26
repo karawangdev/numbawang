@@ -725,6 +725,7 @@ fn render_home_screen(cols: i64, rows: i64, sid: str, mode_str: str, model: str,
     print("\x1b[" + i64_to_str(mid_r + 2) + ";1H" + lp + "\x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m")
     print("\x1b[" + i64_to_str(mid_r + 3) + ";1H" + lp + "\x1b[38;2;5;150;105m  ██████████    ██  \x1b[0m")
     print("\x1b[" + i64_to_str(mid_r + 4) + ";1H" + lp + "\x1b[38;2;251;191;36m    ██  ██    ██████\x1b[0m")
+    print("\x1b[" + i64_to_str(mid_r + 5) + ";1H" + lp + "  \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m  \x1b[38;2;100;116;139m· \"That's NumbaWang!\"\x1b[0m")
 
     var cwidth: i64 = 58
     if cols - 6 < cwidth { cwidth = cols - 6 }
@@ -732,7 +733,7 @@ fn render_home_screen(cols: i64, rows: i64, sid: str, mode_str: str, model: str,
     var cpad: i64 = (cols - cwidth) / 2
     if cpad < 2 { cpad = 2 }
     let cp: str = str_repeat(" ", cpad)
-    let r_in: i64 = mid_r + 7
+    let r_in: i64 = mid_r + 8
     let r_meta: i64 = r_in + 2
     let r_hint: i64 = r_meta + 1
     let left_meta: str = mode_str + " · " + model + "  " + prov_str
