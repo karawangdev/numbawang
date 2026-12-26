@@ -94,6 +94,32 @@ fn try_zero_token_reflex(prompt: str) -> i64 {
         }
         return 1
     }
+    let has_tech: i64 = 0
+    if str_contains(lp, ".") || str_contains(lp, "/") || str_contains(lp, "(") || str_contains(lp, "{") {
+        has_tech = 1
+    }
+    if has_tech == 0 && str_len(lp) <= 24 {
+        let thanks_set: str = ",ok,oke,okay,sip,mantap,keren,nice,cool,good,great,thanks,thank you,thx,ty,makasih,terimakasih,terima kasih,hatur nuhun,nuhun,matur nuwun,suwun,gracias,arigato,arigatou,got it,siap,sip lah,mantap jiwa,gg,"
+        let greet_set: str = ",hi,hello,hey,halo,hai,yo,p,tes,test,ping,hola,ohayo,sampurasun,oy,oi,sup,"
+        let vent_set: str = ",anjir,anjay,anjing,bangke,bangsat,jancok,asu,kampret,wtf,bruh,damn,shit,fuck,ugh,argh,hadeh,aduh,capek,ribet,kesel,"
+        let key: str = "," + lp + ","
+        if str_contains(thanks_set, key) {
+            print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;230;242;236mYou're welcome — That's NumbaWang!\x1b[0m")
+            return 1
+        }
+        if str_contains(greet_set, key) {
+            print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;230;242;236mReady (#1). What are we building?\x1b[0m")
+            return 1
+        }
+        if str_contains(vent_set, key) {
+            print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m 0 tok \x1b[0m \x1b[38;2;230;242;236mTake a breath — tell me what broke and we'll fix it.\x1b[0m")
+            return 1
+        }
+        if lp == "..." || lp == "???" || lp == "!!!" || lp == "?" || str_len(lp) == 1 {
+            print("  \x1b[48;2;20;36;31m\x1b[38;2;148;163;184m 0 tok \x1b[0m \x1b[38;2;148;163;184mGive me a bit more context and I'll jump right in.\x1b[0m")
+            return 1
+        }
+    }
     return 0
 }
 
