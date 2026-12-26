@@ -217,16 +217,30 @@ fn ask_llm(model: str, prompt: str) -> i64 {
         print("  \x1b[38;2;251;191;36mmissing API key\x1b[0m — run \x1b[38;2;52;211;153m/setup\x1b[0m or export NW_API_KEY")
         return 0
     }
-    print("  \x1b[38;2;52;211;153m⋯\x1b[0m thinking (" + model + ")...")
-    let reply: str = nw_llm_chat(url, key, model, prompt)
-    print(reply)
-    if str_starts_with(reply, "RUN_CMD: ") {
-        let c: str = str_trim(str_slice(reply, 9, str_len(reply)))
-        cmd_run(c)
-    } else if str_starts_with(reply, "READ_FILE: ") {
-        let p: str = str_trim(str_slice(reply, 11, str_len(reply)))
-        cmd_read(p)
+    var cur_prompt: str = prompt
+    var step: i64 = 0
+    let max_steps: i64 = 5
+    while step < max_steps {
+        step = step + 1
+        print("  \x1b[38;2;52;211;153m⋯\x1b[0m step " + i64_to_str(step) + " (" + model + ")...")
+        let reply: str = nw_llm_chat(url, key, model, cur_prompt)
+        print(reply)
+        if str_starts_with(reply, "RUN_CMD: ") {
+            let c: str = str_trim(str_slice(reply, 9, str_len(reply)))
+            let rc: i64 = cmd_run(c)
+            cur_prompt = "Tool RUN_CMD exited with code " + i64_to_str(rc) + ". Continue or summarize."
+        } else if str_starts_with(reply, "READ_FILE: ") {
+            let p: str = str_trim(str_slice(reply, 11, str_len(reply)))
+            if fs_exists(p) {
+                cur_prompt = "Content of " + p + ":\n" + fs_read(p)
+            } else {
+                cur_prompt = "File not found: " + p
+            }
+        } else {
+            return 0
+        }
     }
+    print("  \x1b[38;2;251;191;36m(reached max_steps)\x1b[0m")
     return 0
 }
 
@@ -306,6 +320,19 @@ fn cmd_repl() -> i64 {
             print("  Checking local Ollama (http://localhost:11434/api/tags)...")
             let rc: i64 = nw_exec("curl -sf --max-time 2 http://localhost:11434/api/tags | python3 -c \"import json,sys; ms=json.load(sys.stdin).get('models',[]); print('\\n'.join('  - '+m['name'] for m in ms) if ms else '  (no models installed)')\"")
             if rc != 0 { print("  (Ollama not running on localhost:11434)") }
+        } else if line == "/sessions" {
+            if fs_exists(".numbawang/session.jsonl") {
+                nw_exec("wc -l .numbawang/session.jsonl")
+            } else {
+                print("  (no saved session yet)")
+            }
+        } else if line == "/compact" {
+            if fs_exists(".numbawang/session.jsonl") {
+                nw_exec("tail -n 12 .numbawang/session.jsonl > /tmp/nw_s.tmp && mv /tmp/nw_s.tmp .numbawang/session.jsonl")
+                print("  \x1b[38;2;52;211;153mCompacted\x1b[0m session to last 12 messages.")
+            } else {
+                print("  (nothing to compact)")
+            }
         } else if line == "/status" {
             print("  model: " + model)
             print("  url:   " + get_api_url())

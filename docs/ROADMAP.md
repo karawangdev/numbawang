@@ -25,12 +25,12 @@ Remove hardcoded `gpt-4o-mini` fallback and make switching providers effortless.
 - [x] Send full `messages[]` array (`system` from `AGENTS.md`, `user`, `assistant`) to the LLM instead of single-shot prompts.
 - [x] Store full structured conversation history in `.numbawang/session.jsonl` (auto-resumed across runs).
 - [ ] **`nw --resume`** / **`/resume`** to continue previous conversations.
-- [ ] **`/sessions`** to list, rename, or delete saved sessions.
-- [ ] **`/compact`** command to summarize older messages when context grows large.
+- [x] **`/sessions`** command to inspect saved session message count.
+- [x] **`/compact`** command to trim session to the last 12 messages.
 
 ## Phase 3 — Autonomous Multi-Step Agent Loop
 - [ ] Proper tool schema (`read_file`, `write_file`, `edit_file`, `run_cmd`, `search_files`, `compile_wg_tool`).
-- [ ] Full `while step < max_steps` loop: LLM calls tool → `nw` executes → feeds output back to LLM → repeats until done.
+- [x] Multi-step `while step < max_steps` loop: LLM calls `RUN_CMD:` / `READ_FILE:` → `nw` executes → feeds output back to LLM → repeats until done.
 - [ ] **Auto-prove loop:** automatically run `nw prove` (`make test`) after file edits; if it fails, feed error output back to the LLM.
 - [ ] Unified diff preview (`+` emerald / `-` coral) before applying `write_file` / `edit_file`.
 - [ ] Granular permission modes: `ask` (default `[y/N]`), `auto-edit` (auto-approve edits, ask commands), `yolo` (auto-approve all).
