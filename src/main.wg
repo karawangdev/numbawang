@@ -615,11 +615,13 @@ fn cmd_profiles() -> i64 {
                 if str_len(name) > 0 {
                     let pf: str = pdir + "/" + name
                     let pm: str = read_cfg_file(pf, "model", "-")
+                    let pms: str = read_cfg_file(pf, "models", pm)
                     let pu: str = read_cfg_file(pf, "api_url", "-")
                     var dot: str = "  "
                     if name == cur_p { dot = "\x1b[38;2;52;211;153m● \x1b[0m" }
                     print("  \x1b[38;2;31;47;42m│\x1b[0m " + dot + i64_to_str(i + 1) + ") \x1b[1;38;2;230;242;236m" + name + "\x1b[0m  \x1b[38;2;251;191;36m" + pm + "\x1b[0m")
-                    print("  \x1b[38;2;31;47;42m│\x1b[0m    \x1b[38;2;100;116;139m" + pu + "\x1b[0m")
+                    print("  \x1b[38;2;31;47;42m│\x1b[0m    \x1b[38;2;148;163;184mmodels:\x1b[0m " + pms)
+                    print("  \x1b[38;2;31;47;42m│\x1b[0m    \x1b[38;2;100;116;139murl:   \x1b[0m " + pu)
                 }
                 i = i + 1
             }
@@ -896,9 +898,7 @@ fn cmd_repl() -> i64 {
     }
     print("\x1b[?1000l\x1b[?1006l\x1b[?1049l")
     let end_sid: str = active_session_id()
-    if fs_exists(session_file(end_sid)) {
-        print("Resume this chat: \x1b[38;2;52;211;153mnw resume " + end_sid + "\x1b[0m")
-    }
+    print("Resume this chat: \x1b[38;2;52;211;153mnw resume " + end_sid + "\x1b[0m")
     return 0
 }
 
