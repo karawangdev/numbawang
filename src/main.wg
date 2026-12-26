@@ -1013,7 +1013,10 @@ fn cmd_repl() -> i64 {
             print("\x1b[2;1H")
         }
         print("")
-        print("  \x1b[48;2;16;34;28m\x1b[38;2;52;211;153m you \x1b[0m \x1b[1;38;2;230;242;236m" + line + "\x1b[0m")
+        var up_pad: i64 = cols - str_len(line) - 9
+        if up_pad < 2 { up_pad = 2 }
+        print(str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + line + " \x1b[0m \x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m")
+        print("")
         log_session("> " + line)
         if line == "/quit" || line == "/exit" || line == "quit" || line == "exit" {
             print("bye.")
