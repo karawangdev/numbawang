@@ -815,6 +815,16 @@ fn cmd_repl() -> i64 {
             r_in = packed / 1000
             in_col = (packed % 1000) + 3
         } else {
+            let branch: str = str_trim(proc_capture("git branch --show-current 2>/dev/null"))
+            var top_l: str = active_session_id()
+            if str_len(branch) > 0 { top_l = top_l + " · " + branch }
+            var p_dot: str = "\x1b[38;2;52;211;153m●\x1b[0m"
+            if prov_str == "none" || str_len(prov_str) == 0 { p_dot = "\x1b[38;2;248;113;113m●\x1b[0m" }
+            let top_r: str = prov_str + "  v0.0.5"
+            var tgap: i64 = cols - 12 - str_len(top_l) - str_len(top_r)
+            if tgap < 2 { tgap = 2 }
+            print("\x1b[1;1H\x1b[2K\x1b[48;2;10;16;14m  \x1b[1;38;2;45;212;191m#\x1b[38;2;251;191;36m1\x1b[0m\x1b[48;2;10;16;14m \x1b[38;2;52;211;153m" + top_l + str_repeat(" ", tgap) + p_dot + "\x1b[48;2;10;16;14m\x1b[38;2;100;116;139m " + top_r + "  \x1b[0m")
+
             var cwidth: i64 = cols - 4
             if cwidth > 88 { cwidth = 88 }
             if cwidth < 32 { cwidth = 32 }
