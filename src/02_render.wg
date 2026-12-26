@@ -28,6 +28,25 @@ fn render_md_inline(s: str) -> str {
         }
         out = crebuilt
     }
+    var iparts: [str] = str_split(out, "*")
+    if len(iparts) >= 3 {
+        var irebuilt: str = ""
+        var k: i64 = 0
+        while k < len(iparts) {
+            let seg: str = iparts[k]
+            if k % 2 == 1 && k < len(iparts) - 1 && str_len(seg) > 0 && !str_starts_with(seg, " ") && !str_ends_with(seg, " ") {
+                irebuilt = irebuilt + "\x1b[3;38;2;251;191;36m" + seg + "\x1b[0m"
+            } else {
+                if k % 2 == 1 && k < len(iparts) - 1 {
+                    irebuilt = irebuilt + "*" + seg + "*"
+                } else {
+                    irebuilt = irebuilt + seg
+                }
+            }
+            k = k + 1
+        }
+        out = irebuilt
+    }
     return out
 }
 
