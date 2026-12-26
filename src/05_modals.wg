@@ -373,6 +373,67 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
     return ""
 }
 
+fn unescape_json_str(s: str) -> str {
+    var out: str = str_replace(s, "\\\\n", "\n")
+    out = str_replace(out, "\\n", "\n")
+    out = str_replace(out, "\\\\\"", "\"")
+    out = str_replace(out, "\\\"", "\"")
+    out = str_replace(out, "\\t", "  ")
+    out = str_replace(out, "\\\\", "\\")
+    return out
+}
+
+fn format_tool_line_badge(raw_line: str, max_w: i64) -> str {
+    let t: str = str_trim(raw_line)
+    var lbl: str = ""
+    var arg: str = ""
+    var bg: str = "\x1b[48;2;16;34;38m\x1b[38;2;45;212;191m"
+    if str_starts_with(t, "LIST_DIR:") {
+        lbl = " list "
+        arg = str_trim(str_slice(t, 9, str_len(t)))
+    } else if str_starts_with(t, "SEARCH:") {
+        lbl = " search "
+        arg = str_trim(str_slice(t, 7, str_len(t)))
+    } else if str_starts_with(t, "OUTLINE:") {
+        lbl = " outline "
+        arg = str_trim(str_slice(t, 8, str_len(t)))
+    } else if str_starts_with(t, "READ_FILE:") {
+        lbl = " read "
+        arg = str_trim(str_slice(t, 10, str_len(t)))
+    } else if str_starts_with(t, "WRITE_FILE:") {
+        lbl = " write "
+        arg = str_trim(str_slice(t, 11, str_len(t)))
+        bg = "\x1b[48;2;20;36;31m\x1b[38;2;52;211;153m"
+    } else if str_starts_with(t, "EDIT_FILE:") {
+        lbl = " edit "
+        arg = str_trim(str_slice(t, 10, str_len(t)))
+        bg = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m"
+    } else if str_starts_with(t, "RUN_CMD:") {
+        lbl = " run "
+        arg = str_trim(str_slice(t, 8, str_len(t)))
+        bg = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m"
+    } else {
+        return ""
+    }
+    if str_len(arg) > max_w { arg = str_slice(arg, 0, max_w - 3) + "..." }
+    return "  " + bg + lbl + "\x1b[0m \x1b[38;2;148;163;184m" + arg + "\x1b[0m"
+}
+
+fn format_assistant_tool_calls(content: str, max_w: i64) -> str {
+    var clean: str = str_replace(content, "<tool_call>", "")
+    clean = str_replace(clean, "</tool_call>", "")
+    let lines: [str] = str_split(clean, "\n")
+    var out: str = ""
+    for ln in lines {
+        let badge: str = format_tool_line_badge(ln, max_w)
+        if str_len(badge) > 0 {
+            if str_len(out) > 0 { out = out + "\n" }
+            out = out + badge
+        }
+    }
+    return out
+}
+
 fn is_tool_feedback(s: str) -> i64 {
     if str_starts_with(s, "LIST_DIR ") || str_starts_with(s, "SEARCH ") || str_starts_with(s, "OUTLINE ") || str_starts_with(s, "Content of ") || str_starts_with(s, "Tool RUN_CMD") || str_starts_with(s, "Tool WRITE_FILE") || str_starts_with(s, "Tool EDIT_FILE") || str_starts_with(s, "File not found:") || str_starts_with(s, "EDIT_FILE failed:") || str_starts_with(s, "Invalid WRITE_FILE") || str_starts_with(s, "Invalid EDIT_FILE") {
         return 1
@@ -381,7 +442,7 @@ fn is_tool_feedback(s: str) -> i64 {
 }
 
 fn format_tool_summary(s: str, max_w: i64) -> str {
-    var clean: str = str_replace(str_replace(s, "\\\\n", "\n"), "\\n", "\n")
+    var clean: str = s
     let nl: i64 = str_index_of(clean, "\n")
     if nl > 0 { clean = str_slice(clean, 0, nl) }
     clean = str_trim(clean)
@@ -390,7 +451,7 @@ fn format_tool_summary(s: str, max_w: i64) -> str {
 }
 
 fn compact_user_display(content: str) -> str {
-    var uclean: str = str_replace(str_replace(content, "\\\\n", "\n"), "\\n", "\n")
+    var uclean: str = content
     let ul: str = str_lower(str_trim(uclean))
     if !str_contains(ul, "\n") && (str_ends_with(ul, ".png") || str_ends_with(ul, ".jpg") || str_ends_with(ul, ".jpeg") || str_ends_with(ul, ".webp") || str_ends_with(ul, ".gif")) {
         let pparts: [str] = str_split(str_trim(uclean), "/")
@@ -411,18 +472,23 @@ fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
     if !fs_exists(sf) { return 0 }
     let raw: str = fs_read(sf)
     let lines: [str] = str_split(raw, "\n")
+    var prev_was_tool: i64 = 0
     for ln in lines {
         let t: str = str_trim(ln)
         if str_len(t) == 0 { continue }
         let role: str = json_get(t, "role")
-        let content: str = json_get(t, "content")
+        let content: str = unescape_json_str(json_get(t, "content"))
         if str_len(content) == 0 { continue }
         if role == "user" {
             if is_tool_feedback(content) == 1 {
-                var tmax: i64 = cols - 12
-                if tmax < 24 { tmax = 24 }
-                print(format_tool_summary(content, tmax))
+                if prev_was_tool == 0 {
+                    var tmax: i64 = cols - 12
+                    if tmax < 24 { tmax = 24 }
+                    print(format_tool_summary(content, tmax))
+                }
+                prev_was_tool = 0
             } else {
+                prev_was_tool = 0
                 var bp: i64 = cols - 7
                 if bp < 2 { bp = 2 }
                 var uclean: str = compact_user_display(content)
@@ -444,10 +510,19 @@ fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
                 print("")
             }
         } else if role == "assistant" {
-            let p_r: str = read_cfg("provider", "none")
-            let e_r: str = read_cfg("effort", "medium")
-            print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + "\x1b[0m")
-            print(format_response(content))
+            var tmax_a: i64 = cols - 14
+            if tmax_a < 24 { tmax_a = 24 }
+            let tbadges: str = format_assistant_tool_calls(content, tmax_a)
+            if str_len(tbadges) > 0 {
+                print(tbadges)
+                prev_was_tool = 1
+            } else {
+                prev_was_tool = 0
+                let p_r: str = read_cfg("provider", "none")
+                let e_r: str = read_cfg("effort", "medium")
+                print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + "\x1b[0m")
+                print(format_response(content))
+            }
         }
     }
     return 0
@@ -465,18 +540,23 @@ fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_of
         let lines: [str] = str_split(raw, "\n")
         let p_r: str = read_cfg("provider", "none")
         let e_r: str = read_cfg("effort", "medium")
+        var prev_was_tool: i64 = 0
         for ln in lines {
             let t: str = str_trim(ln)
             if str_len(t) == 0 { continue }
             let role: str = json_get(t, "role")
-            let content: str = json_get(t, "content")
+            let content: str = unescape_json_str(json_get(t, "content"))
             if str_len(content) == 0 { continue }
             if role == "user" {
                 if is_tool_feedback(content) == 1 {
-                    var tmax: i64 = cols - 12
-                    if tmax < 24 { tmax = 24 }
-                    buf = buf + format_tool_summary(content, tmax) + "\n"
+                    if prev_was_tool == 0 {
+                        var tmax: i64 = cols - 12
+                        if tmax < 24 { tmax = 24 }
+                        buf = buf + format_tool_summary(content, tmax) + "\n"
+                    }
+                    prev_was_tool = 0
                 } else {
+                    prev_was_tool = 0
                     var bp: i64 = cols - 7
                     if bp < 2 { bp = 2 }
                     var uclean: str = compact_user_display(content)
@@ -497,8 +577,17 @@ fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_of
                     buf = buf + "\n"
                 }
             } else if role == "assistant" {
-                buf = buf + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + "\x1b[0m\n"
-                buf = buf + format_response(content) + "\n"
+                var tmax_a: i64 = cols - 14
+                if tmax_a < 24 { tmax_a = 24 }
+                let tbadges: str = format_assistant_tool_calls(content, tmax_a)
+                if str_len(tbadges) > 0 {
+                    buf = buf + tbadges + "\n"
+                    prev_was_tool = 1
+                } else {
+                    prev_was_tool = 0
+                    buf = buf + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + "\x1b[0m\n"
+                    buf = buf + format_response(content) + "\n"
+                }
             }
         }
         fs_write("/tmp/nw_vp.key", cache_key)

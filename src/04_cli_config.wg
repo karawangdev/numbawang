@@ -419,41 +419,76 @@ fn ask_llm(model: str, prompt: str) -> i64 {
         if fl_nl > 0 {
             first_line = str_trim(str_slice(tool_src, 0, fl_nl))
         }
-        if str_starts_with(first_line, "LIST_DIR:") {
-            let d: str = str_trim(str_slice(first_line, 9, str_len(first_line)))
-            if str_len(d) == 0 { d = "." }
-            print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m list \x1b[0m " + d + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
-            let files: [str] = fs_find_files(d)
-            var flist: str = ""
-            var fi: i64 = 0
-            while fi < len(files) && fi < 80 {
-                flist = flist + files[fi] + "\n"
-                fi = fi + 1
-            }
-            cur_prompt = "LIST_DIR " + d + ":\n" + cap_output(flist, 3500)
-        } else if str_starts_with(first_line, "SEARCH:") {
-            let pat: str = str_trim(str_slice(first_line, 7, str_len(first_line)))
-            print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m search \x1b[0m " + pat + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
-            let hit: str = proc_capture("(command -v wgrep >/dev/null 2>&1 && wgrep " + shell_quote(pat) + " . || grep -rn --exclude-dir=.git --exclude-dir=node_modules " + shell_quote(pat) + " .) 2>/dev/null | head -n 40")
-            cur_prompt = "SEARCH " + pat + ":\n" + cap_output(hit, 3500)
-        } else if str_starts_with(first_line, "OUTLINE:") {
-            let p: str = str_trim(str_slice(first_line, 8, str_len(first_line)))
-            print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m outline \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
-            let outj: str = proc_capture("wangc outline --json " + shell_quote(p) + " 2>&1")
-            cur_prompt = "OUTLINE " + p + ":\n" + cap_output(outj, 3500)
-        } else if str_starts_with(first_line, "READ_FILE:") {
-            let p: str = str_trim(str_slice(first_line, 10, str_len(first_line)))
-            print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m read \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
-            if fs_exists(p) {
-                if str_ends_with(p, ".wg") && fs_size(p) > 4000 {
-                    let skel: str = proc_capture("wangc outline --json " + shell_quote(p) + " 2>&1")
-                    cur_prompt = "OUTLINE " + p + " (AST skeleton — large .wg file, request specific section via SEARCH/RUN_CMD):\n" + cap_output(skel, 3500)
-                } else {
-                    cur_prompt = "Content of " + p + ":\n" + cap_output(fs_read(p), 4000)
+        if str_starts_with(first_line, "LIST_DIR:") || str_starts_with(first_line, "SEARCH:") || str_starts_with(first_line, "OUTLINE:") || str_starts_with(first_line, "READ_FILE:") || str_starts_with(first_line, "RUN_CMD:") {
+            let blines: [str] = str_split(tool_src, "\n")
+            var batch_out: str = ""
+            var batch_n: i64 = 0
+            for bl in blines {
+                if batch_n >= 4 { break }
+                let bt: str = str_trim(bl)
+                if str_starts_with(bt, "LIST_DIR:") {
+                    let d: str = str_trim(str_slice(bt, 9, str_len(bt)))
+                    if str_len(d) == 0 { d = "." }
+                    print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m list \x1b[0m " + d + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
+                    let files: [str] = fs_find_files(d)
+                    var flist: str = ""
+                    var fi: i64 = 0
+                    while fi < len(files) && fi < 80 {
+                        flist = flist + files[fi] + "\n"
+                        fi = fi + 1
+                    }
+                    if str_len(batch_out) > 0 { batch_out = batch_out + "\n\n" }
+                    batch_out = batch_out + "LIST_DIR " + d + ":\n" + cap_output(flist, 2000)
+                    batch_n = batch_n + 1
+                } else if str_starts_with(bt, "SEARCH:") {
+                    let pat: str = str_trim(str_slice(bt, 7, str_len(bt)))
+                    print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m search \x1b[0m " + pat + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
+                    let hit: str = proc_capture("(command -v wgrep >/dev/null 2>&1 && wgrep " + shell_quote(pat) + " . || grep -rn --exclude-dir=.git --exclude-dir=node_modules " + shell_quote(pat) + " .) 2>/dev/null | head -n 40")
+                    if str_len(batch_out) > 0 { batch_out = batch_out + "\n\n" }
+                    batch_out = batch_out + "SEARCH " + pat + ":\n" + cap_output(hit, 2000)
+                    batch_n = batch_n + 1
+                } else if str_starts_with(bt, "OUTLINE:") {
+                    let p: str = str_trim(str_slice(bt, 8, str_len(bt)))
+                    print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m outline \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
+                    let outj: str = proc_capture("wangc outline --json " + shell_quote(p) + " 2>&1")
+                    if str_len(batch_out) > 0 { batch_out = batch_out + "\n\n" }
+                    batch_out = batch_out + "OUTLINE " + p + ":\n" + cap_output(outj, 2000)
+                    batch_n = batch_n + 1
+                } else if str_starts_with(bt, "READ_FILE:") {
+                    let p: str = str_trim(str_slice(bt, 10, str_len(bt)))
+                    print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m read \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
+                    if str_len(batch_out) > 0 { batch_out = batch_out + "\n\n" }
+                    if fs_exists(p) {
+                        if str_ends_with(p, ".wg") && fs_size(p) > 4000 {
+                            let skel: str = proc_capture("wangc outline --json " + shell_quote(p) + " 2>&1")
+                            batch_out = batch_out + "OUTLINE " + p + " (AST skeleton):\n" + cap_output(skel, 2000)
+                        } else {
+                            batch_out = batch_out + "Content of " + p + ":\n" + cap_output(fs_read(p), 2200)
+                        }
+                    } else {
+                        batch_out = batch_out + "File not found: " + p
+                    }
+                    batch_n = batch_n + 1
+                } else if str_starts_with(bt, "RUN_CMD:") {
+                    let c: str = str_trim(str_slice(bt, 8, str_len(bt)))
+                    print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m run \x1b[0m " + c + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
+                    if str_len(batch_out) > 0 { batch_out = batch_out + "\n\n" }
+                    if tool_allowed("run", "run `" + c + "`") == 1 {
+                        let outc: str = proc_capture(c + " 2>&1")
+                        let rc: i64 = proc_last_code()
+                        if rc == 0 {
+                            print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m \x1b[38;2;100;116;139mexit 0\x1b[0m")
+                        } else {
+                            print("  \x1b[48;2;46;20;22m\x1b[38;2;248;113;113m fail \x1b[0m \x1b[38;2;100;116;139mexit " + i64_to_str(rc) + "\x1b[0m")
+                        }
+                        batch_out = batch_out + "Tool RUN_CMD exited " + i64_to_str(rc) + ":\n" + cap_output(outc, 2200)
+                    } else {
+                        batch_out = batch_out + "Tool RUN_CMD cancelled by user."
+                    }
+                    batch_n = batch_n + 1
                 }
-            } else {
-                cur_prompt = "File not found: " + p
             }
+            cur_prompt = cap_output(batch_out, 4500)
         } else if str_starts_with(tool_src, "WRITE_FILE:") {
             let nl: i64 = str_index_of(tool_src, "\n")
             if nl > 11 {
@@ -500,21 +535,6 @@ fn ask_llm(model: str, prompt: str) -> i64 {
                 }
             } else {
                 cur_prompt = "Invalid EDIT_FILE format."
-            }
-        } else if str_starts_with(first_line, "RUN_CMD:") {
-            let c: str = str_trim(str_slice(first_line, 8, str_len(first_line)))
-            print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m run \x1b[0m " + c + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
-            if tool_allowed("run", "run `" + c + "`") == 1 {
-                let outc: str = proc_capture(c + " 2>&1")
-                let rc: i64 = proc_last_code()
-                if rc == 0 {
-                    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m \x1b[38;2;100;116;139mexit 0\x1b[0m")
-                } else {
-                    print("  \x1b[48;2;46;20;22m\x1b[38;2;248;113;113m fail \x1b[0m \x1b[38;2;100;116;139mexit " + i64_to_str(rc) + "\x1b[0m")
-                }
-                cur_prompt = "Tool RUN_CMD exited " + i64_to_str(rc) + ":\n" + cap_output(outc, 3500)
-            } else {
-                cur_prompt = "Tool RUN_CMD cancelled by user."
             }
         } else {
             let reply: str = format_response(raw_reply)
