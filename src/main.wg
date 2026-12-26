@@ -664,18 +664,35 @@ fn cmd_profiles() -> i64 {
                 if idx >= 0 && idx < len(parts) {
                     let target: str = str_trim(parts[idx])
                     let pf: str = pdir + "/" + target
-                    let new_m: str = str_trim(input("  New model(s) for " + target + " (comma-separated): "))
-                    if str_len(new_m) > 0 {
-                        let first_m: str = new_m
-                        if str_contains(new_m, ",") {
-                            let mp: [str] = str_split(new_m, ",")
-                            first_m = str_trim(mp[0])
-                        }
-                        let nb: str = "provider=" + read_cfg_file(pf, "provider", target) + "\napi_url=" + read_cfg_file(pf, "api_url", "") + "\nmodel=" + first_m + "\nmodels=" + new_m + "\napi_key=" + read_cfg_file(pf, "api_key", "") + "\nmode=" + read_cfg("mode", "ask") + "\neffort=" + read_cfg("effort", "medium") + "\nmax_steps=10\nsafe_mode=1\n"
-                        fs_write(pf, nb)
-                        if target == cur_p { fs_write(config_path(), nb) }
-                        print("  \x1b[38;2;52;211;153m✓ Updated:\x1b[0m " + target + " (" + first_m + ")")
+                    let cur_url: str = read_cfg_file(pf, "api_url", "")
+                    let cur_key: str = read_cfg_file(pf, "api_key", "")
+                    let cur_models: str = read_cfg_file(pf, "models", read_cfg_file(pf, "model", ""))
+                    print("  \x1b[38;2;148;163;184m(Enter = keep current value)\x1b[0m")
+                    let in_name: str = str_trim(input("  Name [" + target + "]: "))
+                    var new_name: str = target
+                    if str_len(in_name) > 0 { new_name = str_replace(str_lower(in_name), " ", "-") }
+                    let in_url: str = str_trim(input("  API URL [" + cur_url + "]: "))
+                    var new_url: str = cur_url
+                    if str_len(in_url) > 0 {
+                        let nu: str = normalize_api_url(in_url)
+                        if str_len(nu) > 0 { new_url = nu }
                     }
+                    let in_key: str = str_trim(input("  API Key [leave blank to keep]: "))
+                    var new_key: str = cur_key
+                    if str_len(in_key) > 0 { new_key = in_key }
+                    let in_m: str = str_trim(input("  Model(s) [" + cur_models + "]: "))
+                    var new_m: str = cur_models
+                    if str_len(in_m) > 0 { new_m = in_m }
+                    var first_m: str = new_m
+                    if str_contains(new_m, ",") {
+                        let mp: [str] = str_split(new_m, ",")
+                        first_m = str_trim(mp[0])
+                    }
+                    let nb: str = "provider=" + new_name + "\napi_url=" + new_url + "\nmodel=" + first_m + "\nmodels=" + new_m + "\napi_key=" + new_key + "\nmode=" + read_cfg("mode", "ask") + "\neffort=" + read_cfg("effort", "medium") + "\nmax_steps=10\nsafe_mode=1\n"
+                    if new_name != target { fs_remove(pf) }
+                    fs_write(pdir + "/" + new_name, nb)
+                    if target == cur_p { fs_write(config_path(), nb) }
+                    print("  \x1b[38;2;52;211;153m✓ Updated:\x1b[0m " + new_name + " (" + first_m + ")")
                 }
             }
         }
