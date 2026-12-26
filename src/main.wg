@@ -572,10 +572,11 @@ fn cmd_repl() -> i64 {
             print("\x1b[0m\x1b[2A\x1b[1G\x1b[J")
             continue
         }
-        print("\x1b[0m\x1b[2B\x1b[1G")
         if str_len(line) == 0 {
+            print("\x1b[0m\x1b[2A\x1b[1G\x1b[J")
             continue
         }
+        print("\x1b[0m\x1b[2A\x1b[1G\x1b[J\x1b[38;2;52;211;153m❯\x1b[0m \x1b[38;2;230;242;236m" + line + "\x1b[0m")
         log_session("> " + line)
         if line == "/quit" || line == "/exit" || line == "quit" || line == "exit" {
             print("bye.")
