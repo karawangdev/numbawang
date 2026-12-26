@@ -1237,6 +1237,56 @@ fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
     return 0
 }
 
+fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_off: i64) -> i64 {
+    let sf: str = session_file(sid)
+    if !fs_exists(sf) { return 0 }
+    let raw: str = fs_read(sf)
+    let lines: [str] = str_split(raw, "\n")
+    var buf: str = ""
+    let p_r: str = read_cfg("provider", "none")
+    let e_r: str = read_cfg("effort", "medium")
+    for ln in lines {
+        let t: str = str_trim(ln)
+        if str_len(t) == 0 { continue }
+        let role: str = json_get(t, "role")
+        let content: str = json_get(t, "content")
+        if str_len(content) == 0 { continue }
+        if role == "user" {
+            var bp: i64 = cols - 7
+            if bp < 2 { bp = 2 }
+            var up_pad: i64 = cols - str_len(content) - 4
+            if up_pad < 2 { up_pad = 2 }
+            buf = buf + "\n" + str_repeat(" ", bp) + "\x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m\n"
+            buf = buf + str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + content + " \x1b[0m\n\n"
+        } else if role == "assistant" {
+            buf = buf + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + "\x1b[0m\n"
+            buf = buf + format_response(content) + "\n"
+        }
+    }
+    let vlines: [str] = str_split(buf, "\n")
+    let total: i64 = len(vlines)
+    var vh: i64 = rows - 6
+    if vh < 4 { vh = 4 }
+    var end_i: i64 = total - scroll_off
+    if end_i < vh { end_i = vh }
+    if end_i > total { end_i = total }
+    var start_i: i64 = end_i - vh
+    if start_i < 0 { start_i = 0 }
+    print("\x1b[2;1H")
+    var r: i64 = 2
+    var i: i64 = start_i
+    while i < end_i && r <= rows - 5 {
+        print("\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + vlines[i])
+        r = r + 1
+        i = i + 1
+    }
+    while r <= rows - 5 {
+        print("\x1b[" + i64_to_str(r) + ";1H\x1b[2K")
+        r = r + 1
+    }
+    return total
+}
+
 fn cmd_repl(is_resume: i64) -> i64 {
     print("\x1b[?1049h\x1b[2J\x1b[H")
     let init_rows: i64 = term_height()
@@ -1244,6 +1294,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
     if str_len(model) == 0 { model = "unconfigured" }
     var running: i64 = 1
     var home_mode: i64 = 1
+    var scroll_off: i64 = 0
     var cursor_row: i64 = 3
     if is_resume == 1 && fs_exists(session_file(active_session_id())) {
         home_mode = 0
@@ -1311,6 +1362,24 @@ fn cmd_repl(is_resume: i64) -> i64 {
             cycle_mode()
             continue
         }
+        if line == "__PGUP__" {
+            if home_mode == 0 {
+                scroll_off = scroll_off + 6
+                let tot: i64 = replay_session_viewport(active_session_id(), cols, rows, model, scroll_off)
+                var max_off: i64 = tot - (rows - 6)
+                if max_off < 0 { max_off = 0 }
+                if scroll_off > max_off { scroll_off = max_off }
+            }
+            continue
+        }
+        if line == "__PGDN__" {
+            if home_mode == 0 {
+                scroll_off = scroll_off - 6
+                if scroll_off < 0 { scroll_off = 0 }
+                replay_session_viewport(active_session_id(), cols, rows, model, scroll_off)
+            }
+            continue
+        }
         if str_starts_with(line, "__CLICK__:") {
             let cparts: [str] = str_split(line, ":")
             if len(cparts) >= 3 && str_is_i64(cparts[1]) && str_is_i64(cparts[2]) {
@@ -1372,6 +1441,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             print("\x1b[2;" + i64_to_str(rc_top) + "r")
             print("\x1b[2;1H")
         } else {
+            scroll_off = 0
             print("\x1b[u")
         }
         print("")
