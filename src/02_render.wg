@@ -160,6 +160,10 @@ fn highlight_code_line(ln: str, lang: str) -> str {
 }
 
 fn format_response(content: str) -> str {
+    return format_response_h(content, 0)
+}
+
+fn format_response_h(content: str, h_off: i64) -> str {
     var cols: i64 = term_width()
     if cols < 40 { cols = 80 }
     var max_w: i64 = cols - 12
@@ -213,15 +217,29 @@ fn format_response(content: str) -> str {
             var vis_ln: str = ln
             var inner_w: i64 = code_w - 4
             if inner_w < 20 { inner_w = 20 }
-            if str_len(vis_ln) > inner_w {
-                vis_ln = str_slice(vis_ln, 0, inner_w - 1) + "…"
+            var h_mark: i64 = 0
+            if h_off > 0 {
+                if h_off >= str_len(vis_ln) {
+                    vis_ln = ""
+                } else {
+                    vis_ln = str_slice(vis_ln, h_off, str_len(vis_ln))
+                }
+                h_mark = 1
             }
-            var pad_n: i64 = code_w - 2 - str_len(vis_ln)
-            if str_len(ln) > inner_w { pad_n = code_w - 2 - inner_w }
+            var r_trunc: i64 = 0
+            if str_len(vis_ln) > inner_w {
+                vis_ln = str_slice(vis_ln, 0, inner_w - 1)
+                r_trunc = 1
+            }
+            var pad_n: i64 = code_w - 2 - str_len(vis_ln) - r_trunc
             if pad_n < 0 { pad_n = 0 }
             let hl: str = highlight_code_line(vis_ln, cur_lang)
+            var left_g: str = "  "
+            if h_mark == 1 { left_g = "\x1b[38;2;251;191;36m‹ \x1b[0m\x1b[48;2;12;20;18m" }
+            var right_g: str = ""
+            if r_trunc == 1 { right_g = "\x1b[38;2;251;191;36m›\x1b[0m\x1b[48;2;12;20;18m" }
             if str_len(pretty) > 0 { pretty = pretty + "\n" }
-            pretty = pretty + "  \x1b[48;2;12;20;18m  " + hl + "\x1b[48;2;12;20;18m" + str_repeat(" ", pad_n) + "\x1b[0m"
+            pretty = pretty + "  \x1b[48;2;12;20;18m" + left_g + hl + right_g + "\x1b[48;2;12;20;18m" + str_repeat(" ", pad_n) + "\x1b[0m"
         } else if str_starts_with(ln, "- ") || str_starts_with(ln, "* ") {
             let wrapped: str = wrap_words(str_slice(ln, 2, str_len(ln)), max_w - 2)
             let wlines: [str] = str_split(wrapped, "\n")

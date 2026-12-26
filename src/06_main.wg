@@ -8,6 +8,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
     var running: i64 = 1
     var home_mode: i64 = 1
     var scroll_off: i64 = 0
+    var h_off: i64 = 0
     var skip_chrome: i64 = 0
     var prov_str: str = read_cfg("provider", "none")
     var mode_str: str = read_cfg("mode", "ask")
@@ -90,10 +91,28 @@ fn cmd_repl(is_resume: i64) -> i64 {
             cycle_mode()
             continue
         }
+        if line == "__HLEFT__" {
+            if home_mode == 0 {
+                h_off = h_off - 6
+                if h_off < 0 { h_off = 0 }
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+                skip_chrome = 1
+            }
+            continue
+        }
+        if line == "__HRIGHT__" {
+            if home_mode == 0 {
+                h_off = h_off + 6
+                if h_off > 120 { h_off = 120 }
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+                skip_chrome = 1
+            }
+            continue
+        }
         if line == "__PGUP__" {
             if home_mode == 0 {
                 scroll_off = scroll_off + 3
-                let tot: i64 = replay_session_viewport(active_session_id(), cols, rows, model, scroll_off)
+                let tot: i64 = replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
                 var max_off: i64 = tot - (rows - 6)
                 if max_off < 0 { max_off = 0 }
                 if scroll_off > max_off { scroll_off = max_off }
@@ -105,7 +124,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             if home_mode == 0 {
                 scroll_off = scroll_off - 3
                 if scroll_off < 0 { scroll_off = 0 }
-                replay_session_viewport(active_session_id(), cols, rows, model, scroll_off)
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
                 skip_chrome = 1
             }
             continue
