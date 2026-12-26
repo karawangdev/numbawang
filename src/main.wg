@@ -356,12 +356,54 @@ fn tool_allowed(kind: str, label: str) -> i64 {
     return confirm_action(label)
 }
 
+fn distill_for_history(prompt: str) -> str {
+    if str_len(prompt) > 300 && (str_starts_with(prompt, "Tool RUN_CMD") || str_starts_with(prompt, "Content of ") || str_starts_with(prompt, "LIST_DIR ") || str_starts_with(prompt, "SEARCH ") || str_starts_with(prompt, "OUTLINE ")) {
+        let nl: i64 = str_index_of(prompt, "\n")
+        if nl > 0 {
+            return str_slice(prompt, 0, nl) + " (distilled " + i64_to_str(str_len(prompt)) + "b)"
+        }
+        return str_slice(prompt, 0, 120) + " (distilled)"
+    }
+    return prompt
+}
+
+fn try_zero_token_reflex(prompt: str) -> i64 {
+    let lp: str = str_lower(str_trim(prompt))
+    if lp == "git status" || lp == "status git" || lp == "cek git" {
+        print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;148;163;184mgit status -s\x1b[0m")
+        proc_system("git status -s")
+        return 1
+    }
+    if lp == "git diff" || lp == "cek diff" {
+        print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;148;163;184mgit diff --stat\x1b[0m")
+        proc_system("git diff --stat")
+        return 1
+    }
+    if lp == "run tests" || lp == "make test" || lp == "cek test" {
+        print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;148;163;184mnw prove (make test)\x1b[0m")
+        cmd_prove("make test")
+        return 1
+    }
+    if lp == "list files" || lp == "ls" {
+        print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;148;163;184mfs_find_files(.)\x1b[0m")
+        let files: [str] = fs_find_files(".")
+        var fi: i64 = 0
+        while fi < len(files) && fi < 40 {
+            print("  " + files[fi])
+            fi = fi + 1
+        }
+        return 1
+    }
+    return 0
+}
+
 fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
     fs_mkdir(".numbawang")
     fs_mkdir(sessions_dir())
     let sid: str = active_session_id()
     let sess: str = session_file(sid)
-    let user_line: str = "{\"role\":\"user\",\"content\":\"" + json_escape(prompt) + "\"}\n"
+    let saved_prompt: str = distill_for_history(prompt)
+    let user_line: str = "{\"role\":\"user\",\"content\":\"" + json_escape(saved_prompt) + "\"}\n"
     let prev: str = ""
     if fs_exists(sess) { prev = fs_read(sess) }
     fs_write(sess, prev + user_line)
@@ -387,15 +429,13 @@ fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
     for hl in hlines {
         let t: str = str_trim(hl)
         if str_len(t) > 0 {
-            if seen_n >= skip_n {
+            if seen_n >= skip_n && seen_n < non_empty - 1 {
                 msgs = msgs + "," + t
             }
             seen_n = seen_n + 1
         }
     }
-    if str_len(msgs) == 0 {
-        msgs = "{\"role\":\"user\",\"content\":\"" + json_escape(prompt) + "\"}"
-    }
+    msgs = msgs + ",{\"role\":\"user\",\"content\":\"" + json_escape(prompt) + "\"}"
     let body: str = "{\"model\":\"" + json_escape(model) + "\",\"messages\":[" + msgs + "]}"
     let resp: str = http_post_spin(url, body, api_key, read_cfg("provider", "none") + " · " + model)
     if str_starts_with(resp, "curl:") || str_contains(resp, "Could not resolve host") || str_contains(resp, "Failed to connect") || str_contains(resp, "Connection refused") {
@@ -777,6 +817,9 @@ fn cmd_setup() -> i64 {
 }
 
 fn ask_llm(model: str, prompt: str) -> i64 {
+    if try_zero_token_reflex(prompt) == 1 {
+        return 0
+    }
     let url: str = get_api_url()
     let key: str = get_api_key()
     let is_local: i64 = 0
@@ -840,7 +883,12 @@ fn ask_llm(model: str, prompt: str) -> i64 {
             let p: str = str_trim(str_slice(trimmed, 10, str_len(trimmed)))
             print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m read \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
             if fs_exists(p) {
-                cur_prompt = "Content of " + p + ":\n" + cap_output(fs_read(p), 4000)
+                if str_ends_with(p, ".wg") && fs_size(p) > 4000 {
+                    let skel: str = proc_capture("wangc outline --json " + shell_quote(p) + " 2>&1")
+                    cur_prompt = "OUTLINE " + p + " (AST skeleton — large .wg file, request specific section via SEARCH/RUN_CMD):\n" + cap_output(skel, 3500)
+                } else {
+                    cur_prompt = "Content of " + p + ":\n" + cap_output(fs_read(p), 4000)
+                }
             } else {
                 cur_prompt = "File not found: " + p
             }
