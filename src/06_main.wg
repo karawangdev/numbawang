@@ -86,7 +86,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             print("\x1b[" + i64_to_str(r_ft) + ";1H\x1b[2K" + cp + pills)
             print("\x1b[" + i64_to_str(rows) + ";1H\x1b[2K")
         }
-        let line: str = str_trim(input_chat("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[38;2;230;242;236m"))
+        let line: str = str_trim(input_chat("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m"))
         if line == "__CTRL_C__" {
             if confirm_exit_modal() == 1 {
                 running = 0
