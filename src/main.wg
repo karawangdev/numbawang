@@ -969,10 +969,13 @@ fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
         let content: str = json_get(t, "content")
         if str_len(content) == 0 { continue }
         if role == "user" {
-            var up_pad: i64 = cols - str_len(content) - 9
+            var bp: i64 = cols - 7
+            if bp < 2 { bp = 2 }
+            var up_pad: i64 = cols - str_len(content) - 4
             if up_pad < 2 { up_pad = 2 }
             print("")
-            print(str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + content + " \x1b[0m \x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m")
+            print(str_repeat(" ", bp) + "\x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m")
+            print(str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + content + " \x1b[0m")
             print("")
         } else if role == "assistant" {
             let p_r: str = read_cfg("provider", "none")
@@ -1101,9 +1104,12 @@ fn cmd_repl(is_resume: i64) -> i64 {
             print("\x1b[u")
         }
         print("")
-        var up_pad: i64 = cols - str_len(line) - 9
+        var bp: i64 = cols - 7
+        if bp < 2 { bp = 2 }
+        var up_pad: i64 = cols - str_len(line) - 4
         if up_pad < 2 { up_pad = 2 }
-        print(str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + line + " \x1b[0m \x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m")
+        print(str_repeat(" ", bp) + "\x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m")
+        print(str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + line + " \x1b[0m")
         print("")
         log_session("> " + line)
         if line == "/quit" || line == "/exit" || line == "quit" || line == "exit" {
