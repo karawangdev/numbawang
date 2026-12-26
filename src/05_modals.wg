@@ -319,11 +319,11 @@ fn confirm_action_modal(label: str) -> i64 {
     frame = frame + "\x1b[" + i64_to_str(r + 2) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
     frame = frame + "\x1b[" + i64_to_str(r + 2) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236mAllow " + label + "?\x1b[0m"
     frame = frame + "\x1b[" + i64_to_str(r + 3) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 3) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184my allow  ·  n cancel\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 3) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184my allow  ·  n / Esc cancel\x1b[0m"
     print(frame + "\x1b[?2026l")
-    let ans: str = str_trim(input("\x1b[" + i64_to_str(r + 3) + ";" + i64_to_str(mpad + mw - 4) + "H\x1b[48;2;16;26;23m\x1b[38;2;52;211;153m"))
-    print("\x1b[0m\x1b[2J\x1b[H")
-    if ans == "y" || ans == "Y" || ans == "yes" { return 1 }
+    let k: str = read_key()
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
+    if k == "y" || k == "Y" { return 1 }
     return 0
 }
 

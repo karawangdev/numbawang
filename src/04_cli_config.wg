@@ -526,6 +526,10 @@ fn ask_llm(model: str, prompt: str) -> i64 {
                 var body: str = str_slice(tool_src, nl + 1, str_len(tool_src))
                 let end_i: i64 = str_index_of(body, "\nEND_FILE")
                 if end_i >= 0 { body = str_slice(body, 0, end_i) }
+                body = str_replace(body, "\\u003c", "<")
+                body = str_replace(body, "\\u003e", ">")
+                body = str_replace(body, "\\u0026", "&")
+                body = str_replace(body, "\\\"", "\"")
                 print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m write \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + i64_to_str(str_len(body)) + " bytes)\x1b[0m")
                 if tool_allowed("write", "write `" + p + "`") == 1 {
                     save_undo_snapshot(p)
