@@ -855,10 +855,7 @@ fn ask_llm(model: str, prompt: str) -> i64 {
 }
 
 fn confirm_action(label: str) -> i64 {
-    let ans: str = str_trim(input("  \x1b[38;2;251;191;36m?\x1b[0m Allow " + label + "? [y/N] "))
-    if ans == "y" || ans == "Y" || ans == "yes" { return 1 }
-    print("  \x1b[38;2;148;163;184mcancelled.\x1b[0m")
-    return 0
+    return confirm_action_modal(label)
 }
 
 fn log_session(entry: str) -> i64 {
@@ -1209,41 +1206,92 @@ fn show_error_modal(title: str, msg: str, hint: str) -> i64 {
     return 0
 }
 
+fn show_info_modal(title: str, lines_csv: str, hint: str) -> i64 {
+    let cols: i64 = term_width()
+    if cols < 40 { cols = 80 }
+    let rows: i64 = term_height()
+    var mw: i64 = 60
+    if cols - 6 < mw { mw = cols - 6 }
+    if mw < 34 { mw = 34 }
+    var mpad: i64 = (cols - mw) / 2
+    if mpad < 2 { mpad = 2 }
+    let mp: str = str_repeat(" ", mpad)
+    let bg: str = str_repeat(" ", mw)
+    let blist: [str] = str_split(lines_csv, "\n")
+    var bh: i64 = len(blist)
+    if bh > 12 { bh = 12 }
+    var r: i64 = (rows / 2) - (bh / 2) - 2
+    if r < 2 { r = 2 }
+    var frame: str = "\x1b[?2026h\x1b[?1000l\x1b[?1006l"
+    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153m" + title + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 9) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mEnter ok\x1b[0m"
+    r = r + 1
+    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+    r = r + 1
+    var bi: i64 = 0
+    while bi < len(blist) && bi < 12 {
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m" + blist[bi] + "\x1b[0m"
+        r = r + 1
+        bi = bi + 1
+    }
+    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+    r = r + 1
+    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184m" + hint + "\x1b[0m"
+    print(frame + "\x1b[?2026l")
+    input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 2) + "H\x1b[48;2;16;26;23m")
+    print("\x1b[0m")
+    return 0
+}
+
+fn confirm_action_modal(label: str) -> i64 {
+    let cols: i64 = term_width()
+    if cols < 40 { cols = 80 }
+    let rows: i64 = term_height()
+    var mw: i64 = 56
+    if cols - 6 < mw { mw = cols - 6 }
+    if mw < 34 { mw = 34 }
+    var mpad: i64 = (cols - mw) / 2
+    if mpad < 2 { mpad = 2 }
+    let mp: str = str_repeat(" ", mpad)
+    let bg: str = str_repeat(" ", mw)
+    var r: i64 = (rows / 2) - 2
+    if r < 3 { r = 3 }
+    var frame: str = "\x1b[?2026h\x1b[?1000l\x1b[?1006l"
+    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;38;30;14m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;38;30;14m\x1b[1;38;2;251;191;36mConfirm Action\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 1) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236mAllow " + label + "?\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 3) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 3) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184my allow  ·  n cancel\x1b[0m"
+    print(frame + "\x1b[?2026l")
+    let ans: str = str_trim(input("\x1b[" + i64_to_str(r + 3) + ";" + i64_to_str(mpad + mw - 4) + "H\x1b[48;2;16;26;23m\x1b[38;2;52;211;153m"))
+    print("\x1b[0m")
+    if ans == "y" || ans == "Y" || ans == "yes" { return 1 }
+    return 0
+}
+
 fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
-    let items: str = "/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|List local Ollama models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|List all saved sessions\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
+    let items: str = "/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|List local Ollama models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
     let rows_list: [str] = str_split(items, "\n")
     var filt: str = initial_filter
     print("\x1b[?1000l\x1b[?1006l")
-    let top_clear: i64 = anchor_row - 12
-    if top_clear < 2 { top_clear = 2 }
     while 1 == 1 {
         var mw: i64 = box_w
         if mw < 34 { mw = 34 }
         let mpad: i64 = anchor_col
         let mp: str = str_repeat(" ", mpad)
         let bg: str = str_repeat(" ", mw)
-        var cr: i64 = top_clear
-        while cr <= anchor_row - 2 {
-            print("\x1b[" + i64_to_str(cr) + ";1H\x1b[2K")
-            cr = cr + 1
-        }
-        var shown_count: i64 = 0
         var first_match: str = ""
-        for entry in rows_list {
-            let ep: [str] = str_split(entry, "|")
-            if str_len(filt) == 0 || str_contains(ep[0], filt) || str_contains(ep[1], filt) {
-                if shown_count < 8 {
-                    if str_len(first_match) == 0 { first_match = ep[0] }
-                    shown_count = shown_count + 1
-                }
-            }
-        }
-        var body_h: i64 = 8
-        var r: i64 = anchor_row - body_h - 3
+        var frame: str = "\x1b[?2026h"
+        var r: i64 = anchor_row - 11
         if r < 2 { r = 2 }
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m")
-        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mCommands\x1b[0m")
-        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mesc\x1b[0m")
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mCommands\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mesc\x1b[0m"
         r = r + 1
         var shown: i64 = 0
         for entry in rows_list {
@@ -1252,30 +1300,32 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
             let desc: str = ep[1]
             if str_len(filt) == 0 || str_contains(name, filt) || str_contains(desc, filt) {
                 if shown < 8 {
-                    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-                    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[1;38;2;251;191;36m" + name + "\x1b[0m\x1b[48;2;12;20;18m  \x1b[38;2;148;163;184m" + desc + "\x1b[0m")
+                    if str_len(first_match) == 0 { first_match = name }
+                    frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+                    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[1;38;2;251;191;36m" + name + "\x1b[0m\x1b[48;2;12;20;18m  \x1b[38;2;148;163;184m" + desc + "\x1b[0m"
                     r = r + 1
                     shown = shown + 1
                 }
             }
         }
         if shown == 0 {
-            print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-            print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;248;113;113mNo matching command\x1b[0m")
+            frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+            frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;248;113;113mNo matching command\x1b[0m"
             r = r + 1
             shown = 1
         }
         while shown < 8 {
-            print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+            frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
             r = r + 1
             shown = shown + 1
         }
         let f_txt: str = "Type to filter · Enter run first · Esc cancel"
         var f_pad: i64 = mw - 2 - str_len(f_txt)
         if f_pad < 0 { f_pad = 0 }
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m  \x1b[38;2;100;116;139m" + f_txt + str_repeat(" ", f_pad) + "\x1b[0m")
-        print("\x1b[" + i64_to_str(anchor_row) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-        print("\x1b[" + i64_to_str(anchor_row) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m/\x1b[38;2;230;242;236m" + filt + "\x1b[0m")
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + mp + "\x1b[48;2;16;26;23m  \x1b[38;2;100;116;139m" + f_txt + str_repeat(" ", f_pad) + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(anchor_row) + ";1H\x1b[2K" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(anchor_row) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m/\x1b[38;2;230;242;236m" + filt + "\x1b[0m"
+        print(frame + "\x1b[?2026l")
         let k: str = read_key()
         if k == "__ESC__" || k == "__CTRL_C__" {
             print("\x1b[0m")
@@ -1757,9 +1807,19 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 print("  (nothing to compact)")
             }
         } else if line == "/status" {
-            print("  model: " + model)
-            print("  url:   " + get_api_url())
-            print("  sess:  " + active_session_id())
+            let s_info: str = "provider: " + read_cfg("provider", "none") + "\nmodel:    " + model + "\nmode:     " + read_cfg("mode", "ask") + "\neffort:   " + read_cfg("effort", "medium") + "\nsession:  " + active_session_id() + "\nurl:      " + get_api_url()
+            show_info_modal("Status", s_info, "NumbaWang v0.0.5 · pure Wang")
+            if home_mode == 0 {
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                replay_session_viewport(active_session_id(), cols, rows, model, 0)
+            }
+        } else if line == "/help" || line == "help" {
+            let h_info: str = "/setup     Configure provider & API key\n/profiles  Manage saved provider profiles\n/sessions  Switch / create / delete chats\n/copy      Copy last code block (pbcopy)\n/model     Show or switch active model\n/mode      Cycle ask / auto-edit / yolo\n/effort    Cycle low / medium / high\n/prove     Run proof-first test command\n/tools     List compiled native tools\n/compact   Trim session to last 12 msgs"
+            show_info_modal("Commands", h_info, "Tip: press / anywhere to filter live")
+            if home_mode == 0 {
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                replay_session_viewport(active_session_id(), cols, rows, model, 0)
+            }
         } else if line == "/copy" {
             if fs_exists("/tmp/nw_last_code.txt") {
                 proc_system("pbcopy < /tmp/nw_last_code.txt")
