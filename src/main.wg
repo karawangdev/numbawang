@@ -74,8 +74,24 @@ fn llm_chat(url: str, api_key: str, model: str, prompt: str) -> str {
     }
     let body: str = "{\"model\":\"" + json_escape(model) + "\",\"messages\":[" + msgs + "]}"
     let resp: str = http_post(url, body, api_key)
+    if str_starts_with(resp, "curl:") || str_contains(resp, "Could not resolve host") || str_contains(resp, "Failed to connect") || str_contains(resp, "Connection refused") {
+        if str_contains(resp, "Could not resolve host") {
+            return "  \x1b[38;2;248;113;113m✗\x1b[0m Host tidak ditemukan: " + url + "\n  \x1b[38;2;148;163;184m→ Jalankan /setup untuk perbaiki API URL.\x1b[0m"
+        }
+        if str_contains(resp, "Connection refused") || str_contains(resp, "Failed to connect") {
+            return "  \x1b[38;2;248;113;113m✗\x1b[0m Gagal terhubung ke: " + url + "\n  \x1b[38;2;148;163;184m→ Pastikan server API / Ollama sedang berjalan.\x1b[0m"
+        }
+        if str_contains(resp, "timed out") {
+            return "  \x1b[38;2;248;113;113m✗\x1b[0m Koneksi timeout ke: " + url + "\n  \x1b[38;2;148;163;184m→ Cek koneksi internet atau coba lagi.\x1b[0m"
+        }
+        return "  \x1b[38;2;248;113;113m✗\x1b[0m Network error: " + str_trim(resp)
+    }
     let content: str = json_get(resp, "content")
     if str_len(content) == 0 {
+        let errmsg: str = json_get(resp, "message")
+        if str_len(errmsg) > 0 {
+            return "  \x1b[38;2;248;113;113m✗\x1b[0m API error: " + errmsg
+        }
         content = resp
     }
     let asst_line: str = "{\"role\":\"assistant\",\"content\":\"" + json_escape(content) + "\"}\n"
