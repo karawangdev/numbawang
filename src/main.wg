@@ -302,16 +302,47 @@ fn normalize_api_url(raw: str) -> str {
 }
 
 fn cmd_setup() -> i64 {
-    print("")
-    print("  \x1b[1;38;2;52;211;153mNumbaWang Provider Setup\x1b[0m  (empty / q to cancel)")
-    print("  1) Ollama local   (http://localhost:11434/v1/chat/completions)")
-    print("  2) OpenAI         (https://api.openai.com/v1/chat/completions)")
-    print("  3) OpenRouter     (https://openrouter.ai/api/v1/chat/completions)")
-    print("  4) Groq           (https://api.groq.com/openai/v1/chat/completions)")
-    print("  5) Custom URL")
-    let choice: str = str_trim(input("  Choose [1-5]: "))
-    if str_len(choice) == 0 || choice == "q" || choice == "0" {
-        print("  \x1b[38;2;148;163;184mcancelled (config unchanged).\x1b[0m")
+    let cols: i64 = term_width()
+    if cols < 40 { cols = 80 }
+    let rows: i64 = term_height()
+    var mw: i64 = 58
+    if cols - 6 < mw { mw = cols - 6 }
+    if mw < 34 { mw = 34 }
+    var mpad: i64 = (cols - mw) / 2
+    if mpad < 2 { mpad = 2 }
+    let mp: str = str_repeat(" ", mpad)
+    let bg: str = str_repeat(" ", mw)
+    var r: i64 = (rows / 2) - 6
+    if r < 3 { r = 3 }
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mSetup Provider\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m1) Ollama local   \x1b[38;2;100;116;139mlocalhost:11434\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m2) OpenAI         \x1b[38;2;100;116;139mapi.openai.com\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m3) OpenRouter     \x1b[38;2;100;116;139mopenrouter.ai\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m4) Groq           \x1b[38;2;100;116;139mapi.groq.com\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m5) Custom URL     \x1b[38;2;100;116;139mOpenAI-compatible\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139mSelect 1-5 to configure · q to cancel\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    let choice: str = str_trim(input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m❯ \x1b[38;2;230;242;236m"))
+    if str_len(choice) == 0 || choice == "q" || choice == "0" || choice == "__CTRL_C__" {
         return 0
     }
     var prov: str = "custom"
