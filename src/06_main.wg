@@ -419,6 +419,18 @@ fn main() {
         print("nw 0.0.2 (NumbaWang)")
         return
     }
+    if cmd == "update" || cmd == "upgrade" {
+        print("Updating NumbaWang (nw)...")
+        let repo: str = env_get("HOME") + "/Developer/numbawang"
+        let rc: i64 = proc_system("cd '" + repo + "' && git pull && make test && cp -f nw \"$HOME/.local/bin/nw\" && (command -v codesign >/dev/null 2>&1 && codesign --force --sign - \"$HOME/.local/bin/nw\" || true)")
+        if rc == 0 {
+            print("NUMBAWANG! Updated nw successfully.")
+        } else {
+            print("FAILED to update nw (exit " + i64_to_str(rc) + ").")
+            os_exit(1)
+        }
+        return
+    }
     if cmd == "doctor" {
         cmd_doctor()
         return
