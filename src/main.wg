@@ -596,38 +596,55 @@ fn cmd_profiles() -> i64 {
         let cur_p: str = read_cfg("provider", "")
         let listing: str = str_trim(proc_capture("ls -1 '" + pdir + "' 2>/dev/null"))
         let cols: i64 = term_width()
-        if cols < 40 { cols = 60 }
-        let w: i64 = cols - 4
-        if w > 72 { w = 72 }
-        let top: str = "  \x1b[38;2;31;47;42m┌" + str_repeat("─", w) + "┐\x1b[0m"
-        let bot: str = "  \x1b[38;2;31;47;42m└" + str_repeat("─", w) + "┘\x1b[0m"
-        print("")
-        print(top)
-        print("  \x1b[38;2;31;47;42m│\x1b[0m \x1b[1;38;2;52;211;153mProfiles\x1b[0m  \x1b[38;2;100;116;139m(1..9 switch · n new · e <n> model · d <n> del · q back)\x1b[0m")
-        print("  \x1b[38;2;31;47;42m├" + str_repeat("─", w) + "┤\x1b[0m")
+        if cols < 40 { cols = 80 }
+        let rows: i64 = term_height()
+        var mw: i64 = 58
+        if cols - 6 < mw { mw = cols - 6 }
+        if mw < 34 { mw = 34 }
+        var mpad: i64 = (cols - mw) / 2
+        if mpad < 2 { mpad = 2 }
+        let mp: str = str_repeat(" ", mpad)
+        let bg: str = str_repeat(" ", mw)
+        var r: i64 = (rows / 2) - 6
+        if r < 3 { r = 3 }
+        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m")
+        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mProfiles\x1b[0m")
+        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 6) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m")
+        r = r + 1
+        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+        r = r + 1
         if str_len(listing) == 0 {
-            print("  \x1b[38;2;31;47;42m│\x1b[0m  \x1b[38;2;148;163;184m(no saved profiles yet — press n to create)\x1b[0m")
+            print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+            print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;148;163;184m(no profiles — press n to add)\x1b[0m")
+            r = r + 1
         } else {
             let parts: [str] = str_split(listing, "\n")
             var i: i64 = 0
-            while i < len(parts) {
+            while i < len(parts) && i < 6 {
                 let name: str = str_trim(parts[i])
                 if str_len(name) > 0 {
                     let pf: str = pdir + "/" + name
                     let pm: str = read_cfg_file(pf, "model", "-")
                     let pms: str = read_cfg_file(pf, "models", pm)
-                    let pu: str = read_cfg_file(pf, "api_url", "-")
                     var dot: str = "  "
-                    if name == cur_p { dot = "\x1b[38;2;52;211;153m● \x1b[0m" }
-                    print("  \x1b[38;2;31;47;42m│\x1b[0m " + dot + i64_to_str(i + 1) + ") \x1b[1;38;2;230;242;236m" + name + "\x1b[0m  \x1b[38;2;251;191;36m" + pm + "\x1b[0m")
-                    print("  \x1b[38;2;31;47;42m│\x1b[0m    \x1b[38;2;148;163;184mmodels:\x1b[0m " + pms)
-                    print("  \x1b[38;2;31;47;42m│\x1b[0m    \x1b[38;2;100;116;139murl:   \x1b[0m " + pu)
+                    if name == cur_p { dot = "\x1b[38;2;52;211;153m● \x1b[0m\x1b[48;2;12;20;18m" }
+                    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+                    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m" + dot + i64_to_str(i + 1) + ") \x1b[1;38;2;230;242;236m" + name + "\x1b[0m\x1b[48;2;12;20;18m  \x1b[38;2;251;191;36m" + pm + "\x1b[0m")
+                    r = r + 1
+                    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+                    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 7) + "H\x1b[48;2;12;20;18m\x1b[38;2;100;116;139m" + pms + "\x1b[0m")
+                    r = r + 1
                 }
                 i = i + 1
             }
         }
-        print(bot)
-        let act: str = str_trim(input("  \x1b[38;2;52;211;153mprofiles ❯\x1b[0m "))
+        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+        r = r + 1
+        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
+        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m1..9 switch  ·  n new  ·  e <n> edit  ·  d <n> del\x1b[0m")
+        r = r + 1
+        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+        let act: str = str_trim(input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m❯ \x1b[38;2;230;242;236m"))
         if str_len(act) == 0 || act == "q" || act == "Q" || act == "__CTRL_C__" {
             done = 1
         } else if act == "n" || act == "N" {
