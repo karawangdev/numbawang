@@ -4,6 +4,7 @@
 //   2. Proof-first loop (`nw prove`) enforcing test pass before claiming done.
 //   3. Zero-bloat pure Wang binary (~33 KB), instant startup.
 extern fn nw_exec(cmd: str) -> i64
+extern fn nw_prompt(prompt: str) -> str
 
 fn print_banner() -> i64 {
     print("NumbaWang (nw) v0.0.2 — self-compiling harness in pure Wang")
@@ -95,10 +96,60 @@ fn cmd_prove(cmd: str) -> i64 {
     return rc
 }
 
+fn print_tui_header() -> i64 {
+    print("")
+    print("  \x1b[38;2;52;211;153m███╗   ██╗██╗    ██╗\x1b[0m   \x1b[1mNumbaWang\x1b[0m \x1b[38;2;148;163;184mv0.0.3\x1b[0m")
+    print("  \x1b[38;2;52;211;153m████╗  ██║██║    ██║\x1b[0m   \x1b[38;2;148;163;184mself-compiling harness · pure Wang\x1b[0m")
+    print("  \x1b[38;2;16;185;129m██╔██╗ ██║██║ █╗ ██║\x1b[0m   \x1b[38;2;100;116;139m/help  /doctor  /tool  /prove  /quit\x1b[0m")
+    print("  \x1b[38;2;5;150;105m██║╚██╗██║██║███╗██║\x1b[0m")
+    print("  \x1b[38;2;4;120;87m██║ ╚████║╚███╔███╔╝\x1b[0m")
+    print("  \x1b[38;2;6;95;70m╚═╝  ╚═══╝ ╚══╝╚══╝ \x1b[0m")
+    print("\x1b[38;2;51;65;85m────────────────────────────────────────────────────────────\x1b[0m")
+    let model: str = "dry-run"
+    if str_len(env_get("OPENAI_API_KEY")) > 0 { model = "openai-compat" }
+    print("  \x1b[38;2;52;211;153m●\x1b[0m " + model + "   \x1b[38;2;100;116;139m·\x1b[0m   tools: " + tools_dir())
+    print("\x1b[38;2;51;65;85m────────────────────────────────────────────────────────────\x1b[0m")
+    print("")
+    return 0
+}
+
+fn cmd_repl() -> i64 {
+    print_tui_header()
+    var running: i64 = 1
+    while running == 1 {
+        let line: str = str_trim(nw_prompt("\x1b[38;2;52;211;153m❯\x1b[0m "))
+        if str_len(line) == 0 {
+            continue
+        }
+        if line == "/quit" || line == "/exit" || line == "quit" || line == "exit" {
+            print("bye.")
+            running = 0
+        } else if line == "/help" || line == "help" {
+            print_help()
+        } else if line == "/doctor" {
+            cmd_doctor()
+        } else if line == "/init" {
+            cmd_init()
+        } else if line == "/tool list" {
+            cmd_tool_list()
+        } else if line == "/prove" {
+            cmd_prove("make test")
+        } else if str_starts_with(line, "/prove ") {
+            cmd_prove(str_slice(line, 7, str_len(line)))
+        } else if str_starts_with(line, "/tool new ") {
+            cmd_tool_new(str_trim(str_slice(line, 10, str_len(line))))
+        } else {
+            print("  \x1b[38;2;148;163;184m[prompt]\x1b[0m " + line)
+            print("  \x1b[38;2;100;116;139m(connect LLM endpoint next — try /doctor, /tool new <name>, /prove)\x1b[0m")
+        }
+    }
+    return 0
+}
+
 fn main() {
     let pos = args_pos()
     if len(pos) == 0 {
-        print_help()
+        cmd_repl()
         return
     }
     let cmd: str = pos[0]
