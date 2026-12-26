@@ -125,21 +125,30 @@ fn format_response(content: str) -> str {
     let olines: [str] = str_split(out, "\n")
     var pretty: str = ""
     var in_code: i64 = 0
+    var code_w: i64 = max_w - 2
+    if code_w < 36 { code_w = 36 }
     for ol in olines {
         var ln: str = ol
         if str_starts_with(str_trim(ln), "```") {
             if in_code == 0 {
                 in_code = 1
-                ln = "\x1b[38;2;31;47;42m──────────────────────────────\x1b[0m"
+                let lang: str = str_trim(str_slice(str_trim(ln), 3, str_len(str_trim(ln))))
+                var hdr: str = " code"
+                if str_len(lang) > 0 { hdr = " " + lang }
+                let hpad: i64 = code_w - str_len(hdr)
+                if hpad < 0 { hpad = 0 }
+                if str_len(pretty) > 0 { pretty = pretty + "\n" }
+                pretty = pretty + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m" + hdr + str_repeat(" ", hpad) + "\x1b[0m"
             } else {
                 in_code = 0
-                ln = "\x1b[38;2;31;47;42m──────────────────────────────\x1b[0m"
+                if str_len(pretty) > 0 { pretty = pretty + "\n" }
+                pretty = pretty + "  \x1b[48;2;12;20;18m" + str_repeat(" ", code_w) + "\x1b[0m"
             }
-            if str_len(pretty) > 0 { pretty = pretty + "\n" }
-            pretty = pretty + "  " + ln
         } else if in_code == 1 {
+            var pad_n: i64 = code_w - 2 - str_len(ln)
+            if pad_n < 0 { pad_n = 0 }
             if str_len(pretty) > 0 { pretty = pretty + "\n" }
-            pretty = pretty + "  \x1b[48;2;12;20;18m\x1b[38;2;45;212;191m " + ln + " \x1b[0m"
+            pretty = pretty + "  \x1b[48;2;12;20;18m\x1b[38;2;45;212;191m  " + ln + str_repeat(" ", pad_n) + "\x1b[0m"
         } else if str_starts_with(ln, "- ") || str_starts_with(ln, "* ") {
             let wrapped: str = wrap_words(str_slice(ln, 2, str_len(ln)), max_w - 2)
             let wlines: [str] = str_split(wrapped, "\n")
