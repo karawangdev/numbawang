@@ -909,7 +909,32 @@ fn render_home_screen(cols: i64, rows: i64, sid: str, mode_str: str, model: str,
     return r_in * 1000 + cpad + 3
 }
 
-fn cmd_repl() -> i64 {
+fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
+    let sf: str = session_file(sid)
+    if !fs_exists(sf) { return 0 }
+    let raw: str = fs_read(sf)
+    let lines: [str] = str_split(raw, "\n")
+    for ln in lines {
+        let t: str = str_trim(ln)
+        if str_len(t) == 0 { continue }
+        let role: str = json_get(t, "role")
+        let content: str = json_get(t, "content")
+        if str_len(content) == 0 { continue }
+        if role == "user" {
+            var up_pad: i64 = cols - str_len(content) - 9
+            if up_pad < 2 { up_pad = 2 }
+            print("")
+            print(str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + content + " \x1b[0m \x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m")
+            print("")
+        } else if role == "assistant" {
+            print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;148;163;184m" + model + "\x1b[0m")
+            print(format_response(content))
+        }
+    }
+    return 0
+}
+
+fn cmd_repl(is_resume: i64) -> i64 {
     print("\x1b[?1049h\x1b[?1000h\x1b[?1006h\x1b[2J\x1b[H")
     let init_rows: i64 = term_height()
     var model: str = get_default_model()
@@ -917,6 +942,16 @@ fn cmd_repl() -> i64 {
     var running: i64 = 1
     var home_mode: i64 = 1
     var cursor_row: i64 = 3
+    if is_resume == 1 && fs_exists(session_file(active_session_id())) {
+        home_mode = 0
+        let init_cols: i64 = term_width()
+        if init_cols < 40 { init_cols = 80 }
+        let rc_top: i64 = init_rows - 5
+        if rc_top < 4 { rc_top = 4 }
+        print("\x1b[2;" + i64_to_str(rc_top) + "r")
+        print("\x1b[2;1H")
+        replay_session_history(active_session_id(), init_cols, model)
+    }
     while running == 1 {
         let cols: i64 = term_width()
         if cols < 40 { cols = 80 }
@@ -1161,8 +1196,11 @@ fn cmd_repl() -> i64 {
     else if q_idx == 4 { quote = "Rotate the board! Catch you next session." }
     else { quote = "Another round, another #1. Back soon!" }
     print("")
-    print("  \x1b[48;2;12;20;18m\x1b[1;38;2;45;212;191m #\x1b[38;2;251;191;36m1 \x1b[0m \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m  \x1b[38;2;148;163;184m· " + quote + "\x1b[0m")
-    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m resume \x1b[0m \x1b[1;38;2;230;242;236mnw resume " + end_sid + "\x1b[0m")
+    print("  \x1b[38;2;45;212;191m    ██  ██     ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m  \x1b[38;2;100;116;139mv0.0.5\x1b[0m")
+    print("  \x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m   \x1b[38;2;148;163;184m" + quote + "\x1b[0m")
+    print("  \x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m")
+    print("  \x1b[38;2;5;150;105m  ██████████    ██  \x1b[0m   \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m resume \x1b[0m \x1b[1;38;2;230;242;236mnw resume " + end_sid + "\x1b[0m")
+    print("  \x1b[38;2;251;191;36m    ██  ██    ██████\x1b[0m")
     print("")
     return 0
 }
@@ -1170,17 +1208,15 @@ fn cmd_repl() -> i64 {
 fn main() {
     let pos = args_pos()
     if len(pos) == 0 {
-        if !fs_exists(".numbawang/current") {
-            new_session_id()
-        }
-        cmd_repl()
+        new_session_id()
+        cmd_repl(0)
         return
     }
     let cmd: str = pos[0]
     if cmd == "resume" || cmd == "-r" {
         if len(pos) >= 2 && fs_exists(session_file(pos[1])) {
             set_active_session(pos[1])
-            cmd_repl()
+            cmd_repl(1)
             return
         }
         if len(pos) >= 2 {
