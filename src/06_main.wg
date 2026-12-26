@@ -194,6 +194,16 @@ fn cmd_repl(is_resume: i64) -> i64 {
             cmd_doctor()
         } else if line == "/init" {
             cmd_init()
+        } else if line == "/memory" {
+            print("\x1b[?1000l\x1b[?1006l")
+            cmd_memory_modal()
+            print("\x1b[0m\x1b[?1000h\x1b[?1006h")
+            if home_mode == 0 {
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                replay_session_viewport(active_session_id(), cols, rows, model, 0)
+            }
+        } else if str_starts_with(line, "/learn ") {
+            save_memory_rule(str_trim(str_slice(line, 7, str_len(line))))
         } else if line == "/skills" || line == "/skill" {
             print("\x1b[?1000l\x1b[?1006l")
             cmd_skills_modal()
@@ -364,6 +374,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 replay_session_history(active_session_id(), cols, model)
             }
         } else {
+            auto_learn_from_prompt(line)
             let arc: i64 = ask_llm(model, line)
             if arc != 2 {
                 scroll_off = 0

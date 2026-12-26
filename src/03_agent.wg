@@ -44,9 +44,45 @@ fn load_active_skills() -> str {
     return out
 }
 
+fn memory_path() -> str {
+    return env_get("HOME") + "/.config/numbawang/memory.md"
+}
+
+fn load_memory() -> str {
+    let mp: str = memory_path()
+    if !fs_exists(mp) { return "" }
+    let m: str = str_trim(cap_output(fs_read(mp), 500))
+    if str_len(m) == 0 { return "" }
+    return "\nUser prefs:\n" + m
+}
+
+fn save_memory_rule(rule: str) -> i64 {
+    let clean: str = str_trim(rule)
+    if str_len(clean) < 4 { return 0 }
+    fs_mkdir(env_get("HOME") + "/.config/numbawang")
+    let mp: str = memory_path()
+    var cur: str = ""
+    if fs_exists(mp) { cur = fs_read(mp) }
+    if str_contains(str_lower(cur), str_lower(clean)) { return 0 }
+    let next: str = cur + "- " + cap_output(clean, 100) + "\n"
+    if str_len(next) > 600 { return 0 }
+    fs_write(mp, next)
+    print("  \x1b[48;2;20;36;31m\x1b[38;2;251;191;36m learned \x1b[0m \x1b[38;2;148;163;184m" + cap_output(clean, 80) + "\x1b[0m")
+    return 1
+}
+
+fn auto_learn_from_prompt(prompt: str) -> i64 {
+    let lp: str = str_lower(str_trim(prompt))
+    if str_len(lp) > 120 { return 0 }
+    if str_starts_with(lp, "selalu ") || str_starts_with(lp, "always ") || str_starts_with(lp, "jangan ") || str_starts_with(lp, "never ") || str_starts_with(lp, "prefer ") || str_starts_with(lp, "aku suka ") || str_starts_with(lp, "biasain ") || str_starts_with(lp, "don't use ") {
+        return save_memory_rule(str_trim(prompt))
+    }
+    return 0
+}
+
 fn agent_system_prompt() -> str {
     let base: str = "You are NumbaWang (nw), a concise, proof-first coding agent in the terminal. Working dir: " + fs_cwd() + ". To use a tool, reply with ONLY one tool call:\nLIST_DIR: <dir>\nSEARCH: <pattern>\nREAD_FILE: <path>\nOUTLINE: <path>\nRUN_CMD: <shell command>\nWRITE_FILE: <path>\n<full file content>\nEND_FILE\nEDIT_FILE: <path>\nOLD:\n<exact old text>\nNEW:\n<new text>\nEND_EDIT\nRules: read files before editing, verify edits with tests/build via RUN_CMD, never guess output. After tools finish, summarize concisely."
-    return base + load_active_skills()
+    return base + load_active_skills() + load_memory()
 }
 
 fn tool_allowed(kind: str, label: str) -> i64 {

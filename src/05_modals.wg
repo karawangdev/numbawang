@@ -297,7 +297,7 @@ fn confirm_action_modal(label: str) -> i64 {
 }
 
 fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
-    let items: str = "/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|List local Ollama models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
+    let items: str = "/memory|View/edit learned preferences\n/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|List local Ollama models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
     let rows_list: [str] = str_split(items, "\n")
     var filt: str = initial_filter
     print("\x1b[?1000l\x1b[?1006l")
@@ -459,6 +459,65 @@ fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_of
     }
     print(frame + "\x1b[?2026l")
     return total
+}
+
+fn cmd_memory_modal() -> i64 {
+    let mp_file: str = memory_path()
+    var done: i64 = 0
+    while done == 0 {
+        let raw: str = ""
+        if fs_exists(mp_file) { raw = str_trim(fs_read(mp_file)) }
+        let cols: i64 = term_width()
+        if cols < 40 { cols = 80 }
+        let rows: i64 = term_height()
+        var mw: i64 = 60
+        if cols - 6 < mw { mw = cols - 6 }
+        if mw < 34 { mw = 34 }
+        var mpad: i64 = (cols - mw) / 2
+        if mpad < 2 { mpad = 2 }
+        let mp: str = str_repeat(" ", mpad)
+        let bg: str = str_repeat(" ", mw)
+        var r: i64 = (rows / 2) - 6
+        if r < 2 { r = 2 }
+        var frame: str = "\x1b[?2026h"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mMemory (auto-learned)\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m"
+        r = r + 1
+        if str_len(raw) == 0 {
+            frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+            frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;148;163;184m(empty — say 'always...' / 'jangan...' or /learn)\x1b[0m"
+            r = r + 1
+        } else {
+            let parts: [str] = str_split(raw, "\n")
+            var i: i64 = 0
+            while i < len(parts) && i < 8 {
+                let ln: str = str_trim(parts[i])
+                if str_len(ln) > 0 {
+                    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+                    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m" + i64_to_str(i + 1) + ") " + cap_output(ln, mw - 8) + "\x1b[0m"
+                    r = r + 1
+                }
+                i = i + 1
+            }
+        }
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139mn add  ·  c clear all  ·  q close\x1b[0m"
+        r = r + 1
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        print(frame + "\x1b[?2026l")
+        let act: str = str_trim(input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m❯ \x1b[38;2;230;242;236m"))
+        print("\x1b[0m")
+        if str_len(act) == 0 || act == "q" || act == "Q" || act == "__CTRL_C__" {
+            done = 1
+        } else if act == "c" || act == "C" {
+            fs_remove(mp_file)
+        } else if act == "n" || act == "N" {
+            let nr: str = str_trim(input("  Rule: "))
+            if str_len(nr) > 0 { save_memory_rule(nr) }
+        }
+    }
+    return 0
 }
 
 fn cmd_skills_modal() -> i64 {
