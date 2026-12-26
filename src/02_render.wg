@@ -210,9 +210,16 @@ fn format_response(content: str) -> str {
         } else if in_code == 1 {
             if str_len(code_buf) > 0 { code_buf = code_buf + "\n" }
             code_buf = code_buf + ln
-            var pad_n: i64 = code_w - 2 - str_len(ln)
+            var vis_ln: str = ln
+            var inner_w: i64 = code_w - 4
+            if inner_w < 20 { inner_w = 20 }
+            if str_len(vis_ln) > inner_w {
+                vis_ln = str_slice(vis_ln, 0, inner_w - 1) + "…"
+            }
+            var pad_n: i64 = code_w - 2 - str_len(vis_ln)
+            if str_len(ln) > inner_w { pad_n = code_w - 2 - inner_w }
             if pad_n < 0 { pad_n = 0 }
-            let hl: str = highlight_code_line(ln, cur_lang)
+            let hl: str = highlight_code_line(vis_ln, cur_lang)
             if str_len(pretty) > 0 { pretty = pretty + "\n" }
             pretty = pretty + "  \x1b[48;2;12;20;18m  " + hl + "\x1b[48;2;12;20;18m" + str_repeat(" ", pad_n) + "\x1b[0m"
         } else if str_starts_with(ln, "- ") || str_starts_with(ln, "* ") {

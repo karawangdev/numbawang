@@ -536,7 +536,7 @@ fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_of
     let sf: str = session_file(sid)
     if !fs_exists(sf) { return 0 }
     let trace_open: str = read_cfg("trace", "0")
-    let cache_key: str = "v4:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open
+    let cache_key: str = "v5:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open
     var buf: str = ""
     if fs_exists("/tmp/nw_vp.key") && fs_exists("/tmp/nw_vp.txt") && str_trim(fs_read("/tmp/nw_vp.key")) == cache_key {
         buf = fs_read("/tmp/nw_vp.txt")
