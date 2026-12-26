@@ -1023,8 +1023,7 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
                 }
             }
         }
-        var body_h: i64 = shown_count
-        if body_h == 0 { body_h = 1 }
+        var body_h: i64 = 8
         var r: i64 = anchor_row - body_h - 3
         if r < 2 { r = 2 }
         print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m")
@@ -1049,9 +1048,17 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
             print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
             print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;248;113;113mNo matching command\x1b[0m")
             r = r + 1
+            shown = 1
         }
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
-        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139mType to filter · Enter run first · Esc cancel\x1b[0m")
+        while shown < 8 {
+            print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+            r = r + 1
+            shown = shown + 1
+        }
+        let f_txt: str = "Type to filter · Enter run first · Esc cancel"
+        var f_pad: i64 = mw - 2 - str_len(f_txt)
+        if f_pad < 0 { f_pad = 0 }
+        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m  \x1b[38;2;100;116;139m" + f_txt + str_repeat(" ", f_pad) + "\x1b[0m")
         print("\x1b[" + i64_to_str(anchor_row) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
         print("\x1b[" + i64_to_str(anchor_row) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m/\x1b[38;2;230;242;236m" + filt + "\x1b[0m")
         let k: str = read_key()
@@ -1070,6 +1077,8 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
                 return ""
             }
             filt = str_slice(filt, 0, str_len(filt) - 1)
+        } else if k == "/" && str_len(filt) == 0 {
+            continue
         } else if str_len(k) == 1 {
             filt = filt + k
         }
