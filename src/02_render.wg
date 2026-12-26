@@ -1,0 +1,242 @@
+fn render_md_inline(s: str) -> str {
+    var out: str = s
+    var parts: [str] = str_split(out, "**")
+    if len(parts) >= 3 {
+        var rebuilt: str = ""
+        var i: i64 = 0
+        while i < len(parts) {
+            if i % 2 == 1 && i < len(parts) - 1 {
+                rebuilt = rebuilt + "\x1b[1;38;2;230;242;236m" + parts[i] + "\x1b[0m"
+            } else {
+                rebuilt = rebuilt + parts[i]
+            }
+            i = i + 1
+        }
+        out = rebuilt
+    }
+    var cparts: [str] = str_split(out, "`")
+    if len(cparts) >= 3 {
+        var crebuilt: str = ""
+        var j: i64 = 0
+        while j < len(cparts) {
+            if j % 2 == 1 && j < len(cparts) - 1 {
+                crebuilt = crebuilt + "\x1b[48;2;18;32;29m\x1b[38;2;45;212;191m " + cparts[j] + " \x1b[0m"
+            } else {
+                crebuilt = crebuilt + cparts[j]
+            }
+            j = j + 1
+        }
+        out = crebuilt
+    }
+    return out
+}
+
+fn wrap_words(s: str, max_w: i64) -> str {
+    if str_len(s) <= max_w { return s }
+    let words: [str] = str_split(s, " ")
+    var out: str = ""
+    var cur: str = ""
+    for w in words {
+        if str_len(cur) == 0 {
+            cur = w
+        } else if str_len(cur) + 1 + str_len(w) <= max_w {
+            cur = cur + " " + w
+        } else {
+            if str_len(out) > 0 { out = out + "\n" }
+            out = out + cur
+            cur = w
+        }
+    }
+    if str_len(cur) > 0 {
+        if str_len(out) > 0 { out = out + "\n" }
+        out = out + cur
+    }
+    return out
+}
+
+fn is_ident_ch(b: i64) -> i64 {
+    if b >= 97 && b <= 122 { return 1 }
+    if b >= 65 && b <= 90 { return 1 }
+    if b >= 48 && b <= 57 { return 1 }
+    if b == 95 { return 1 }
+    return 0
+}
+
+fn is_digit_ch(b: i64) -> i64 {
+    if b >= 48 && b <= 57 { return 1 }
+    return 0
+}
+
+fn is_kw_for_lang(tok: str, lang: str) -> i64 {
+    var kws: str = ",if,else,for,while,return,break,continue,true,false,null,nil,None,True,False,"
+    let l: str = str_lower(lang)
+    if l == "py" || l == "python" {
+        kws = kws + "def,class,import,from,as,with,try,except,finally,lambda,yield,async,await,in,not,and,or,pass,raise,elif,"
+    } else if l == "js" || l == "ts" || l == "javascript" || l == "typescript" || l == "jsx" || l == "tsx" {
+        kws = kws + "function,const,let,var,class,import,export,from,async,await,new,this,try,catch,finally,throw,typeof,switch,case,default,of,in,"
+    } else if l == "rs" || l == "rust" || l == "go" || l == "wg" || l == "wang" {
+        kws = kws + "fn,func,let,var,mut,pub,struct,enum,impl,trait,match,package,type,interface,defer,go,chan,select,extern,str,i64,f64,bool,"
+    } else if l == "sh" || l == "bash" || l == "zsh" || l == "shell" {
+        kws = kws + "then,fi,do,done,esac,elif,export,local,source,echo,exit,function,in,"
+    } else if l == "sql" {
+        kws = kws + "SELECT,FROM,WHERE,INSERT,INTO,VALUES,UPDATE,SET,DELETE,CREATE,TABLE,DROP,JOIN,LEFT,RIGHT,INNER,ON,ORDER,BY,GROUP,LIMIT,AND,OR,AS,select,from,where,insert,into,values,update,set,delete,create,table,drop,join,on,order,by,group,limit,"
+    } else {
+        kws = kws + "int,long,void,char,float,double,bool,const,using,namespace,include,struct,class,public,private,protected,new,delete,switch,case,default,auto,cout,cin,endl,std,printf,fn,let,var,def,function,"
+    }
+    return str_contains(kws, "," + tok + ",")
+}
+
+fn highlight_code_line(ln: str, lang: str) -> str {
+    let n: i64 = str_len(ln)
+    var i: i64 = 0
+    var out: str = ""
+    let l: str = str_lower(lang)
+    let is_hash_lang: i64 = 0
+    if l == "py" || l == "python" || l == "sh" || l == "bash" || l == "zsh" || l == "shell" || l == "yaml" || l == "yml" || l == "toml" {
+        is_hash_lang = 1
+    }
+    let t: str = str_trim(ln)
+    if (l == "c" || l == "cpp" || l == "cc" || l == "h") && str_starts_with(t, "#") {
+        return "\x1b[38;2;251;191;36m" + ln
+    }
+    while i < n {
+        let ch: i64 = str_byte(ln, i)
+        let s1: str = str_slice(ln, i, i + 1)
+        if ch == 47 && i + 1 < n && str_byte(ln, i + 1) == 47 {
+            out = out + "\x1b[38;2;100;116;139m" + str_slice(ln, i, n)
+            return out
+        }
+        if is_hash_lang == 1 && ch == 35 {
+            out = out + "\x1b[38;2;100;116;139m" + str_slice(ln, i, n)
+            return out
+        }
+        if l == "sql" && ch == 45 && i + 1 < n && str_byte(ln, i + 1) == 45 {
+            out = out + "\x1b[38;2;100;116;139m" + str_slice(ln, i, n)
+            return out
+        }
+        if ch == 34 || ch == 39 {
+            var q: i64 = ch
+            var j: i64 = i + 1
+            while j < n {
+                let cj: i64 = str_byte(ln, j)
+                if cj == 92 && j + 1 < n {
+                    j = j + 2
+                } else if cj == q {
+                    j = j + 1
+                    break
+                } else {
+                    j = j + 1
+                }
+            }
+            out = out + "\x1b[38;2;251;191;36m" + str_slice(ln, i, j)
+            i = j
+        } else if is_digit_ch(ch) == 1 {
+            var j: i64 = i + 1
+            while j < n && (is_digit_ch(str_byte(ln, j)) == 1 || str_byte(ln, j) == 46) {
+                j = j + 1
+            }
+            out = out + "\x1b[38;2;245;158;11m" + str_slice(ln, i, j)
+            i = j
+        } else if is_ident_ch(ch) == 1 {
+            var j: i64 = i + 1
+            while j < n && is_ident_ch(str_byte(ln, j)) == 1 {
+                j = j + 1
+            }
+            let tok: str = str_slice(ln, i, j)
+            if is_kw_for_lang(tok, lang) == 1 {
+                out = out + "\x1b[38;2;52;211;153m" + tok
+            } else if j < n && str_byte(ln, j) == 40 {
+                out = out + "\x1b[38;2;45;212;191m" + tok
+            } else {
+                out = out + "\x1b[38;2;230;242;236m" + tok
+            }
+            i = j
+        } else {
+            out = out + "\x1b[38;2;148;163;184m" + s1
+            i = i + 1
+        }
+    }
+    return out
+}
+
+fn format_response(content: str) -> str {
+    var cols: i64 = term_width()
+    if cols < 40 { cols = 80 }
+    var max_w: i64 = cols - 12
+    if max_w > 76 { max_w = 76 }
+    if max_w < 28 { max_w = 28 }
+    var out: str = content
+    out = str_replace(out, "\\\\n", "\n")
+    out = str_replace(out, "\\n", "\n")
+    out = str_replace(out, "\\\\\"", "\"")
+    out = str_replace(out, "\\\"", "\"")
+    out = str_replace(out, "\\t", "  ")
+    out = str_replace(out, "\\\\", "\\")
+    out = str_replace(out, "\\\n", "\n")
+    let olines: [str] = str_split(out, "\n")
+    var pretty: str = ""
+    var in_code: i64 = 0
+    var cur_lang: str = ""
+    var code_buf: str = ""
+    var code_w: i64 = max_w - 2
+    if code_w < 36 { code_w = 36 }
+    for ol in olines {
+        var ln: str = ol
+        if str_ends_with(ln, "\\") {
+            ln = str_slice(ln, 0, str_len(ln) - 1)
+        }
+        if str_starts_with(str_trim(ln), "```") {
+            if in_code == 0 {
+                in_code = 1
+                code_buf = ""
+                cur_lang = str_trim(str_slice(str_trim(ln), 3, str_len(str_trim(ln))))
+                var hdr: str = " code"
+                if str_len(cur_lang) > 0 { hdr = " " + cur_lang }
+                let copy_lbl: str = "/copy "
+                let hpad: i64 = code_w - str_len(hdr) - str_len(copy_lbl)
+                if hpad < 1 { hpad = 1 }
+                if str_len(pretty) > 0 { pretty = pretty + "\n" }
+                pretty = pretty + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m" + hdr + str_repeat(" ", hpad) + "\x1b[38;2;148;163;184m" + copy_lbl + "\x1b[0m"
+            } else {
+                in_code = 0
+                cur_lang = ""
+                fs_write("/tmp/nw_last_code.txt", code_buf)
+                if str_len(pretty) > 0 { pretty = pretty + "\n" }
+                pretty = pretty + "  \x1b[48;2;12;20;18m" + str_repeat(" ", code_w) + "\x1b[0m"
+            }
+        } else if in_code == 1 {
+            if str_len(code_buf) > 0 { code_buf = code_buf + "\n" }
+            code_buf = code_buf + ln
+            var pad_n: i64 = code_w - 2 - str_len(ln)
+            if pad_n < 0 { pad_n = 0 }
+            let hl: str = highlight_code_line(ln, cur_lang)
+            if str_len(pretty) > 0 { pretty = pretty + "\n" }
+            pretty = pretty + "  \x1b[48;2;12;20;18m  " + hl + "\x1b[48;2;12;20;18m" + str_repeat(" ", pad_n) + "\x1b[0m"
+        } else if str_starts_with(ln, "- ") || str_starts_with(ln, "* ") {
+            let wrapped: str = wrap_words(str_slice(ln, 2, str_len(ln)), max_w - 2)
+            let wlines: [str] = str_split(wrapped, "\n")
+            var wi: i64 = 0
+            for wl in wlines {
+                if str_len(pretty) > 0 { pretty = pretty + "\n" }
+                if wi == 0 {
+                    pretty = pretty + "  \x1b[38;2;52;211;153m•\x1b[0m " + render_md_inline(wl)
+                } else {
+                    pretty = pretty + "    " + render_md_inline(wl)
+                }
+                wi = wi + 1
+            }
+        } else if str_starts_with(ln, "### ") || str_starts_with(ln, "## ") || str_starts_with(ln, "# ") {
+            if str_len(pretty) > 0 { pretty = pretty + "\n" }
+            pretty = pretty + "  \x1b[1;38;2;45;212;191m" + render_md_inline(ln) + "\x1b[0m"
+        } else {
+            let wrapped: str = wrap_words(ln, max_w)
+            let wlines: [str] = str_split(wrapped, "\n")
+            for wl in wlines {
+                if str_len(pretty) > 0 { pretty = pretty + "\n" }
+                pretty = pretty + "  " + render_md_inline(wl)
+            }
+        }
+    }
+    return pretty
+}
+

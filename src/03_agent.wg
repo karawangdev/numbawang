@@ -1,0 +1,165 @@
+fn cap_output(s: str, max_len: i64) -> str {
+    if str_len(s) <= max_len { return s }
+    return str_slice(s, 0, max_len) + "\n...(truncated)"
+}
+
+fn find_skill_path(name: str) -> str {
+    let home: str = env_get("HOME")
+    let p1: str = home + "/.config/numbawang/skills/" + name + "/SKILL.md"
+    if fs_exists(p1) { return p1 }
+    let p2: str = home + "/.gemini/skills/" + name + "/SKILL.md"
+    if fs_exists(p2) { return p2 }
+    let p3: str = ".numbawang/skills/" + name + "/SKILL.md"
+    if fs_exists(p3) { return p3 }
+    return ""
+}
+
+fn skill_summary(path: str) -> str {
+    let raw: str = cap_output(fs_read(path), 600)
+    let lines: [str] = str_split(raw, "\n")
+    for ln in lines {
+        let t: str = str_trim(ln)
+        if str_starts_with(t, "description:") {
+            return str_trim(str_slice(t, 12, str_len(t)))
+        }
+    }
+    return "Active skill (read " + path + " if needed)"
+}
+
+fn load_active_skills() -> str {
+    let csv: str = read_cfg("skills", "krwg-tools")
+    if str_len(str_trim(csv)) == 0 { return "" }
+    let parts: [str] = str_split(csv, ",")
+    var out: str = "\nActive skills (lazy-loaded):"
+    for s in parts {
+        let nm: str = str_trim(s)
+        if str_len(nm) == 0 { continue }
+        let sp: str = find_skill_path(nm)
+        if str_len(sp) > 0 {
+            out = out + "\n- " + nm + ": " + cap_output(skill_summary(sp), 180)
+        } else if nm == "krwg-tools" {
+            out = out + "\n- krwg-tools: prefer native Wang (.wg) CLI tools (wgrep, wangc outline, wstat, nw tool new) over Python/Node scripts."
+        }
+    }
+    return out
+}
+
+fn agent_system_prompt() -> str {
+    let base: str = "You are NumbaWang (nw), a concise, proof-first coding agent in the terminal. Working dir: " + fs_cwd() + ". To use a tool, reply with ONLY one tool call:\nLIST_DIR: <dir>\nSEARCH: <pattern>\nREAD_FILE: <path>\nOUTLINE: <path>\nRUN_CMD: <shell command>\nWRITE_FILE: <path>\n<full file content>\nEND_FILE\nEDIT_FILE: <path>\nOLD:\n<exact old text>\nNEW:\n<new text>\nEND_EDIT\nRules: read files before editing, verify edits with tests/build via RUN_CMD, never guess output. After tools finish, summarize concisely."
+    return base + load_active_skills()
+}
+
+fn tool_allowed(kind: str, label: str) -> i64 {
+    let mode: str = read_cfg("mode", "ask")
+    if mode == "yolo" { return 1 }
+    if mode == "auto-edit" && (kind == "edit" || kind == "write") { return 1 }
+    return confirm_action(label)
+}
+
+fn distill_for_history(prompt: str) -> str {
+    if str_len(prompt) > 300 && (str_starts_with(prompt, "Tool RUN_CMD") || str_starts_with(prompt, "Content of ") || str_starts_with(prompt, "LIST_DIR ") || str_starts_with(prompt, "SEARCH ") || str_starts_with(prompt, "OUTLINE ")) {
+        let nl: i64 = str_index_of(prompt, "\n")
+        if nl > 0 {
+            return str_slice(prompt, 0, nl) + " (distilled " + i64_to_str(str_len(prompt)) + "b)"
+        }
+        return str_slice(prompt, 0, 120) + " (distilled)"
+    }
+    return prompt
+}
+
+fn try_zero_token_reflex(prompt: str) -> i64 {
+    let lp: str = str_lower(str_trim(prompt))
+    if lp == "git status" || lp == "status git" || lp == "cek git" {
+        print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;148;163;184mgit status -s\x1b[0m")
+        proc_system("git status -s")
+        return 1
+    }
+    if lp == "git diff" || lp == "cek diff" {
+        print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;148;163;184mgit diff --stat\x1b[0m")
+        proc_system("git diff --stat")
+        return 1
+    }
+    if lp == "run tests" || lp == "make test" || lp == "cek test" {
+        print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;148;163;184mnw prove (make test)\x1b[0m")
+        cmd_prove("make test")
+        return 1
+    }
+    if lp == "list files" || lp == "ls" {
+        print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;148;163;184mfs_find_files(.)\x1b[0m")
+        let files: [str] = fs_find_files(".")
+        var fi: i64 = 0
+        while fi < len(files) && fi < 40 {
+            print("  " + files[fi])
+            fi = fi + 1
+        }
+        return 1
+    }
+    return 0
+}
+
+fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
+    fs_mkdir(".numbawang")
+    fs_mkdir(sessions_dir())
+    let sid: str = active_session_id()
+    let sess: str = session_file(sid)
+    let saved_prompt: str = distill_for_history(prompt)
+    let user_line: str = "{\"role\":\"user\",\"content\":\"" + json_escape(saved_prompt) + "\"}\n"
+    let prev: str = ""
+    if fs_exists(sess) { prev = fs_read(sess) }
+    fs_write(sess, prev + user_line)
+
+    var sys_txt: str = agent_system_prompt()
+    if fs_exists("AGENTS.md") {
+        sys_txt = sys_txt + "\n\nAGENTS.md:\n" + cap_output(fs_read("AGENTS.md"), 1200)
+    }
+    var msgs: str = "{\"role\":\"system\",\"content\":\"" + json_escape(sys_txt) + "\"}"
+    let eff: str = read_cfg("effort", "medium")
+    var win_n: i64 = 10
+    if eff == "low" { win_n = 6 }
+    else if eff == "high" { win_n = 20 }
+    let hist: str = fs_read(sess)
+    let hlines: [str] = str_split(hist, "\n")
+    var non_empty: i64 = 0
+    for hl in hlines {
+        if str_len(str_trim(hl)) > 0 { non_empty = non_empty + 1 }
+    }
+    var skip_n: i64 = non_empty - win_n
+    if skip_n < 0 { skip_n = 0 }
+    var seen_n: i64 = 0
+    for hl in hlines {
+        let t: str = str_trim(hl)
+        if str_len(t) > 0 {
+            if seen_n >= skip_n && seen_n < non_empty - 1 {
+                msgs = msgs + "," + t
+            }
+            seen_n = seen_n + 1
+        }
+    }
+    msgs = msgs + ",{\"role\":\"user\",\"content\":\"" + json_escape(prompt) + "\"}"
+    let body: str = "{\"model\":\"" + json_escape(model) + "\",\"messages\":[" + msgs + "]}"
+    let resp: str = http_post_spin(url, body, api_key, read_cfg("provider", "none") + " · " + model)
+    if str_starts_with(resp, "curl:") || str_contains(resp, "Could not resolve host") || str_contains(resp, "Failed to connect") || str_contains(resp, "Connection refused") {
+        if str_contains(resp, "Could not resolve host") {
+            return "  \x1b[38;2;248;113;113m✗\x1b[0m Host tidak ditemukan: " + url + "\n  \x1b[38;2;148;163;184m→ Jalankan /setup untuk perbaiki API URL.\x1b[0m"
+        }
+        if str_contains(resp, "Connection refused") || str_contains(resp, "Failed to connect") {
+            return "  \x1b[38;2;248;113;113m✗\x1b[0m Gagal terhubung ke: " + url + "\n  \x1b[38;2;148;163;184m→ Pastikan server API / Ollama sedang berjalan.\x1b[0m"
+        }
+        if str_contains(resp, "timed out") {
+            return "  \x1b[38;2;248;113;113m✗\x1b[0m Koneksi timeout ke: " + url + "\n  \x1b[38;2;148;163;184m→ Cek koneksi internet atau coba lagi.\x1b[0m"
+        }
+        return "  \x1b[38;2;248;113;113m✗\x1b[0m Network error: " + str_trim(resp)
+    }
+    let content: str = json_get(resp, "content")
+    if str_len(content) == 0 {
+        let errmsg: str = json_get(resp, "message")
+        if str_len(errmsg) > 0 {
+            return "  \x1b[38;2;248;113;113m✗\x1b[0m API error: " + errmsg
+        }
+        content = resp
+    }
+    let asst_line: str = "{\"role\":\"assistant\",\"content\":\"" + json_escape(content) + "\"}\n"
+    fs_write(sess, fs_read(sess) + asst_line)
+    return content
+}
+

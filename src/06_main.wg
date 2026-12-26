@@ -1,0 +1,448 @@
+fn cmd_repl(is_resume: i64) -> i64 {
+    proc_system("stty -echo < /dev/tty 2>/dev/null")
+    print("\x1b[?1049h\x1b[?1000h\x1b[?1006h\x1b[2J\x1b[H")
+    let init_rows: i64 = term_height()
+    let cached_branch: str = str_trim(proc_capture("git branch --show-current 2>/dev/null"))
+    var model: str = get_default_model()
+    if str_len(model) == 0 { model = "unconfigured" }
+    var running: i64 = 1
+    var home_mode: i64 = 1
+    var scroll_off: i64 = 0
+    var skip_chrome: i64 = 0
+    var cursor_row: i64 = 3
+    if is_resume == 1 && fs_exists(session_file(active_session_id())) {
+        home_mode = 0
+        let init_cols: i64 = term_width()
+        if init_cols < 40 { init_cols = 80 }
+        let rc_top: i64 = init_rows - 5
+        if rc_top < 4 { rc_top = 4 }
+        print("\x1b[2;" + i64_to_str(rc_top) + "r")
+        print("\x1b[2;1H")
+        replay_session_history(active_session_id(), init_cols, model)
+    }
+    while running == 1 {
+        let cols: i64 = term_width()
+        if cols < 40 { cols = 80 }
+        let rows: i64 = init_rows
+        if rows != init_rows && rows >= 10 && home_mode == 0 {
+            cursor_row = rows - 5
+        }
+        let prov_str: str = read_cfg("provider", "none")
+        let mode_str: str = read_cfg("mode", "ask")
+        let effort_str: str = read_cfg("effort", "medium")
+        var r_in: i64 = rows - 3
+        var in_col: i64 = 3
+        var pill_row: i64 = rows - 1
+        if skip_chrome == 1 {
+            skip_chrome = 0
+            var cwidth: i64 = cols - 4
+            if cwidth > 88 { cwidth = 88 }
+            if cwidth < 32 { cwidth = 32 }
+            var cpad: i64 = (cols - cwidth) / 2
+            if cpad < 2 { cpad = 2 }
+            in_col = cpad + 3
+        } else if home_mode == 1 {
+            let packed: i64 = render_home_screen(cols, rows, active_session_id(), mode_str, model, prov_str, effort_str)
+            r_in = packed / 1000
+            in_col = (packed % 1000) + 3
+            pill_row = r_in + 3
+        } else {
+            print("\x1b[s")
+            let branch: str = cached_branch
+            let sid_str: str = active_session_id()
+            var p_dot: str = "\x1b[38;2;52;211;153m●\x1b[0m"
+            if prov_str == "none" || str_len(prov_str) == 0 { p_dot = "\x1b[38;2;248;113;113m●\x1b[0m" }
+            var top_r: str = prov_str + " · " + sid_str
+            if str_len(branch) > 0 { top_r = top_r + " · " + branch }
+            top_r = top_r + "  v0.0.5"
+            var tgap: i64 = cols - 19 - str_len(top_r)
+            if tgap < 2 { tgap = 2 }
+            print("\x1b[1;1H\x1b[2K\x1b[48;2;10;16;14m  \x1b[1;38;2;45;212;191m#\x1b[38;2;251;191;36m1\x1b[0m\x1b[48;2;10;16;14m \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m\x1b[48;2;10;16;14m" + str_repeat(" ", tgap) + p_dot + "\x1b[48;2;10;16;14m\x1b[38;2;148;163;184m " + top_r + "  \x1b[0m")
+
+            var cwidth: i64 = cols - 4
+            if cwidth > 88 { cwidth = 88 }
+            if cwidth < 32 { cwidth = 32 }
+            var cpad: i64 = (cols - cwidth) / 2
+            if cpad < 2 { cpad = 2 }
+            let cp: str = str_repeat(" ", cpad)
+            let bg_fill: str = str_repeat(" ", cwidth)
+            r_in = rows - 3
+            in_col = cpad + 3
+            let r_ft: i64 = rows - 1
+            let pills: str = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[0m  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[0m"
+            print("\x1b[" + i64_to_str(r_in - 1) + ";1H\x1b[2K" + cp + "\x1b[48;2;12;20;18m" + bg_fill + "\x1b[0m")
+            print("\x1b[" + i64_to_str(r_in) + ";1H\x1b[2K" + cp + "\x1b[48;2;12;20;18m" + bg_fill + "\x1b[0m")
+            print("\x1b[" + i64_to_str(rows - 2) + ";1H\x1b[2K")
+            print("\x1b[" + i64_to_str(r_ft) + ";1H\x1b[2K" + cp + pills)
+            print("\x1b[" + i64_to_str(rows) + ";1H\x1b[2K")
+        }
+        let line: str = str_trim(input_chat("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[38;2;230;242;236m"))
+        if line == "__CTRL_C__" {
+            running = 0
+            continue
+        }
+        if line == "__SHIFT_TAB__" {
+            cycle_mode()
+            continue
+        }
+        if line == "__PGUP__" {
+            if home_mode == 0 {
+                scroll_off = scroll_off + 3
+                let tot: i64 = replay_session_viewport(active_session_id(), cols, rows, model, scroll_off)
+                var max_off: i64 = tot - (rows - 6)
+                if max_off < 0 { max_off = 0 }
+                if scroll_off > max_off { scroll_off = max_off }
+                skip_chrome = 1
+            }
+            continue
+        }
+        if line == "__PGDN__" {
+            if home_mode == 0 {
+                scroll_off = scroll_off - 3
+                if scroll_off < 0 { scroll_off = 0 }
+                replay_session_viewport(active_session_id(), cols, rows, model, scroll_off)
+                skip_chrome = 1
+            }
+            continue
+        }
+        if str_starts_with(line, "__CLICK__:") {
+            let cparts: [str] = str_split(line, ":")
+            if len(cparts) >= 3 && str_is_i64(cparts[1]) && str_is_i64(cparts[2]) {
+                let ccol: i64 = str_to_i64(cparts[1])
+                let crow: i64 = str_to_i64(cparts[2])
+                if crow == pill_row {
+                    let x_prov_start: i64 = in_col - 2
+                    let x_prov_end: i64 = x_prov_start + str_len(prov_str) + 1
+                    let x_model_start: i64 = x_prov_end + 3
+                    let x_model_end: i64 = x_model_start + str_len(model) + 1
+                    let x_mode_start: i64 = x_model_end + 3
+                    let x_mode_end: i64 = x_mode_start + str_len(mode_str) + 1
+                    let x_eff_start: i64 = x_mode_end + 3
+                    let x_eff_end: i64 = x_eff_start + str_len(effort_str) + 1
+                    if ccol >= x_prov_start && ccol <= x_prov_end {
+                        cycle_provider()
+                        model = get_default_model()
+                        if str_len(model) == 0 { model = "unconfigured" }
+                    } else if ccol >= x_model_start && ccol <= x_model_end {
+                        model = cycle_model(model)
+                    } else if ccol >= x_mode_start && ccol <= x_mode_end {
+                        cycle_mode()
+                    } else if ccol >= x_eff_start && ccol <= x_eff_end {
+                        cycle_effort()
+                    }
+                }
+            }
+            continue
+        }
+        if str_len(line) == 0 {
+            continue
+        }
+        if line == "/" {
+            var pw: i64 = 64
+            if home_mode == 0 {
+                pw = cols - 4
+                if pw > 88 { pw = 88 }
+            }
+            if cols - 6 < pw { pw = cols - 6 }
+            if pw < 32 { pw = 32 }
+            let picked: str = cmd_palette("", r_in, in_col - 3, pw)
+            if str_len(picked) == 0 {
+                if home_mode == 0 {
+                    print("\x1b[2J\x1b[H")
+                    let rc_top: i64 = rows - 5
+                    if rc_top < 4 { rc_top = 4 }
+                    print("\x1b[2;" + i64_to_str(rc_top) + "r\x1b[2;1H")
+                    replay_session_history(active_session_id(), cols, model)
+                }
+                continue
+            }
+            line = picked
+        }
+        if home_mode == 1 {
+            home_mode = 0
+            print("\x1b[2J\x1b[H")
+            let rc_top: i64 = rows - 5
+            if rc_top < 4 { rc_top = 4 }
+            print("\x1b[2;" + i64_to_str(rc_top) + "r")
+            print("\x1b[2;1H")
+        } else {
+            scroll_off = 0
+            print("\x1b[2;" + i64_to_str(rows - 5) + "r")
+            replay_session_viewport(active_session_id(), cols, rows, model, 0)
+            print("\x1b[" + i64_to_str(rows - 5) + ";1H")
+        }
+        print("")
+        var bp: i64 = cols - 7
+        if bp < 2 { bp = 2 }
+        var up_pad: i64 = cols - str_len(line) - 4
+        if up_pad < 2 { up_pad = 2 }
+        print(str_repeat(" ", bp) + "\x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m")
+        print(str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + line + " \x1b[0m")
+        print("")
+        log_session("> " + line)
+        if line == "/quit" || line == "/exit" || line == "quit" || line == "exit" {
+            print("bye.")
+            running = 0
+        } else if line == "/help" || line == "help" {
+            print_help()
+        } else if line == "/doctor" {
+            cmd_doctor()
+        } else if line == "/init" {
+            cmd_init()
+        } else if line == "/skills" || line == "/skill" {
+            print("\x1b[?1000l\x1b[?1006l")
+            cmd_skills_modal()
+            print("\x1b[0m\x1b[?1000h\x1b[?1006h")
+            if home_mode == 0 {
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                replay_session_viewport(active_session_id(), cols, rows, model, 0)
+            }
+        } else if line == "/profiles" {
+            print("\x1b[?1000l\x1b[?1006l")
+            cmd_profiles()
+            print("\x1b[0m")
+            model = get_default_model()
+            if str_len(model) == 0 { model = "unconfigured" }
+        } else if line == "/setup" {
+            print("\x1b[?1000l\x1b[?1006l")
+            cmd_setup()
+            print("\x1b[0m")
+            model = get_default_model()
+            if str_len(model) == 0 { model = "unconfigured" }
+        } else if line == "/models" {
+            print("  Checking local Ollama (http://localhost:11434/api/tags)...")
+            let rc: i64 = proc_system("curl -sf --max-time 2 http://localhost:11434/api/tags | python3 -c \"import json,sys; ms=json.load(sys.stdin).get('models',[]); print('\\n'.join('  - '+m['name'] for m in ms) if ms else '  (no models installed)')\"")
+            if rc != 0 { print("  (Ollama not running on localhost:11434)") }
+        } else if line == "/mode" {
+            let cur_m: str = read_cfg("mode", "ask")
+            var nm: str = "ask"
+            if cur_m == "ask" { nm = "auto-edit" }
+            else if cur_m == "auto-edit" { nm = "yolo" }
+            let p: str = config_path()
+            fs_mkdir(config_dir())
+            let old: str = ""
+            if fs_exists(p) { old = fs_read(p) }
+            fs_write(p, old + "mode=" + nm + "\n")
+            print("  \x1b[38;2;52;211;153mMode:\x1b[0m " + nm)
+        } else if line == "/effort" {
+            let cur_e: str = read_cfg("effort", "medium")
+            var ne: str = "low"
+            if cur_e == "low" { ne = "medium" }
+            else if cur_e == "medium" { ne = "high" }
+            let p: str = config_path()
+            fs_mkdir(config_dir())
+            let old: str = ""
+            if fs_exists(p) { old = fs_read(p) }
+            fs_write(p, old + "effort=" + ne + "\n")
+            print("  \x1b[38;2;52;211;153mEffort:\x1b[0m " + ne)
+        } else if str_starts_with(line, "/effort ") {
+            let ne: str = str_trim(str_slice(line, 8, str_len(line)))
+            if ne == "low" || ne == "medium" || ne == "high" {
+                let p: str = config_path()
+                fs_mkdir(config_dir())
+                let old: str = ""
+                if fs_exists(p) { old = fs_read(p) }
+                fs_write(p, old + "effort=" + ne + "\n")
+                print("  \x1b[38;2;52;211;153mEffort set to:\x1b[0m " + ne)
+            } else {
+                print("  Usage: /effort low | medium | high")
+            }
+        } else if str_starts_with(line, "/mode ") {
+            let nm: str = str_trim(str_slice(line, 6, str_len(line)))
+            if nm == "ask" || nm == "auto-edit" || nm == "yolo" {
+                let p: str = config_path()
+                if fs_exists(p) {
+                    let old: str = fs_read(p)
+                    fs_write(p, old + "mode=" + nm + "\n")
+                }
+                print("  \x1b[38;2;52;211;153mMode set to:\x1b[0m " + nm)
+            } else {
+                print("  Usage: /mode ask | auto-edit | yolo")
+            }
+        } else if line == "/new" {
+            let sid: str = new_session_id()
+            print("  \x1b[38;2;52;211;153mNew session:\x1b[0m " + sid)
+        } else if line == "/sessions" {
+            print("\x1b[?1000l\x1b[?1006l")
+            cmd_sessions_modal()
+            print("\x1b[0m\x1b[?1000h\x1b[?1006h")
+            scroll_off = 0
+            if fs_exists(session_file(active_session_id())) {
+                home_mode = 0
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                replay_session_viewport(active_session_id(), cols, rows, model, 0)
+            } else {
+                home_mode = 1
+            }
+        } else if str_starts_with(line, "/resume ") {
+            let tid: str = str_trim(str_slice(line, 8, str_len(line)))
+            if fs_exists(session_file(tid)) {
+                set_active_session(tid)
+                scroll_off = 0
+                home_mode = 0
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                replay_session_viewport(tid, cols, rows, model, 0)
+            } else {
+                show_error_modal("Session Not Found", "No saved session named: " + tid, "Type /sessions to pick a saved chat.")
+                if home_mode == 0 {
+                    print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                    replay_session_viewport(active_session_id(), cols, rows, model, 0)
+                }
+            }
+        } else if line == "/compact" {
+            let sess_p: str = session_file(active_session_id())
+            if fs_exists(sess_p) {
+                proc_system("tail -n 12 '" + sess_p + "' > /tmp/nw_s.tmp && mv /tmp/nw_s.tmp '" + sess_p + "'")
+                print("  \x1b[38;2;52;211;153mCompacted\x1b[0m session to last 12 messages.")
+            } else {
+                print("  (nothing to compact)")
+            }
+        } else if line == "/status" {
+            let sf: str = session_file(active_session_id())
+            var tok_est: i64 = 0
+            if fs_exists(sf) { tok_est = str_len(fs_read(sf)) / 4 }
+            let s_info: str = "provider: " + read_cfg("provider", "none") + "\nmodel:    " + model + "\nmode:     " + read_cfg("mode", "ask") + "\neffort:   " + read_cfg("effort", "medium") + "\nsession:  " + active_session_id() + " (~" + i64_to_str(tok_est) + " tok)\nskills:   " + read_cfg("skills", "krwg-tools") + "\nurl:      " + get_api_url()
+            show_info_modal("Status", s_info, "NumbaWang v0.0.5 · pure Wang")
+            if home_mode == 0 {
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                replay_session_viewport(active_session_id(), cols, rows, model, 0)
+            }
+        } else if line == "/help" || line == "help" {
+            let h_info: str = "/skills    Toggle SKILL.md skills\n/setup     Configure provider & API key\n/profiles  Manage saved provider profiles\n/sessions  Switch / create / delete chats\n/copy      Copy last code block (pbcopy)\n/model     Show or switch active model\n/mode      Cycle ask / auto-edit / yolo\n/effort    Cycle low / medium / high\n/prove     Run proof-first test command\n/tools     List compiled native tools"
+            show_info_modal("Commands", h_info, "Tip: press / anywhere to filter live")
+            if home_mode == 0 {
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                replay_session_viewport(active_session_id(), cols, rows, model, 0)
+            }
+        } else if line == "/copy" {
+            if fs_exists("/tmp/nw_last_code.txt") {
+                proc_system("pbcopy < /tmp/nw_last_code.txt")
+                print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m copied \x1b[0m \x1b[38;2;148;163;184mlast code block copied to clipboard.\x1b[0m")
+            } else {
+                print("  \x1b[38;2;148;163;184m(no code block yet)\x1b[0m")
+            }
+        } else if line == "/mouse" {
+            print("\x1b[?1000h\x1b[?1006h")
+            print("  \x1b[38;2;52;211;153mMouse click enabled\x1b[0m (hold Option to select text).")
+        } else if line == "/clear" {
+            print("\x1b[2J\x1b[H")
+            print_tui_header()
+        } else if line == "/model" {
+            let saved: str = read_cfg("models", model)
+            print("  active: " + model)
+            print("  saved:  " + saved)
+            print("  switch: /model <name>")
+        } else if str_starts_with(line, "/model ") {
+            model = str_trim(str_slice(line, 7, str_len(line)))
+            print("  model set to: " + model)
+        } else if str_starts_with(line, "/read ") {
+            cmd_read(str_trim(str_slice(line, 6, str_len(line))))
+        } else if str_starts_with(line, "/outline ") {
+            cmd_outline(str_trim(str_slice(line, 9, str_len(line))))
+        } else if str_starts_with(line, "/run ") {
+            cmd_run(str_trim(str_slice(line, 5, str_len(line))))
+        } else if line == "/tool list" || line == "/tools" || line == "/tool" {
+            cmd_tool_list()
+        } else if line == "/prove" {
+            cmd_prove("make test")
+        } else if str_starts_with(line, "/prove ") {
+            cmd_prove(str_slice(line, 7, str_len(line)))
+        } else if str_starts_with(line, "/tool new ") {
+            cmd_tool_new(str_trim(str_slice(line, 10, str_len(line))))
+        } else if str_starts_with(line, "/") {
+            show_error_modal("Unknown Command", line + " is not a recognized command.", "Type / to open Command Palette or /help.")
+            if home_mode == 0 {
+                print("\x1b[2J\x1b[H")
+                let rc_top: i64 = rows - 5
+                if rc_top < 4 { rc_top = 4 }
+                print("\x1b[2;" + i64_to_str(rc_top) + "r\x1b[2;1H")
+                replay_session_history(active_session_id(), cols, model)
+            }
+        } else {
+            ask_llm(model, line)
+            scroll_off = 0
+            replay_session_viewport(active_session_id(), cols, rows, model, 0)
+        }
+    }
+    proc_system("stty echo < /dev/tty 2>/dev/null")
+    print("\x1b[r\x1b[?1000l\x1b[?1006l\x1b[?1049l")
+    let end_sid: str = active_session_id()
+    let q_idx: i64 = time_ms() % 6
+    var quote: str = "That's NumbaWang! See you on the next round."
+    if q_idx == 0 { quote = "Hope we helped you become NumbaWang!" }
+    else if q_idx == 1 { quote = "That's NumbaWang! See you on the next round." }
+    else if q_idx == 2 { quote = "Stay sharp, stay #1 — ship it!" }
+    else if q_idx == 3 { quote = "51 KB of pure Wang, signing off." }
+    else if q_idx == 4 { quote = "Rotate the board! Catch you next session." }
+    else { quote = "Another round, another #1. Back soon!" }
+    print("")
+    print("  \x1b[38;2;45;212;191m    ██  ██     ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m  \x1b[38;2;100;116;139mv0.0.5\x1b[0m")
+    print("  \x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m   \x1b[38;2;148;163;184m" + quote + "\x1b[0m")
+    print("  \x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m")
+    print("  \x1b[38;2;5;150;105m  ██████████    ██  \x1b[0m   \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m resume \x1b[0m \x1b[1;38;2;230;242;236mnw resume " + end_sid + "\x1b[0m")
+    print("  \x1b[38;2;251;191;36m    ██  ██    ██████\x1b[0m")
+    print("")
+    return 0
+}
+
+fn main() {
+    let pos = args_pos()
+    if len(pos) == 0 {
+        new_session_id()
+        cmd_repl(0)
+        return
+    }
+    let cmd: str = pos[0]
+    if cmd == "resume" || cmd == "-r" {
+        if len(pos) >= 2 && fs_exists(session_file(pos[1])) {
+            set_active_session(pos[1])
+            cmd_repl(1)
+            return
+        }
+        if len(pos) >= 2 {
+            print("Session not found: " + pos[1] + " (saved in " + sessions_dir() + ")")
+        } else {
+            print("Usage: nw resume <id>  (e.g. nw resume myproj)")
+        }
+        return
+    }
+    if cmd == "help" {
+        print_help()
+        return
+    }
+    if cmd == "version" {
+        print("nw 0.0.2 (NumbaWang)")
+        return
+    }
+    if cmd == "doctor" {
+        cmd_doctor()
+        return
+    }
+    if cmd == "init" {
+        cmd_init()
+        return
+    }
+    if cmd == "tool" {
+        if len(pos) >= 2 && pos[1] == "list" {
+            cmd_tool_list()
+            return
+        }
+        if len(pos) >= 3 && pos[1] == "new" {
+            let rc: i64 = cmd_tool_new(pos[2])
+            if rc != 0 { os_exit(1) }
+            return
+        }
+        print("Usage: nw tool new <name> | nw tool list")
+        return
+    }
+    if cmd == "prove" {
+        let pcmd: str = "make test"
+        if len(pos) >= 2 { pcmd = pos[1] }
+        let rc: i64 = cmd_prove(pcmd)
+        if rc != 0 { os_exit(1) }
+        return
+    }
+    print_banner()
+    print("Prompt: " + cmd)
+    print("Status: self-compiling & proof-first ready (connect LLM endpoint next)")
+}

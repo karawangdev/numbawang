@@ -1,0 +1,626 @@
+fn print_banner() -> i64 {
+    print("NumbaWang (nw) v0.0.2 — self-compiling harness in pure Wang")
+    return 0
+}
+
+fn print_help() -> i64 {
+    print_banner()
+    print("")
+    print("Usage:")
+    print("  nw <prompt>            Run a task prompt")
+    print("  nw init                Create .numbawang config in current directory")
+    print("  nw doctor              Check wangc, API key, and config")
+    print("  nw tool new <name>     Scaffold & compile a native .wg micro-tool")
+    print("  nw tool list           List compiled native tools in ~/.numbawang/tools")
+    print("  nw prove [cmd]         Proof-first runner (default: make test)")
+    print("  nw version             Show version")
+    print("  nw help                Show this help")
+    print("  REPL: /status /model /read /outline /run /tool /prove /clear /quit")
+    return 0
+}
+
+fn config_dir() -> str {
+    let home: str = env_get("HOME")
+    if str_len(home) == 0 { return ".config/numbawang" }
+    return home + "/.config/numbawang"
+}
+
+fn config_path() -> str {
+    return config_dir() + "/config"
+}
+
+fn tools_dir() -> str {
+    return config_dir() + "/tools"
+}
+
+fn read_cfg(key: str, fallback: str) -> str {
+    let p: str = config_path()
+    if !fs_exists(p) { return fallback }
+    let raw: str = fs_read(p)
+    let prefix: str = key + "="
+    let lines: [str] = str_split(raw, "\n")
+    var out: str = fallback
+    for line in lines {
+        if str_starts_with(line, prefix) {
+            out = str_trim(str_slice(line, str_len(prefix), str_len(line)))
+        }
+    }
+    return out
+}
+
+fn cmd_doctor() -> i64 {
+    print_banner()
+    let home: str = env_get("HOME")
+    if str_len(home) > 0 { print("HOME:   " + home) }
+    let key: str = env_get("OPENAI_API_KEY")
+    if str_len(key) > 0 { print("API:    OPENAI_API_KEY set") }
+    else { print("API:    OPENAI_API_KEY not set (dry-run ready)") }
+    if fs_exists(".numbawang") { print("CONFIG: .numbawang found") }
+    else { print("CONFIG: not initialized (run `nw init`)") }
+    print("TOOLS:  " + tools_dir())
+    return 0
+}
+
+fn cmd_init() -> i64 {
+    let cfg: str = ".numbawang"
+    if fs_exists(cfg) {
+        print("Already initialized: " + cfg)
+        return 0
+    }
+    let content: str = "model=auto\nmax_steps=10\nmax_kb=256\nsafe_mode=1\n"
+    fs_write(cfg, content)
+    print("Initialized " + cfg)
+    return 0
+}
+
+fn cmd_tool_new(name: str) -> i64 {
+    let dir: str = tools_dir()
+    fs_mkdir(dir)
+    let src: str = dir + "/" + name + ".wg"
+    let bin: str = dir + "/" + name
+    if !fs_exists(src) {
+        let tpl: str = "// Ephemeral NumbaWang tool: " + name + "\nfn main() {\n    print(\"tool " + name + " ready!\")\n}\n"
+        fs_write(src, tpl)
+    }
+    let rc: i64 = proc_system("wangc build '" + src + "' -o '" + bin + "'")
+    if rc == 0 {
+        print("NUMBAWANG! Compiled native tool: " + bin)
+    } else {
+        print("FAILED to compile tool: " + src)
+    }
+    return rc
+}
+
+fn cmd_tool_list() -> i64 {
+    let dir: str = tools_dir()
+    if !fs_exists(dir) {
+        print("No tools yet. Run: nw tool new <name>")
+        return 0
+    }
+    proc_system("ls -lh '" + dir + "'")
+    return 0
+}
+
+fn cmd_prove(cmd: str) -> i64 {
+    print("Proving: " + cmd)
+    let rc: i64 = proc_system(cmd)
+    if rc == 0 {
+        print("NUMBAWANG! Proof passed.")
+    } else {
+        print("PROOF FAILED (exit " + i64_to_str(rc) + "). Fix before claiming done.")
+    }
+    return rc
+}
+
+fn print_tui_header() -> i64 {
+    let cols: i64 = term_width()
+    if cols < 40 { cols = 80 }
+    let rule: str = str_repeat("─", cols)
+    let model: str = get_default_model()
+    if str_len(model) == 0 { model = "unconfigured" }
+    let mode_str: str = read_cfg("mode", "ask")
+    print("")
+    if cols >= 100 {
+        let gap: i64 = cols - 88
+        if gap < 2 { gap = 2 }
+        let sp: str = str_repeat(" ", gap)
+        print("  \x1b[38;2;45;212;191m     ██  ██      ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m  \x1b[38;2;251;191;36mv0.0.5\x1b[0m      " + sp + "\x1b[38;2;31;47;42m╭────────────────────────────╮\x1b[0m")
+        print("  \x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m   \x1b[38;2;148;163;184mself-compiling harness\x1b[0m  " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;52;211;153m●\x1b[0m \x1b[1;38;2;226;232;240m" + model + "\x1b[0m" + str_repeat(" ", 24 - str_len(model)) + " \x1b[38;2;31;47;42m│\x1b[0m")
+        print("  \x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m   \x1b[38;2;100;116;139mpure Wang · ~51 KB\x1b[0m      " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;100;116;139mmode:\x1b[0m \x1b[38;2;251;191;36m" + mode_str + "\x1b[0m" + str_repeat(" ", 20 - str_len(mode_str)) + " \x1b[38;2;31;47;42m│\x1b[0m")
+        print("  \x1b[38;2;5;150;105m ██████████    ██   \x1b[0m   \x1b[38;2;52;211;153m\"That's NumbaWang!\"\x1b[0m     " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;148;163;184m/setup  /models  /compact\x1b[0m  \x1b[38;2;31;47;42m│\x1b[0m")
+        print("  \x1b[38;2;251;191;36m   ██  ██   ▄██████ \x1b[0m                           " + sp + "\x1b[38;2;31;47;42m╰────────────────────────────╯\x1b[0m")
+    } else if cols >= 64 {
+        let pad_n: i64 = (cols - 48) / 2
+        if pad_n < 2 { pad_n = 2 }
+        let pad: str = str_repeat(" ", pad_n)
+        print(pad + "\x1b[38;2;45;212;191m     ██  ██      ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m  \x1b[38;2;251;191;36mv0.0.5\x1b[0m")
+        print(pad + "\x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m   \x1b[38;2;148;163;184mself-compiling harness · pure Wang\x1b[0m")
+        print(pad + "\x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m   \x1b[38;2;100;116;139mproof-first · ~51 KB native binary\x1b[0m")
+        print(pad + "\x1b[38;2;5;150;105m ██████████    ██   \x1b[0m   \x1b[38;2;52;211;153m\"That's NumbaWang!\"\x1b[0m")
+        print(pad + "\x1b[38;2;251;191;36m   ██  ██   ▄██████ \x1b[0m")
+    } else {
+        // Compact mobile / phone layout (stacked cleanly, zero wrap)
+        print("  \x1b[38;2;45;212;191m     ██  ██      ▄██ \x1b[0m")
+        print("  \x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m")
+        print("  \x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m")
+        print("  \x1b[38;2;5;150;105m ██████████    ██   \x1b[0m")
+        print("  \x1b[38;2;251;191;36m   ██  ██   ▄██████ \x1b[0m")
+        print("")
+        print("  \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m \x1b[38;2;251;191;36mv0.0.5\x1b[0m  \x1b[38;2;100;116;139m~51 KB\x1b[0m")
+        print("  \x1b[38;2;52;211;153m\"That's NumbaWang!\"\x1b[0m")
+    }
+    print("")
+    print("\x1b[38;2;31;47;42m" + rule + "\x1b[0m")
+    if cols >= 64 {
+        print("  \x1b[38;2;52;211;153m●\x1b[0m \x1b[1;38;2;226;232;240m" + model + "\x1b[0m   \x1b[38;2;71;85;105m│\x1b[0m   \x1b[38;2;148;163;184m/setup   /models   /read   /outline   /run   /tool   /prove   /compact   /quit\x1b[0m")
+    } else {
+        print("  \x1b[38;2;52;211;153m●\x1b[0m \x1b[1;38;2;226;232;240m" + model + "\x1b[0m \x1b[38;2;71;85;105m·\x1b[0m \x1b[38;2;251;191;36m" + mode_str + "\x1b[0m \x1b[38;2;71;85;105m│\x1b[0m \x1b[38;2;148;163;184m/setup /help\x1b[0m")
+    }
+    print("\x1b[38;2;31;47;42m" + rule + "\x1b[0m")
+    print("")
+    return 0
+}
+
+fn get_api_url() -> str {
+    let u: str = env_get("NW_API_URL")
+    if str_len(u) > 0 { return u }
+    return read_cfg("api_url", "")
+}
+
+fn get_api_key() -> str {
+    let k: str = env_get("NW_API_KEY")
+    if str_len(k) > 0 { return k }
+    let o: str = env_get("OPENAI_API_KEY")
+    if str_len(o) > 0 { return o }
+    return read_cfg("api_key", "")
+}
+
+fn get_default_model() -> str {
+    let m: str = env_get("NW_MODEL")
+    if str_len(m) > 0 { return m }
+    return read_cfg("model", "")
+}
+
+fn normalize_api_url(raw: str) -> str {
+    var u: str = str_trim(raw)
+    if str_len(u) == 0 { return "" }
+    if !str_starts_with(u, "http://") && !str_starts_with(u, "https://") {
+        return ""
+    }
+    if str_ends_with(u, "/") {
+        u = str_slice(u, 0, str_len(u) - 1)
+    }
+    if !str_contains(u, "/chat/completions") {
+        if str_ends_with(u, "/v1") {
+            u = u + "/chat/completions"
+        } else {
+            u = u + "/v1/chat/completions"
+        }
+    }
+    return u
+}
+
+fn cmd_setup() -> i64 {
+    let cols: i64 = term_width()
+    if cols < 40 { cols = 80 }
+    let rows: i64 = term_height()
+    var mw: i64 = 58
+    if cols - 6 < mw { mw = cols - 6 }
+    if mw < 34 { mw = 34 }
+    var mpad: i64 = (cols - mw) / 2
+    if mpad < 2 { mpad = 2 }
+    let mp: str = str_repeat(" ", mpad)
+    let bg: str = str_repeat(" ", mw)
+    var r: i64 = (rows / 2) - 6
+    if r < 3 { r = 3 }
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mSetup Provider\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m1) Ollama local   \x1b[38;2;100;116;139mlocalhost:11434\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m2) OpenAI         \x1b[38;2;100;116;139mapi.openai.com\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m3) OpenRouter     \x1b[38;2;100;116;139mopenrouter.ai\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m4) Groq           \x1b[38;2;100;116;139mapi.groq.com\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m5) Custom URL     \x1b[38;2;100;116;139mOpenAI-compatible\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139mSelect 1-5 to configure · q to cancel\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    let choice: str = str_trim(input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m❯ \x1b[38;2;230;242;236m"))
+    if str_len(choice) == 0 || choice == "q" || choice == "0" || choice == "__CTRL_C__" {
+        return 0
+    }
+    var prov: str = "custom"
+    var url: str = ""
+    if choice == "1" {
+        prov = "ollama"
+        url = "http://localhost:11434/v1/chat/completions"
+    } else if choice == "2" {
+        prov = "openai"
+        url = "https://api.openai.com/v1/chat/completions"
+    } else if choice == "3" {
+        prov = "openrouter"
+        url = "https://openrouter.ai/api/v1/chat/completions"
+    } else if choice == "4" {
+        prov = "groq"
+        url = "https://api.groq.com/openai/v1/chat/completions"
+    } else if choice == "5" {
+        let raw_url: str = str_trim(input("  API URL (https://...): "))
+        url = normalize_api_url(raw_url)
+        if str_len(url) == 0 {
+            print("  \x1b[38;2;248;113;113mInvalid URL:\x1b[0m must start with http:// or https:// (cancelled).")
+            return 1
+        }
+        print("  \x1b[38;2;148;163;184m→ Normalized URL:\x1b[0m " + url)
+    } else {
+        print("  \x1b[38;2;248;113;113mInvalid choice.\x1b[0m")
+        return 1
+    }
+
+    let pname_in: str = str_trim(input("  Profile name (default: " + prov + "): "))
+    if str_len(pname_in) > 0 {
+        prov = str_replace(str_lower(pname_in), " ", "-")
+    }
+
+    var key: str = ""
+    if prov != "ollama" {
+        key = str_trim(input("  API Key (leave blank to use env OPENAI_API_KEY/NW_API_KEY): "))
+    }
+
+    var models_url: str = ""
+    if prov == "ollama" {
+        models_url = "http://localhost:11434/api/tags"
+    } else {
+        models_url = str_replace(url, "/chat/completions", "/models")
+    }
+
+    print("  \x1b[38;2;148;163;184m⋯ Checking endpoint & fetching models...\x1b[0m")
+    var auth_hdr: str = ""
+    if str_len(key) > 0 { auth_hdr = " -H 'Authorization: Bearer " + key + "'" }
+    let status_cmd: str = "curl -sS -o /tmp/nw_models.json -w '%{http_code}' --max-time 5" + auth_hdr + " '" + models_url + "'"
+    let http_code: str = str_trim(proc_capture(status_cmd))
+    var fetched: str = ""
+    if http_code == "200" {
+        if prov == "ollama" {
+            fetched = str_trim(proc_capture("python3 -c \"import json; d=json.load(open('/tmp/nw_models.json')); print(','.join(m['name'] for m in d.get('models',[])[:12]))\" 2>/dev/null"))
+        } else {
+            fetched = str_trim(proc_capture("python3 -c \"import json; d=json.load(open('/tmp/nw_models.json')); print(','.join(m['id'] for m in d.get('data',[])[:12]))\" 2>/dev/null"))
+        }
+        print("  \x1b[38;2;52;211;153m✓ Endpoint reachable (HTTP 200)\x1b[0m")
+    } else {
+        print("  \x1b[38;2;251;191;36m! Could not fetch models (HTTP " + http_code + "). You can still enter model(s) manually.\x1b[0m")
+    }
+
+    if str_len(fetched) > 0 {
+        let flist: [str] = str_split(fetched, ",")
+        var idx: i64 = 1
+        for fm in flist {
+            if str_len(fm) > 0 {
+                print("    " + i64_to_str(idx) + ") " + fm)
+                idx = idx + 1
+            }
+        }
+    }
+
+    let raw_models: str = str_trim(input("  Model(s) (comma-separated, or number from list): "))
+    if str_len(raw_models) == 0 {
+        print("  \x1b[38;2;148;163;184mcancelled (no model entered).\x1b[0m")
+        return 0
+    }
+    var models_csv: str = raw_models
+    var active_model: str = raw_models
+    if str_is_i64(raw_models) && str_len(fetched) > 0 {
+        let pick: i64 = str_to_i64(raw_models) - 1
+        let flist: [str] = str_split(fetched, ",")
+        if pick >= 0 && pick < len(flist) {
+            active_model = str_trim(flist[pick])
+            models_csv = active_model
+        }
+    } else if str_contains(raw_models, ",") {
+        let mparts: [str] = str_split(raw_models, ",")
+        active_model = str_trim(mparts[0])
+    }
+
+    if http_code != "200" {
+        if confirm_action("save config even though endpoint check returned HTTP " + http_code) == 0 {
+            return 0
+        }
+    }
+
+    fs_mkdir(config_dir())
+    let pdir: str = config_dir() + "/profiles"
+    fs_mkdir(pdir)
+    let body: str = "provider=" + prov + "\napi_url=" + url + "\nmodel=" + active_model + "\nmodels=" + models_csv + "\napi_key=" + key + "\nmax_steps=10\nsafe_mode=1\n"
+    fs_write(config_path(), body)
+    fs_write(pdir + "/" + prov, body)
+    print("  \x1b[38;2;52;211;153mNUMBAWANG!\x1b[0m Saved " + prov + " (" + active_model + ") to " + config_path())
+    return 0
+}
+
+fn ask_llm(model: str, prompt: str) -> i64 {
+    if try_zero_token_reflex(prompt) == 1 {
+        return 0
+    }
+    let url: str = get_api_url()
+    let key: str = get_api_key()
+    let is_local: i64 = 0
+    if str_contains(url, "localhost") || str_contains(url, "127.0.0.1") {
+        is_local = 1
+    }
+    if str_len(url) == 0 || str_len(model) == 0 || model == "unconfigured" {
+        print("  \x1b[38;2;251;191;36mno model configured\x1b[0m — run \x1b[38;2;52;211;153m/setup\x1b[0m")
+        return 0
+    }
+    if str_len(key) == 0 && is_local == 0 {
+        print("  \x1b[38;2;251;191;36mmissing API key\x1b[0m — run \x1b[38;2;52;211;153m/setup\x1b[0m or export NW_API_KEY")
+        return 0
+    }
+    var cur_prompt: str = prompt
+    var step: i64 = 0
+    let prov_lbl: str = read_cfg("provider", "none")
+    let eff_lbl: str = read_cfg("effort", "medium")
+    var max_steps: i64 = 8
+    if eff_lbl == "low" { max_steps = 4 }
+    else if eff_lbl == "high" { max_steps = 16 }
+    while step < max_steps {
+        step = step + 1
+        let t0: i64 = time_ms()
+        let raw_reply: str = llm_chat_raw(url, key, model, cur_prompt)
+        let dt_ms: i64 = time_ms() - t0
+        let dt_s: str = i64_to_str(dt_ms / 1000) + "." + i64_to_str((dt_ms % 1000) / 100) + "s"
+        var clean: str = str_replace(str_replace(raw_reply, "\\\\n", "\n"), "\\n", "\n")
+        var trimmed: str = str_trim(clean)
+        if str_starts_with(trimmed, "```") {
+            let fnl: i64 = str_index_of(trimmed, "\n")
+            if fnl > 0 {
+                trimmed = str_trim(str_slice(trimmed, fnl + 1, str_len(trimmed)))
+                let fe: i64 = str_index_of(trimmed, "```")
+                if fe > 0 { trimmed = str_trim(str_slice(trimmed, 0, fe)) }
+            }
+        }
+        if str_starts_with(trimmed, "LIST_DIR:") {
+            let d: str = str_trim(str_slice(trimmed, 9, str_len(trimmed)))
+            if str_len(d) == 0 { d = "." }
+            print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m list \x1b[0m " + d + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
+            let files: [str] = fs_find_files(d)
+            var flist: str = ""
+            var fi: i64 = 0
+            while fi < len(files) && fi < 80 {
+                flist = flist + files[fi] + "\n"
+                fi = fi + 1
+            }
+            cur_prompt = "LIST_DIR " + d + ":\n" + cap_output(flist, 3500)
+        } else if str_starts_with(trimmed, "SEARCH:") {
+            let pat: str = str_trim(str_slice(trimmed, 7, str_len(trimmed)))
+            print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m search \x1b[0m " + pat + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
+            let hit: str = proc_capture("(command -v wgrep >/dev/null 2>&1 && wgrep " + shell_quote(pat) + " . || grep -rn --exclude-dir=.git --exclude-dir=node_modules " + shell_quote(pat) + " .) 2>/dev/null | head -n 40")
+            cur_prompt = "SEARCH " + pat + ":\n" + cap_output(hit, 3500)
+        } else if str_starts_with(trimmed, "OUTLINE:") {
+            let p: str = str_trim(str_slice(trimmed, 8, str_len(trimmed)))
+            print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m outline \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
+            let outj: str = proc_capture("wangc outline --json " + shell_quote(p) + " 2>&1")
+            cur_prompt = "OUTLINE " + p + ":\n" + cap_output(outj, 3500)
+        } else if str_starts_with(trimmed, "READ_FILE:") {
+            let p: str = str_trim(str_slice(trimmed, 10, str_len(trimmed)))
+            print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m read \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
+            if fs_exists(p) {
+                if str_ends_with(p, ".wg") && fs_size(p) > 4000 {
+                    let skel: str = proc_capture("wangc outline --json " + shell_quote(p) + " 2>&1")
+                    cur_prompt = "OUTLINE " + p + " (AST skeleton — large .wg file, request specific section via SEARCH/RUN_CMD):\n" + cap_output(skel, 3500)
+                } else {
+                    cur_prompt = "Content of " + p + ":\n" + cap_output(fs_read(p), 4000)
+                }
+            } else {
+                cur_prompt = "File not found: " + p
+            }
+        } else if str_starts_with(trimmed, "WRITE_FILE:") {
+            let nl: i64 = str_index_of(trimmed, "\n")
+            if nl > 11 {
+                let p: str = str_trim(str_slice(trimmed, 11, nl))
+                var body: str = str_slice(trimmed, nl + 1, str_len(trimmed))
+                let end_i: i64 = str_index_of(body, "\nEND_FILE")
+                if end_i >= 0 { body = str_slice(body, 0, end_i) }
+                print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m write \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + i64_to_str(str_len(body)) + " bytes)\x1b[0m")
+                if tool_allowed("write", "write `" + p + "`") == 1 {
+                    fs_write(p, body)
+                    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m wrote " + p)
+                    cur_prompt = "Tool WRITE_FILE succeeded: " + p + ". Now verify with RUN_CMD if needed."
+                } else {
+                    cur_prompt = "Tool WRITE_FILE cancelled by user."
+                }
+            } else {
+                cur_prompt = "Invalid WRITE_FILE format."
+            }
+        } else if str_starts_with(trimmed, "EDIT_FILE:") {
+            let nl: i64 = str_index_of(trimmed, "\n")
+            let oi: i64 = str_index_of(trimmed, "\nOLD:\n")
+            let ni: i64 = str_index_of(trimmed, "\nNEW:\n")
+            let ei: i64 = str_index_of(trimmed, "\nEND_EDIT")
+            if nl > 10 && oi > nl && ni > oi && ei > ni {
+                let p: str = str_trim(str_slice(trimmed, 10, nl))
+                let old_s: str = str_slice(trimmed, oi + 6, ni)
+                let new_s: str = str_slice(trimmed, ni + 6, ei)
+                print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m edit \x1b[0m " + p)
+                print("  \x1b[38;2;248;113;113m- " + cap_output(old_s, 180) + "\x1b[0m")
+                print("  \x1b[38;2;52;211;153m+ " + cap_output(new_s, 180) + "\x1b[0m")
+                if !fs_exists(p) {
+                    cur_prompt = "File not found: " + p
+                } else if !str_contains(fs_read(p), old_s) {
+                    cur_prompt = "EDIT_FILE failed: OLD text not found in " + p
+                } else if tool_allowed("edit", "edit `" + p + "`") == 1 {
+                    let updated: str = str_replace(fs_read(p), old_s, new_s)
+                    fs_write(p, updated)
+                    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m edited " + p)
+                    cur_prompt = "Tool EDIT_FILE succeeded: " + p + ". Now verify with RUN_CMD if needed."
+                } else {
+                    cur_prompt = "Tool EDIT_FILE cancelled by user."
+                }
+            } else {
+                cur_prompt = "Invalid EDIT_FILE format."
+            }
+        } else if str_starts_with(trimmed, "RUN_CMD:") {
+            let c: str = str_trim(str_slice(trimmed, 8, str_len(trimmed)))
+            print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m run \x1b[0m " + c + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
+            if tool_allowed("run", "run `" + c + "`") == 1 {
+                let outc: str = proc_capture(c + " 2>&1")
+                let rc: i64 = proc_last_code()
+                if rc == 0 {
+                    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m \x1b[38;2;100;116;139mexit 0\x1b[0m")
+                } else {
+                    print("  \x1b[48;2;46;20;22m\x1b[38;2;248;113;113m fail \x1b[0m \x1b[38;2;100;116;139mexit " + i64_to_str(rc) + "\x1b[0m")
+                }
+                cur_prompt = "Tool RUN_CMD exited " + i64_to_str(rc) + ":\n" + cap_output(outc, 3500)
+            } else {
+                cur_prompt = "Tool RUN_CMD cancelled by user."
+            }
+        } else {
+            let reply: str = format_response(raw_reply)
+            print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #" + i64_to_str(step) + " \x1b[0m \x1b[38;2;251;191;36m" + prov_lbl + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + eff_lbl + " · " + dt_s + "\x1b[0m")
+            let rlines: [str] = str_split(reply, "\n")
+            for rl in rlines {
+                print(rl)
+                sleep_ms(18)
+            }
+            return 0
+        }
+    }
+    print("  \x1b[38;2;251;191;36m(reached max_steps)\x1b[0m")
+    return 0
+}
+
+fn confirm_action(label: str) -> i64 {
+    return confirm_action_modal(label)
+}
+
+fn log_session(entry: str) -> i64 {
+    let cur: str = ""
+    if fs_exists(".numbawang.session") { cur = fs_read(".numbawang.session") }
+    fs_write(".numbawang.session", cur + entry + "\n")
+    return 0
+}
+
+fn cmd_read(path: str) -> i64 {
+    if !fs_exists(path) {
+        print("  \x1b[38;2;248;113;113mfile not found:\x1b[0m " + path)
+        return 1
+    }
+    print(fs_read(path))
+    return 0
+}
+
+fn cmd_outline(path: str) -> i64 {
+    if !fs_exists(path) {
+        print("  \x1b[38;2;248;113;113mfile not found:\x1b[0m " + path)
+        return 1
+    }
+    return proc_system("wangc outline --json '" + path + "'")
+}
+
+fn cmd_run_mode(cmd: str, mode: str) -> i64 {
+    if mode != "yolo" {
+        if confirm_action("run `" + cmd + "`") == 0 { return 1 }
+    }
+    return proc_system(cmd)
+}
+
+fn cmd_run(cmd: str) -> i64 {
+    return cmd_run_mode(cmd, read_cfg("mode", "ask"))
+}
+
+fn cycle_mode() -> str {
+    let cur_m: str = read_cfg("mode", "ask")
+    var nm: str = "ask"
+    if cur_m == "ask" { nm = "auto-edit" }
+    else if cur_m == "auto-edit" { nm = "yolo" }
+    let p: str = config_path()
+    fs_mkdir(config_dir())
+    let old: str = ""
+    if fs_exists(p) { old = fs_read(p) }
+    fs_write(p, old + "mode=" + nm + "\n")
+    return nm
+}
+
+fn cycle_effort() -> str {
+    let cur_e: str = read_cfg("effort", "medium")
+    var ne: str = "low"
+    if cur_e == "low" { ne = "medium" }
+    else if cur_e == "medium" { ne = "high" }
+    let p: str = config_path()
+    fs_mkdir(config_dir())
+    let old: str = ""
+    if fs_exists(p) { old = fs_read(p) }
+    fs_write(p, old + "effort=" + ne + "\n")
+    return ne
+}
+
+fn cycle_model(cur_model: str) -> str {
+    let saved: str = read_cfg("models", cur_model)
+    if !str_contains(saved, ",") { return cur_model }
+    let parts: [str] = str_split(saved, ",")
+    let n: i64 = len(parts)
+    if n <= 1 { return cur_model }
+    var i: i64 = 0
+    while i < n {
+        if str_trim(parts[i]) == cur_model {
+            let nxt: i64 = (i + 1) % n
+            return str_trim(parts[nxt])
+        }
+        i = i + 1
+    }
+    return str_trim(parts[0])
+}
+
+fn read_cfg_file(path: str, key: str, fallback: str) -> str {
+    if !fs_exists(path) { return fallback }
+    let raw: str = fs_read(path)
+    let prefix: str = key + "="
+    let lines: [str] = str_split(raw, "\n")
+    var out: str = fallback
+    for line in lines {
+        if str_starts_with(line, prefix) {
+            out = str_trim(str_slice(line, str_len(prefix), str_len(line)))
+        }
+    }
+    return out
+}
+
+fn cycle_provider() -> str {
+    let pdir: str = config_dir() + "/profiles"
+    if !fs_exists(pdir) { return read_cfg("provider", "custom") }
+    let listing: str = str_trim(proc_capture("ls -1 '" + pdir + "' 2>/dev/null"))
+    if str_len(listing) == 0 { return read_cfg("provider", "custom") }
+    let parts: [str] = str_split(listing, "\n")
+    let n: i64 = len(parts)
+    if n <= 1 { return read_cfg("provider", str_trim(parts[0])) }
+    let cur_p: str = read_cfg("provider", "")
+    var next_p: str = str_trim(parts[0])
+    var i: i64 = 0
+    while i < n {
+        if str_trim(parts[i]) == cur_p {
+            let nxt: i64 = (i + 1) % n
+            next_p = str_trim(parts[nxt])
+        }
+        i = i + 1
+    }
+    let pf: str = pdir + "/" + next_p
+    let cur_mode: str = read_cfg("mode", "ask")
+    let cur_eff: str = read_cfg("effort", "medium")
+    let new_body: str = "provider=" + read_cfg_file(pf, "provider", next_p) + "\napi_url=" + read_cfg_file(pf, "api_url", "") + "\nmodel=" + read_cfg_file(pf, "model", "") + "\nmodels=" + read_cfg_file(pf, "models", "") + "\napi_key=" + read_cfg_file(pf, "api_key", "") + "\nmode=" + cur_mode + "\neffort=" + cur_eff + "\nmax_steps=10\nsafe_mode=1\n"
+    fs_write(config_path(), new_body)
+    return next_p
+}
+
