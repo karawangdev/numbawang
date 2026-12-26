@@ -373,6 +373,22 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
     return ""
 }
 
+fn is_tool_feedback(s: str) -> i64 {
+    if str_starts_with(s, "LIST_DIR ") || str_starts_with(s, "SEARCH ") || str_starts_with(s, "OUTLINE ") || str_starts_with(s, "Content of ") || str_starts_with(s, "Tool RUN_CMD") || str_starts_with(s, "Tool WRITE_FILE") || str_starts_with(s, "Tool EDIT_FILE") || str_starts_with(s, "File not found:") || str_starts_with(s, "EDIT_FILE failed:") || str_starts_with(s, "Invalid WRITE_FILE") || str_starts_with(s, "Invalid EDIT_FILE") {
+        return 1
+    }
+    return 0
+}
+
+fn format_tool_summary(s: str, max_w: i64) -> str {
+    var clean: str = str_replace(str_replace(s, "\\\\n", "\n"), "\\n", "\n")
+    let nl: i64 = str_index_of(clean, "\n")
+    if nl > 0 { clean = str_slice(clean, 0, nl) }
+    clean = str_trim(clean)
+    if str_len(clean) > max_w { clean = str_slice(clean, 0, max_w - 3) + "..." }
+    return "  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m tool \x1b[0m \x1b[38;2;148;163;184m" + clean + "\x1b[0m"
+}
+
 fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
     let sf: str = session_file(sid)
     if !fs_exists(sf) { return 0 }
@@ -385,14 +401,31 @@ fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
         let content: str = json_get(t, "content")
         if str_len(content) == 0 { continue }
         if role == "user" {
-            var bp: i64 = cols - 7
-            if bp < 2 { bp = 2 }
-            var up_pad: i64 = cols - str_len(content) - 4
-            if up_pad < 2 { up_pad = 2 }
-            print("")
-            print(str_repeat(" ", bp) + "\x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m")
-            print(str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + content + " \x1b[0m")
-            print("")
+            if is_tool_feedback(content) == 1 {
+                var tmax: i64 = cols - 12
+                if tmax < 24 { tmax = 24 }
+                print(format_tool_summary(content, tmax))
+            } else {
+                var bp: i64 = cols - 7
+                if bp < 2 { bp = 2 }
+                var uclean: str = str_replace(str_replace(content, "\\\\n", "\n"), "\\n", "\n")
+                var umax: i64 = cols - 10
+                if umax > 68 { umax = 68 }
+                if umax < 24 { umax = 24 }
+                let ulines: [str] = str_split(uclean, "\n")
+                print("")
+                print(str_repeat(" ", bp) + "\x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m")
+                for ul in ulines {
+                    let wl_txt: str = wrap_words(ul, umax)
+                    let wparts: [str] = str_split(wl_txt, "\n")
+                    for wp in wparts {
+                        var up_pad: i64 = cols - str_len(wp) - 4
+                        if up_pad < 2 { up_pad = 2 }
+                        print(str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + wp + " \x1b[0m")
+                    }
+                }
+                print("")
+            }
         } else if role == "assistant" {
             let p_r: str = read_cfg("provider", "none")
             let e_r: str = read_cfg("effort", "medium")
@@ -422,12 +455,30 @@ fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_of
             let content: str = json_get(t, "content")
             if str_len(content) == 0 { continue }
             if role == "user" {
-                var bp: i64 = cols - 7
-                if bp < 2 { bp = 2 }
-                var up_pad: i64 = cols - str_len(content) - 4
-                if up_pad < 2 { up_pad = 2 }
-                buf = buf + "\n" + str_repeat(" ", bp) + "\x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m\n"
-                buf = buf + str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + content + " \x1b[0m\n\n"
+                if is_tool_feedback(content) == 1 {
+                    var tmax: i64 = cols - 12
+                    if tmax < 24 { tmax = 24 }
+                    buf = buf + format_tool_summary(content, tmax) + "\n"
+                } else {
+                    var bp: i64 = cols - 7
+                    if bp < 2 { bp = 2 }
+                    var uclean: str = str_replace(str_replace(content, "\\\\n", "\n"), "\\n", "\n")
+                    var umax: i64 = cols - 10
+                    if umax > 68 { umax = 68 }
+                    if umax < 24 { umax = 24 }
+                    let ulines: [str] = str_split(uclean, "\n")
+                    buf = buf + "\n" + str_repeat(" ", bp) + "\x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m\n"
+                    for ul in ulines {
+                        let wl_txt: str = wrap_words(ul, umax)
+                        let wparts: [str] = str_split(wl_txt, "\n")
+                        for wp in wparts {
+                            var up_pad: i64 = cols - str_len(wp) - 4
+                            if up_pad < 2 { up_pad = 2 }
+                            buf = buf + str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + wp + " \x1b[0m\n"
+                        }
+                    }
+                    buf = buf + "\n"
+                }
             } else if role == "assistant" {
                 buf = buf + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + "\x1b[0m\n"
                 buf = buf + format_response(content) + "\n"

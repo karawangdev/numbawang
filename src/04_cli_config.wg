@@ -392,8 +392,35 @@ fn ask_llm(model: str, prompt: str) -> i64 {
                 if fe > 0 { trimmed = str_trim(str_slice(trimmed, 0, fe)) }
             }
         }
-        if str_starts_with(trimmed, "LIST_DIR:") {
-            let d: str = str_trim(str_slice(trimmed, 9, str_len(trimmed)))
+        trimmed = str_replace(trimmed, "<tool_call>", "")
+        trimmed = str_replace(trimmed, "</tool_call>", "")
+        trimmed = str_trim(trimmed)
+        var tool_src: str = trimmed
+        if !str_starts_with(tool_src, "LIST_DIR:") && !str_starts_with(tool_src, "SEARCH:") && !str_starts_with(tool_src, "OUTLINE:") && !str_starts_with(tool_src, "READ_FILE:") && !str_starts_with(tool_src, "WRITE_FILE:") && !str_starts_with(tool_src, "EDIT_FILE:") && !str_starts_with(tool_src, "RUN_CMD:") {
+            let tlines: [str] = str_split(trimmed, "\n")
+            var ti: i64 = 0
+            while ti < len(tlines) {
+                let tl: str = str_trim(tlines[ti])
+                if str_starts_with(tl, "LIST_DIR:") || str_starts_with(tl, "SEARCH:") || str_starts_with(tl, "OUTLINE:") || str_starts_with(tl, "READ_FILE:") || str_starts_with(tl, "WRITE_FILE:") || str_starts_with(tl, "EDIT_FILE:") || str_starts_with(tl, "RUN_CMD:") {
+                    var rest: str = tl
+                    var tj: i64 = ti + 1
+                    while tj < len(tlines) {
+                        rest = rest + "\n" + tlines[tj]
+                        tj = tj + 1
+                    }
+                    tool_src = rest
+                    break
+                }
+                ti = ti + 1
+            }
+        }
+        var first_line: str = tool_src
+        let fl_nl: i64 = str_index_of(tool_src, "\n")
+        if fl_nl > 0 {
+            first_line = str_trim(str_slice(tool_src, 0, fl_nl))
+        }
+        if str_starts_with(first_line, "LIST_DIR:") {
+            let d: str = str_trim(str_slice(first_line, 9, str_len(first_line)))
             if str_len(d) == 0 { d = "." }
             print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m list \x1b[0m " + d + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
             let files: [str] = fs_find_files(d)
@@ -404,18 +431,18 @@ fn ask_llm(model: str, prompt: str) -> i64 {
                 fi = fi + 1
             }
             cur_prompt = "LIST_DIR " + d + ":\n" + cap_output(flist, 3500)
-        } else if str_starts_with(trimmed, "SEARCH:") {
-            let pat: str = str_trim(str_slice(trimmed, 7, str_len(trimmed)))
+        } else if str_starts_with(first_line, "SEARCH:") {
+            let pat: str = str_trim(str_slice(first_line, 7, str_len(first_line)))
             print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m search \x1b[0m " + pat + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
             let hit: str = proc_capture("(command -v wgrep >/dev/null 2>&1 && wgrep " + shell_quote(pat) + " . || grep -rn --exclude-dir=.git --exclude-dir=node_modules " + shell_quote(pat) + " .) 2>/dev/null | head -n 40")
             cur_prompt = "SEARCH " + pat + ":\n" + cap_output(hit, 3500)
-        } else if str_starts_with(trimmed, "OUTLINE:") {
-            let p: str = str_trim(str_slice(trimmed, 8, str_len(trimmed)))
+        } else if str_starts_with(first_line, "OUTLINE:") {
+            let p: str = str_trim(str_slice(first_line, 8, str_len(first_line)))
             print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m outline \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
             let outj: str = proc_capture("wangc outline --json " + shell_quote(p) + " 2>&1")
             cur_prompt = "OUTLINE " + p + ":\n" + cap_output(outj, 3500)
-        } else if str_starts_with(trimmed, "READ_FILE:") {
-            let p: str = str_trim(str_slice(trimmed, 10, str_len(trimmed)))
+        } else if str_starts_with(first_line, "READ_FILE:") {
+            let p: str = str_trim(str_slice(first_line, 10, str_len(first_line)))
             print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m read \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
             if fs_exists(p) {
                 if str_ends_with(p, ".wg") && fs_size(p) > 4000 {
@@ -427,11 +454,11 @@ fn ask_llm(model: str, prompt: str) -> i64 {
             } else {
                 cur_prompt = "File not found: " + p
             }
-        } else if str_starts_with(trimmed, "WRITE_FILE:") {
-            let nl: i64 = str_index_of(trimmed, "\n")
+        } else if str_starts_with(tool_src, "WRITE_FILE:") {
+            let nl: i64 = str_index_of(tool_src, "\n")
             if nl > 11 {
-                let p: str = str_trim(str_slice(trimmed, 11, nl))
-                var body: str = str_slice(trimmed, nl + 1, str_len(trimmed))
+                let p: str = str_trim(str_slice(tool_src, 11, nl))
+                var body: str = str_slice(tool_src, nl + 1, str_len(tool_src))
                 let end_i: i64 = str_index_of(body, "\nEND_FILE")
                 if end_i >= 0 { body = str_slice(body, 0, end_i) }
                 print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m write \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + i64_to_str(str_len(body)) + " bytes)\x1b[0m")
@@ -446,15 +473,15 @@ fn ask_llm(model: str, prompt: str) -> i64 {
             } else {
                 cur_prompt = "Invalid WRITE_FILE format."
             }
-        } else if str_starts_with(trimmed, "EDIT_FILE:") {
-            let nl: i64 = str_index_of(trimmed, "\n")
-            let oi: i64 = str_index_of(trimmed, "\nOLD:\n")
-            let ni: i64 = str_index_of(trimmed, "\nNEW:\n")
-            let ei: i64 = str_index_of(trimmed, "\nEND_EDIT")
+        } else if str_starts_with(tool_src, "EDIT_FILE:") {
+            let nl: i64 = str_index_of(tool_src, "\n")
+            let oi: i64 = str_index_of(tool_src, "\nOLD:\n")
+            let ni: i64 = str_index_of(tool_src, "\nNEW:\n")
+            let ei: i64 = str_index_of(tool_src, "\nEND_EDIT")
             if nl > 10 && oi > nl && ni > oi && ei > ni {
-                let p: str = str_trim(str_slice(trimmed, 10, nl))
-                let old_s: str = str_slice(trimmed, oi + 6, ni)
-                let new_s: str = str_slice(trimmed, ni + 6, ei)
+                let p: str = str_trim(str_slice(tool_src, 10, nl))
+                let old_s: str = str_slice(tool_src, oi + 6, ni)
+                let new_s: str = str_slice(tool_src, ni + 6, ei)
                 print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m edit \x1b[0m " + p)
                 print("  \x1b[38;2;248;113;113m- " + cap_output(old_s, 180) + "\x1b[0m")
                 print("  \x1b[38;2;52;211;153m+ " + cap_output(new_s, 180) + "\x1b[0m")
@@ -474,8 +501,8 @@ fn ask_llm(model: str, prompt: str) -> i64 {
             } else {
                 cur_prompt = "Invalid EDIT_FILE format."
             }
-        } else if str_starts_with(trimmed, "RUN_CMD:") {
-            let c: str = str_trim(str_slice(trimmed, 8, str_len(trimmed)))
+        } else if str_starts_with(first_line, "RUN_CMD:") {
+            let c: str = str_trim(str_slice(first_line, 8, str_len(first_line)))
             print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m run \x1b[0m " + c + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
             if tool_allowed("run", "run `" + c + "`") == 1 {
                 let outc: str = proc_capture(c + " 2>&1")
