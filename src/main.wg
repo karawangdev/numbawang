@@ -543,6 +543,46 @@ fn cycle_model(cur_model: str) -> str {
     return str_trim(parts[0])
 }
 
+fn read_cfg_file(path: str, key: str, fallback: str) -> str {
+    if !fs_exists(path) { return fallback }
+    let raw: str = fs_read(path)
+    let prefix: str = key + "="
+    let lines: [str] = str_split(raw, "\n")
+    var out: str = fallback
+    for line in lines {
+        if str_starts_with(line, prefix) {
+            out = str_trim(str_slice(line, str_len(prefix), str_len(line)))
+        }
+    }
+    return out
+}
+
+fn cycle_provider() -> str {
+    let pdir: str = config_dir() + "/profiles"
+    if !fs_exists(pdir) { return read_cfg("provider", "custom") }
+    let listing: str = str_trim(proc_capture("ls -1 '" + pdir + "' 2>/dev/null"))
+    if str_len(listing) == 0 { return read_cfg("provider", "custom") }
+    let parts: [str] = str_split(listing, "\n")
+    let n: i64 = len(parts)
+    if n <= 1 { return read_cfg("provider", str_trim(parts[0])) }
+    let cur_p: str = read_cfg("provider", "")
+    var next_p: str = str_trim(parts[0])
+    var i: i64 = 0
+    while i < n {
+        if str_trim(parts[i]) == cur_p {
+            let nxt: i64 = (i + 1) % n
+            next_p = str_trim(parts[nxt])
+        }
+        i = i + 1
+    }
+    let pf: str = pdir + "/" + next_p
+    let cur_mode: str = read_cfg("mode", "ask")
+    let cur_eff: str = read_cfg("effort", "medium")
+    let new_body: str = "provider=" + read_cfg_file(pf, "provider", next_p) + "\napi_url=" + read_cfg_file(pf, "api_url", "") + "\nmodel=" + read_cfg_file(pf, "model", "") + "\nmodels=" + read_cfg_file(pf, "models", "") + "\napi_key=" + read_cfg_file(pf, "api_key", "") + "\nmode=" + cur_mode + "\neffort=" + cur_eff + "\nmax_steps=10\nsafe_mode=1\n"
+    fs_write(config_path(), new_body)
+    return next_p
+}
+
 fn cmd_repl() -> i64 {
     print("\x1b[?1049h\x1b[?1000h\x1b[?1006h\x1b[2J\x1b[H")
     print_tui_header()
@@ -553,9 +593,10 @@ fn cmd_repl() -> i64 {
         let cols: i64 = term_width()
         if cols < 40 { cols = 80 }
         let rule: str = str_repeat("─", cols)
+        let prov_str: str = read_cfg("provider", "none")
         let mode_str: str = read_cfg("mode", "ask")
         let effort_str: str = read_cfg("effort", "medium")
-        let status_r: str = model + " · " + mode_str + " · " + effort_str
+        let status_r: str = prov_str + " · " + model + " · " + mode_str + " · " + effort_str
         let gap: i64 = cols - 22 - str_len(status_r)
         if gap < 2 { gap = 2 }
         print("\x1b[38;2;31;47;42m" + rule + "\x1b[0m")
@@ -573,11 +614,17 @@ fn cmd_repl() -> i64 {
             if len(cparts) >= 3 && str_is_i64(cparts[1]) {
                 let ccol: i64 = str_to_i64(cparts[1])
                 let x_start: i64 = 22 + gap
-                let x_model_end: i64 = x_start + str_len(model)
+                let x_prov_end: i64 = x_start + str_len(prov_str)
+                let x_model_start: i64 = x_prov_end + 3
+                let x_model_end: i64 = x_model_start + str_len(model)
                 let x_mode_start: i64 = x_model_end + 3
                 let x_mode_end: i64 = x_mode_start + str_len(mode_str)
                 let x_eff_start: i64 = x_mode_end + 3
-                if ccol >= x_start && ccol <= x_model_end {
+                if ccol >= x_start && ccol <= x_prov_end {
+                    cycle_provider()
+                    model = get_default_model()
+                    if str_len(model) == 0 { model = "unconfigured" }
+                } else if ccol >= x_model_start && ccol <= x_model_end {
                     model = cycle_model(model)
                 } else if ccol >= x_mode_start && ccol <= x_mode_end {
                     cycle_mode()
