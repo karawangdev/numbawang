@@ -740,7 +740,10 @@ fn render_home_screen(cols: i64, rows: i64, sid: str, mode_str: str, model: str,
     print("\x1b[" + i64_to_str(mid_r + 4) + ";1H" + lp + "\x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m")
     print("\x1b[" + i64_to_str(mid_r + 5) + ";1H" + lp + "\x1b[38;2;5;150;105m  ██████████    ██  \x1b[0m")
     print("\x1b[" + i64_to_str(mid_r + 6) + ";1H" + lp + "\x1b[38;2;251;191;36m    ██  ██    ██████\x1b[0m")
-    print("\x1b[" + i64_to_str(mid_r + 7) + ";1H" + lp + "  \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m")
+    let wm: str = "NumbaWang · \"That's NumbaWang!\""
+    var wpad: i64 = (cols - str_len(wm)) / 2
+    if wpad < 2 { wpad = 2 }
+    print("\x1b[" + i64_to_str(mid_r + 7) + ";1H" + str_repeat(" ", wpad) + "\x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m \x1b[38;2;100;116;139m· \"That's NumbaWang!\"\x1b[0m")
 
     var cwidth: i64 = 64
     if cols - 6 < cwidth { cwidth = cols - 6 }
