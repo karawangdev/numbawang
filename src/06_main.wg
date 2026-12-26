@@ -75,18 +75,18 @@ fn cmd_repl(is_resume: i64) -> i64 {
             var cpad: i64 = (cols - cwidth) / 2
             if cpad < 2 { cpad = 2 }
             let cp: str = str_repeat(" ", cpad)
-            let bg_fill: str = str_repeat(" ", cwidth)
+            let bg_fill: str = str_repeat(" ", cwidth - 1)
             r_in = rows - 3
             in_col = cpad + 3
             let r_ft: i64 = rows - 1
             let pills: str = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[0m  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[0m"
-            print("\x1b[" + i64_to_str(r_in - 1) + ";1H\x1b[2K" + cp + "\x1b[48;2;12;20;18m" + bg_fill + "\x1b[0m")
-            print("\x1b[" + i64_to_str(r_in) + ";1H\x1b[2K" + cp + "\x1b[48;2;12;20;18m" + bg_fill + "\x1b[0m")
+            print("\x1b[" + i64_to_str(r_in - 1) + ";1H\x1b[2K" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + bg_fill + "\x1b[0m")
+            print("\x1b[" + i64_to_str(r_in) + ";1H\x1b[2K" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + bg_fill + "\x1b[0m")
             print("\x1b[" + i64_to_str(rows - 2) + ";1H\x1b[2K")
             print("\x1b[" + i64_to_str(r_ft) + ";1H\x1b[2K" + cp + pills)
             print("\x1b[" + i64_to_str(rows) + ";1H\x1b[2K")
         }
-        let line: str = str_trim(input_chat("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m"))
+        let line: str = str_trim(input_chat("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[48;2;20;32;29m\x1b[38;2;230;242;236m"))
         if line == "__CTRL_C__" {
             if confirm_exit_modal() == 1 {
                 running = 0
@@ -209,7 +209,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             if cwidth_s < 32 { cwidth_s = 32 }
             var cpad_s: i64 = (cols - cwidth_s) / 2
             if cpad_s < 2 { cpad_s = 2 }
-            print("\x1b[" + i64_to_str(r_in) + ";1H\x1b[2K" + str_repeat(" ", cpad_s) + "\x1b[48;2;12;20;18m" + str_repeat(" ", cwidth_s) + "\x1b[0m")
+            print("\x1b[" + i64_to_str(r_in) + ";1H\x1b[2K" + str_repeat(" ", cpad_s) + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + str_repeat(" ", cwidth_s - 1) + "\x1b[0m")
             print("\x1b[" + i64_to_str(next_r) + ";1H")
         }
         print("")
