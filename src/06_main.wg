@@ -18,7 +18,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
         home_mode = 0
         let init_cols: i64 = term_width()
         if init_cols < 40 { init_cols = 80 }
-        let rc_top: i64 = init_rows - 5
+        let rc_top: i64 = init_rows - 6
         if rc_top < 4 { rc_top = 4 }
         print("\x1b[2;" + i64_to_str(rc_top) + "r")
         print("\x1b[2;1H")
@@ -29,7 +29,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
         if cols < 40 { cols = 80 }
         let rows: i64 = init_rows
         if rows != init_rows && rows >= 10 && home_mode == 0 {
-            cursor_row = rows - 5
+            cursor_row = rows - 6
         }
         if skip_chrome == 0 {
             prov_str = read_cfg("provider", "none")
@@ -87,7 +87,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             if confirm_exit_modal() == 1 {
                 running = 0
             } else if home_mode == 0 {
-                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
             }
             continue
@@ -178,7 +178,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             if str_len(picked) == 0 {
                 if home_mode == 0 {
                     print("\x1b[2J\x1b[H")
-                    let rc_top: i64 = rows - 5
+                    let rc_top: i64 = rows - 6
                     if rc_top < 4 { rc_top = 4 }
                     print("\x1b[2;" + i64_to_str(rc_top) + "r\x1b[2;1H")
                     replay_session_history(active_session_id(), cols, model)
@@ -190,13 +190,13 @@ fn cmd_repl(is_resume: i64) -> i64 {
         if home_mode == 1 {
             home_mode = 0
             print("\x1b[2J\x1b[H")
-            let rc_top: i64 = rows - 5
+            let rc_top: i64 = rows - 6
             if rc_top < 4 { rc_top = 4 }
             print("\x1b[2;" + i64_to_str(rc_top) + "r")
             print("\x1b[2;1H")
         } else {
             scroll_off = 0
-            print("\x1b[2;" + i64_to_str(rows - 5) + "r")
+            print("\x1b[2;" + i64_to_str(rows - 6) + "r")
             let tot_v: i64 = replay_session_viewport(active_session_id(), cols, rows, model, 0)
             var next_r: i64 = tot_v + 2
             if next_r > rows - 8 { next_r = rows - 8 }
@@ -234,7 +234,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 print("bye.")
                 running = 0
             } else if home_mode == 0 {
-                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
             }
         } else if line == "/help" || line == "help" {
@@ -262,7 +262,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             cmd_memory_modal()
             print("\x1b[0m\x1b[?1000h\x1b[?1006h")
             if home_mode == 0 {
-                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport(active_session_id(), cols, rows, model, 0)
             }
         } else if str_starts_with(line, "/learn ") {
@@ -272,7 +272,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             cmd_skills_modal()
             print("\x1b[0m\x1b[?1000h\x1b[?1006h")
             if home_mode == 0 {
-                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport(active_session_id(), cols, rows, model, 0)
             }
         } else if line == "/profiles" {
@@ -288,7 +288,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             model = get_default_model()
             if str_len(model) == 0 { model = "unconfigured" }
             if home_mode == 0 {
-                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport(active_session_id(), cols, rows, model, 0)
             }
         } else if line == "/setup" {
@@ -302,7 +302,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             model = cmd_models_modal(model)
             print("\x1b[0m\x1b[?1000h\x1b[?1006h")
             if home_mode == 0 {
-                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport(active_session_id(), cols, rows, model, 0)
             }
         } else if line == "/mode" {
@@ -361,7 +361,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             scroll_off = 0
             if fs_exists(session_file(active_session_id())) {
                 home_mode = 0
-                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport(active_session_id(), cols, rows, model, 0)
             } else {
                 home_mode = 1
@@ -372,12 +372,12 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 set_active_session(tid)
                 scroll_off = 0
                 home_mode = 0
-                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport(tid, cols, rows, model, 0)
             } else {
                 show_error_modal("Session Not Found", "No saved session named: " + tid, "Type /sessions to pick a saved chat.")
                 if home_mode == 0 {
-                    print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                    print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                     replay_session_viewport(active_session_id(), cols, rows, model, 0)
                 }
             }
@@ -396,14 +396,14 @@ fn cmd_repl(is_resume: i64) -> i64 {
             let s_info: str = "provider: " + read_cfg("provider", "none") + "\nmodel:    " + model + "\nmode:     " + read_cfg("mode", "ask") + "\neffort:   " + read_cfg("effort", "medium") + "\nsession:  " + active_session_id() + " (~" + i64_to_str(tok_est) + " tok)\nskills:   " + read_cfg("skills", "krwg-tools") + "\nurl:      " + get_api_url()
             show_info_modal("Status", s_info, "NumbaWang v0.0.5 · pure Wang")
             if home_mode == 0 {
-                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport(active_session_id(), cols, rows, model, 0)
             }
         } else if line == "/help" || line == "help" {
             let h_info: str = "/skills    Toggle SKILL.md skills\n/setup     Configure provider & API key\n/profiles  Manage saved provider profiles\n/sessions  Switch / create / delete chats\n/copy      Copy last code block (pbcopy)\n/model     Show or switch active model\n/mode      Cycle ask / auto-edit / yolo\n/effort    Cycle low / medium / high\n/prove     Run proof-first test command\n/tools     List compiled native tools"
             show_info_modal("Commands", h_info, "Tip: press / anywhere to filter live")
             if home_mode == 0 {
-                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport(active_session_id(), cols, rows, model, 0)
             }
         } else if line == "/copy" {
@@ -445,7 +445,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             show_error_modal("Unknown Command", line + " is not a recognized command.", "Type / to open Command Palette or /help.")
             if home_mode == 0 {
                 print("\x1b[2J\x1b[H")
-                let rc_top: i64 = rows - 5
+                let rc_top: i64 = rows - 6
                 if rc_top < 4 { rc_top = 4 }
                 print("\x1b[2;" + i64_to_str(rc_top) + "r\x1b[2;1H")
                 replay_session_history(active_session_id(), cols, model)

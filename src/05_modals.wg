@@ -668,7 +668,7 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
     }
     let vlines: [str] = str_split(buf, "\n")
     let total: i64 = len(vlines)
-    var vh: i64 = rows - 6
+    var vh: i64 = rows - 7
     if vh < 4 { vh = 4 }
     var end_i: i64 = total - scroll_off
     if end_i < vh { end_i = vh }
@@ -678,7 +678,7 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
     var frame: str = "\x1b[?2026h"
     var r: i64 = 2
     var i: i64 = start_i
-    while i < end_i && r <= rows - 5 {
+    while i < end_i && r <= rows - 6 {
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + vlines[i]
         r = r + 1
         i = i + 1

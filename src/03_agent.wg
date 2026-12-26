@@ -243,12 +243,20 @@ fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
         let sp_row: i64 = term_height() - 2
         if sp_row < 3 { sp_row = 3 }
         var tick: i64 = 0
+        let sp_cols: i64 = term_width()
+        if sp_cols < 40 { sp_cols = 80 }
+        var sp_cw: i64 = sp_cols - 4
+        if sp_cw > 88 { sp_cw = 88 }
+        if sp_cw < 32 { sp_cw = 32 }
+        var sp_pad: i64 = (sp_cols - sp_cw) / 2
+        if sp_pad < 2 { sp_pad = 2 }
+        let sp_margin: str = str_repeat(" ", sp_pad)
         while str_len(pid_s) > 0 && proc_system("kill -0 " + pid_s + " 2>/dev/null") == 0 {
             let num: i64 = ((tick * 37 + 13) % 90) + 10
             let el_ms: i64 = time_ms() - t_sp
             let el_s: i64 = el_ms / 1000
             let el_d: i64 = (el_ms % 1000) / 100
-            let sp_line: str = "\x1b[s\x1b[" + i64_to_str(sp_row) + ";1H\x1b[2K  \x1b[48;2;20;36;31m\x1b[38;2;251;191;36m #" + i64_to_str(num) + " \x1b[0m \x1b[38;2;52;211;153mthinking\x1b[0m \x1b[38;2;100;116;139m· copilot · " + model + " · " + i64_to_str(el_s) + "." + i64_to_str(el_d) + "s\x1b[0m\x1b[u"
+            let sp_line: str = "\x1b[s\x1b[" + i64_to_str(sp_row) + ";1H\x1b[2K" + sp_margin + "\x1b[48;2;20;36;31m\x1b[38;2;251;191;36m #" + i64_to_str(num) + " \x1b[0m \x1b[38;2;52;211;153mthinking\x1b[0m \x1b[38;2;100;116;139m· copilot · " + model + " · " + i64_to_str(el_s) + "." + i64_to_str(el_d) + "s\x1b[0m\x1b[u"
             proc_system("printf '%s' " + shell_quote(sp_line) + " >/dev/tty 2>/dev/null")
             sleep_ms(160)
             tick = tick + 1
