@@ -123,23 +123,34 @@ fn cmd_prove(cmd: str) -> i64 {
 fn print_tui_header() -> i64 {
     let cols: i64 = term_width()
     if cols < 40 { cols = 80 }
-    let pad_n: i64 = (cols - 48) / 2
-    if pad_n < 2 { pad_n = 2 }
-    let pad: str = str_repeat(" ", pad_n)
     let rule: str = str_repeat("─", cols)
     let model: str = get_default_model()
     if str_len(model) == 0 { model = "unconfigured" }
+    let mode_str: str = read_cfg("mode", "ask")
     print("")
+    if cols >= 100 {
+        let gap: i64 = cols - 88
+        if gap < 2 { gap = 2 }
+        let sp: str = str_repeat(" ", gap)
+        print("  \x1b[38;2;45;212;191m     ██  ██      ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m  \x1b[38;2;251;191;36mv0.0.5\x1b[0m      " + sp + "\x1b[38;2;31;47;42m╭────────────────────────────╮\x1b[0m")
+        print("  \x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m   \x1b[38;2;148;163;184mself-compiling harness\x1b[0m  " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;52;211;153m●\x1b[0m \x1b[1;38;2;226;232;240m" + model + "\x1b[0m" + str_repeat(" ", 24 - str_len(model)) + " \x1b[38;2;31;47;42m│\x1b[0m")
+        print("  \x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m   \x1b[38;2;100;116;139mpure Wang · ~51 KB\x1b[0m      " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;100;116;139mmode:\x1b[0m \x1b[38;2;251;191;36m" + mode_str + "\x1b[0m" + str_repeat(" ", 20 - str_len(mode_str)) + " \x1b[38;2;31;47;42m│\x1b[0m")
+        print("  \x1b[38;2;5;150;105m ██████████    ██   \x1b[0m   \x1b[38;2;52;211;153m\"That's NumbaWang!\"\x1b[0m     " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;148;163;184m/setup  /models  /compact\x1b[0m  \x1b[38;2;31;47;42m│\x1b[0m")
+        print("  \x1b[38;2;251;191;36m   ██  ██   ▄██████ \x1b[0m                           " + sp + "\x1b[38;2;31;47;42m╰────────────────────────────╯\x1b[0m")
+    } else {
+        let pad_n: i64 = (cols - 48) / 2
+        if pad_n < 2 { pad_n = 2 }
+        let pad: str = str_repeat(" ", pad_n)
+        print(pad + "\x1b[38;2;45;212;191m     ██  ██      ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m  \x1b[38;2;251;191;36mv0.0.5\x1b[0m")
+        print(pad + "\x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m   \x1b[38;2;148;163;184mself-compiling harness · pure Wang\x1b[0m")
+        print(pad + "\x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m   \x1b[38;2;100;116;139mproof-first · ~51 KB native binary\x1b[0m")
+        print(pad + "\x1b[38;2;5;150;105m ██████████    ██   \x1b[0m   \x1b[38;2;52;211;153m\"That's NumbaWang!\"\x1b[0m")
+        print(pad + "\x1b[38;2;251;191;36m   ██  ██   ▄██████ \x1b[0m")
+    }
     print("")
-    print(pad + "\x1b[38;2;45;212;191m     ██  ██      ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m  \x1b[38;2;251;191;36mv0.0.5\x1b[0m")
-    print(pad + "\x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m   \x1b[38;2;148;163;184mself-compiling harness · pure Wang\x1b[0m")
-    print(pad + "\x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m   \x1b[38;2;100;116;139mproof-first · ~51 KB native binary\x1b[0m")
-    print(pad + "\x1b[38;2;5;150;105m ██████████    ██   \x1b[0m   \x1b[38;2;52;211;153m\"That's NumbaWang!\"\x1b[0m")
-    print(pad + "\x1b[38;2;251;191;36m   ██  ██   ▄██████ \x1b[0m")
-    print("")
-    print("\x1b[38;2;51;65;85m" + rule + "\x1b[0m")
-    print("  \x1b[38;2;52;211;153m●\x1b[0m \x1b[1;38;2;226;232;240m" + model + "\x1b[0m   \x1b[38;2;71;85;105m│\x1b[0m   \x1b[38;2;148;163;184m/status   /model   /read   /outline   /run   /tool   /prove   /clear   /quit\x1b[0m")
-    print("\x1b[38;2;51;65;85m" + rule + "\x1b[0m")
+    print("\x1b[38;2;31;47;42m" + rule + "\x1b[0m")
+    print("  \x1b[38;2;52;211;153m●\x1b[0m \x1b[1;38;2;226;232;240m" + model + "\x1b[0m   \x1b[38;2;71;85;105m│\x1b[0m   \x1b[38;2;148;163;184m/setup   /models   /read   /outline   /run   /tool   /prove   /compact   /quit\x1b[0m")
+    print("\x1b[38;2;31;47;42m" + rule + "\x1b[0m")
     print("")
     return 0
 }
