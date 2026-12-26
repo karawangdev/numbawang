@@ -172,6 +172,9 @@ fn format_response(content: str) -> str {
     out = str_replace(out, "\\\"", "\"")
     out = str_replace(out, "\\t", "  ")
     out = str_replace(out, "\\\\", "\\")
+    out = str_replace(out, "\\u0026", "&")
+    out = str_replace(out, "\\u003c", "<")
+    out = str_replace(out, "\\u003e", ">")
     out = str_replace(out, "\\\n", "\n")
     let olines: [str] = str_split(out, "\n")
     var pretty: str = ""
