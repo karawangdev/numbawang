@@ -981,7 +981,7 @@ fn show_error_modal(title: str, msg: str, hint: str) -> i64 {
     print("\x1b[" + i64_to_str(r + 4) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
     print("\x1b[" + i64_to_str(r + 4) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184m" + hint + "\x1b[0m")
     input("\x1b[" + i64_to_str(r + 4) + ";" + i64_to_str(mpad + mw - 2) + "H\x1b[48;2;16;26;23m")
-    print("\x1b[?1000h\x1b[?1006h")
+    print("\x1b[0m\x1b[?1000h\x1b[?1006h")
     return 0
 }
 
@@ -1033,7 +1033,7 @@ fn cmd_palette(initial_filter: str) -> str {
         r = r + 1
         print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
         let q: str = str_trim(input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m/ \x1b[38;2;230;242;236m"))
-        print("\x1b[?1000h\x1b[?1006h")
+        print("\x1b[0m\x1b[?1000h\x1b[?1006h")
         if q == "q" || q == "__CTRL_C__" { return "" }
         if str_len(q) == 0 { return first_match }
         if str_starts_with(q, "/") { return q }
@@ -1224,13 +1224,13 @@ fn cmd_repl(is_resume: i64) -> i64 {
         } else if line == "/profiles" {
             print("\x1b[?1000l\x1b[?1006l")
             cmd_profiles()
-            print("\x1b[?1000h\x1b[?1006h")
+            print("\x1b[0m\x1b[?1000h\x1b[?1006h")
             model = get_default_model()
             if str_len(model) == 0 { model = "unconfigured" }
         } else if line == "/setup" {
             print("\x1b[?1000l\x1b[?1006l")
             cmd_setup()
-            print("\x1b[?1000h\x1b[?1006h")
+            print("\x1b[0m\x1b[?1000h\x1b[?1006h")
             model = get_default_model()
             if str_len(model) == 0 { model = "unconfigured" }
         } else if line == "/models" {
