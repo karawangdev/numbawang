@@ -89,7 +89,35 @@ fn render_md_inline(s: str) -> str {
     return out
 }
 
+fn wrap_words(s: str, max_w: i64) -> str {
+    if str_len(s) <= max_w { return s }
+    let words: [str] = str_split(s, " ")
+    var out: str = ""
+    var cur: str = ""
+    for w in words {
+        if str_len(cur) == 0 {
+            cur = w
+        } else if str_len(cur) + 1 + str_len(w) <= max_w {
+            cur = cur + " " + w
+        } else {
+            if str_len(out) > 0 { out = out + "\n" }
+            out = out + cur
+            cur = w
+        }
+    }
+    if str_len(cur) > 0 {
+        if str_len(out) > 0 { out = out + "\n" }
+        out = out + cur
+    }
+    return out
+}
+
 fn format_response(content: str) -> str {
+    var cols: i64 = term_width()
+    if cols < 40 { cols = 80 }
+    var max_w: i64 = cols - 12
+    if max_w > 76 { max_w = 76 }
+    if max_w < 28 { max_w = 28 }
     var out: str = str_replace(content, "\\n", "\n")
     out = str_replace(out, "\\\"", "\"")
     out = str_replace(out, "\\t", "  ")
@@ -107,17 +135,35 @@ fn format_response(content: str) -> str {
                 in_code = 0
                 ln = "\x1b[38;2;31;47;42m──────────────────────────────\x1b[0m"
             }
+            if str_len(pretty) > 0 { pretty = pretty + "\n" }
+            pretty = pretty + "  " + ln
         } else if in_code == 1 {
-            ln = "\x1b[48;2;12;20;18m\x1b[38;2;45;212;191m " + ln + " \x1b[0m"
+            if str_len(pretty) > 0 { pretty = pretty + "\n" }
+            pretty = pretty + "  \x1b[48;2;12;20;18m\x1b[38;2;45;212;191m " + ln + " \x1b[0m"
         } else if str_starts_with(ln, "- ") || str_starts_with(ln, "* ") {
-            ln = "\x1b[38;2;52;211;153m•\x1b[0m " + render_md_inline(str_slice(ln, 2, str_len(ln)))
+            let wrapped: str = wrap_words(str_slice(ln, 2, str_len(ln)), max_w - 2)
+            let wlines: [str] = str_split(wrapped, "\n")
+            var wi: i64 = 0
+            for wl in wlines {
+                if str_len(pretty) > 0 { pretty = pretty + "\n" }
+                if wi == 0 {
+                    pretty = pretty + "  \x1b[38;2;52;211;153m•\x1b[0m " + render_md_inline(wl)
+                } else {
+                    pretty = pretty + "    " + render_md_inline(wl)
+                }
+                wi = wi + 1
+            }
         } else if str_starts_with(ln, "### ") || str_starts_with(ln, "## ") || str_starts_with(ln, "# ") {
-            ln = "\x1b[1;38;2;45;212;191m" + render_md_inline(ln) + "\x1b[0m"
+            if str_len(pretty) > 0 { pretty = pretty + "\n" }
+            pretty = pretty + "  \x1b[1;38;2;45;212;191m" + render_md_inline(ln) + "\x1b[0m"
         } else {
-            ln = render_md_inline(ln)
+            let wrapped: str = wrap_words(ln, max_w)
+            let wlines: [str] = str_split(wrapped, "\n")
+            for wl in wlines {
+                if str_len(pretty) > 0 { pretty = pretty + "\n" }
+                pretty = pretty + "  " + render_md_inline(wl)
+            }
         }
-        if str_len(pretty) > 0 { pretty = pretty + "\n" }
-        pretty = pretty + "  " + ln
     }
     return pretty
 }
