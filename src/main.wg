@@ -72,6 +72,9 @@ fn llm_chat(url: str, api_key: str, model: str, prompt: str) -> str {
             msgs = msgs + t
         }
     }
+    if str_len(msgs) == 0 {
+        msgs = "{\"role\":\"user\",\"content\":\"" + json_escape(prompt) + "\"}"
+    }
     let body: str = "{\"model\":\"" + json_escape(model) + "\",\"messages\":[" + msgs + "]}"
     let resp: str = http_post(url, body, api_key)
     if str_starts_with(resp, "curl:") || str_contains(resp, "Could not resolve host") || str_contains(resp, "Failed to connect") || str_contains(resp, "Connection refused") {
