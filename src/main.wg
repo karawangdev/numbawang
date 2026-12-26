@@ -604,6 +604,10 @@ fn cmd_repl() -> i64 {
         print("\x1b[38;2;31;47;42m" + rule + "\x1b[0m")
         print("\x1b[38;2;100;116;139m  /help for commands" + str_repeat(" ", gap) + "\x1b[38;2;52;211;153m" + status_r + "\x1b[0m")
         let line: str = str_trim(input("\x1b[3A\x1b[1G\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m ❯ \x1b[38;2;230;242;236m"))
+        if line == "__CTRL_C__" {
+            running = 0
+            continue
+        }
         if line == "__SHIFT_TAB__" {
             cycle_mode()
             print("\x1b[0m\x1b[2A\x1b[1G\x1b[J")
