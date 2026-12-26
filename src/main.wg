@@ -4,8 +4,14 @@
 //   2. Proof-first loop (`nw prove`) enforcing test pass before claiming done.
 //   3. Zero-bloat 100% pure Wang binary, instant startup (zero C shim).
 
+fn sess_base() -> str {
+    let home: str = env_get("HOME")
+    if str_len(home) == 0 { return ".config/numbawang" }
+    return home + "/.config/numbawang"
+}
+
 fn sessions_dir() -> str {
-    return ".numbawang/sessions"
+    return sess_base() + "/sessions"
 }
 
 fn session_file(sid: str) -> str {
@@ -13,9 +19,9 @@ fn session_file(sid: str) -> str {
 }
 
 fn set_active_session(sid: str) -> i64 {
-    fs_mkdir(".numbawang")
+    fs_mkdir(sess_base())
     fs_mkdir(sessions_dir())
-    fs_write(".numbawang/current", sid)
+    fs_write(sess_base() + "/current", sid)
     return 0
 }
 
@@ -28,15 +34,16 @@ fn folder_slug() -> str {
 }
 
 fn active_session_id() -> str {
-    if fs_exists(".numbawang/current") {
-        let s: str = str_trim(fs_read(".numbawang/current"))
+    let cf: str = sess_base() + "/current"
+    if fs_exists(cf) {
+        let s: str = str_trim(fs_read(cf))
         if str_len(s) > 0 { return s }
     }
     return folder_slug()
 }
 
 fn new_session_id() -> str {
-    fs_mkdir(".numbawang")
+    fs_mkdir(sess_base())
     fs_mkdir(sessions_dir())
     let base: str = folder_slug()
     var sid: str = base
@@ -1173,7 +1180,11 @@ fn main() {
             cmd_repl()
             return
         }
-        print("Usage: nw resume <id>  (e.g. nw resume nw-1)")
+        if len(pos) >= 2 {
+            print("Session not found: " + pos[1] + " (saved in " + sessions_dir() + ")")
+        } else {
+            print("Usage: nw resume <id>  (e.g. nw resume myproj)")
+        }
         return
     }
     if cmd == "help" {
