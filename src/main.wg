@@ -195,6 +195,7 @@ fn cmd_run(cmd: str) -> i64 {
 }
 
 fn cmd_repl() -> i64 {
+    print("\x1b[?1049h\x1b[2J\x1b[H")
     print_tui_header()
     var model: str = get_default_model()
     var running: i64 = 1
@@ -241,6 +242,7 @@ fn cmd_repl() -> i64 {
             ask_llm(model, line)
         }
     }
+    print("\x1b[?1049l")
     return 0
 }
 
