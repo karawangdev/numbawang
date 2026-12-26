@@ -1,16 +1,6 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include <unistd.h>
-#include <sys/ioctl.h>
-
-long long nw_term_cols(void) {
-    struct winsize ws;
-    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 20) {
-        return (long long)ws.ws_col;
-    }
-    return 80;
-}
 
 long long nw_exec(const char *cmd) {
     return (long long)system(cmd);
