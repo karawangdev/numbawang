@@ -655,7 +655,9 @@ fn cmd_repl() -> i64 {
         } else if line == "/init" {
             cmd_init()
         } else if line == "/setup" {
+            print("\x1b[?1000l\x1b[?1006l")
             cmd_setup()
+            print("\x1b[?1000h\x1b[?1006h")
             model = get_default_model()
             if str_len(model) == 0 { model = "unconfigured" }
         } else if line == "/models" {
