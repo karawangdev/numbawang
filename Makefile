@@ -6,10 +6,7 @@ BIN ?= nw
 all: build
 
 build:
-	$(WANGC) emit-c src/main.wg > /tmp/nw_main.c
-	cc -O2 /tmp/nw_main.c src/nw_sh.c -o $(BIN)
-	strip $(BIN)
-	rm -f /tmp/nw_main.c
+	$(WANGC) build src/main.wg -o $(BIN) --strip
 
 test: build
 	bash tests/smoke.sh

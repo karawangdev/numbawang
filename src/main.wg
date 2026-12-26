@@ -2,10 +2,39 @@
 // Pillars:
 //   1. Ephemeral native tools (`nw tool new|list|run`) compiled on the fly with wangc.
 //   2. Proof-first loop (`nw prove`) enforcing test pass before claiming done.
-//   3. Zero-bloat pure Wang binary (~33 KB), instant startup.
-extern fn nw_exec(cmd: str) -> i64
-extern fn nw_prompt(prompt: str) -> str
-extern fn nw_llm_chat(url: str, api_key: str, model: str, prompt: str) -> str
+//   3. Zero-bloat 100% pure Wang binary, instant startup (zero C shim).
+
+fn llm_chat(url: str, api_key: str, model: str, prompt: str) -> str {
+    fs_mkdir(".numbawang")
+    let sess: str = ".numbawang/session.jsonl"
+    let user_line: str = "{\"role\":\"user\",\"content\":\"" + json_escape(prompt) + "\"}\n"
+    let prev: str = ""
+    if fs_exists(sess) { prev = fs_read(sess) }
+    fs_write(sess, prev + user_line)
+
+    var msgs: str = ""
+    if fs_exists("AGENTS.md") {
+        msgs = "{\"role\":\"system\",\"content\":\"" + json_escape(fs_read("AGENTS.md")) + "\"}"
+    }
+    let hist: str = fs_read(sess)
+    let hlines: [str] = str_split(hist, "\n")
+    for hl in hlines {
+        let t: str = str_trim(hl)
+        if str_len(t) > 0 {
+            if str_len(msgs) > 0 { msgs = msgs + "," }
+            msgs = msgs + t
+        }
+    }
+    let body: str = "{\"model\":\"" + json_escape(model) + "\",\"messages\":[" + msgs + "]}"
+    let resp: str = http_post(url, body, api_key)
+    let content: str = json_get(resp, "content")
+    if str_len(content) == 0 {
+        content = resp
+    }
+    let asst_line: str = "{\"role\":\"assistant\",\"content\":\"" + json_escape(content) + "\"}\n"
+    fs_write(sess, fs_read(sess) + asst_line)
+    return content
+}
 
 fn print_banner() -> i64 {
     print("NumbaWang (nw) v0.0.2 — self-compiling harness in pure Wang")
@@ -90,7 +119,7 @@ fn cmd_tool_new(name: str) -> i64 {
         let tpl: str = "// Ephemeral NumbaWang tool: " + name + "\nfn main() {\n    print(\"tool " + name + " ready!\")\n}\n"
         fs_write(src, tpl)
     }
-    let rc: i64 = nw_exec("wangc build '" + src + "' -o '" + bin + "'")
+    let rc: i64 = proc_system("wangc build '" + src + "' -o '" + bin + "'")
     if rc == 0 {
         print("NUMBAWANG! Compiled native tool: " + bin)
     } else {
@@ -105,13 +134,13 @@ fn cmd_tool_list() -> i64 {
         print("No tools yet. Run: nw tool new <name>")
         return 0
     }
-    nw_exec("ls -lh '" + dir + "'")
+    proc_system("ls -lh '" + dir + "'")
     return 0
 }
 
 fn cmd_prove(cmd: str) -> i64 {
     print("Proving: " + cmd)
-    let rc: i64 = nw_exec(cmd)
+    let rc: i64 = proc_system(cmd)
     if rc == 0 {
         print("NUMBAWANG! Proof passed.")
     } else {
@@ -197,7 +226,7 @@ fn cmd_setup() -> i64 {
     print("  3) OpenRouter     (https://openrouter.ai/api/v1/chat/completions)")
     print("  4) Groq           (https://api.groq.com/openai/v1/chat/completions)")
     print("  5) Custom URL")
-    let choice: str = str_trim(nw_prompt("  Choose [1-5]: "))
+    let choice: str = str_trim(input("  Choose [1-5]: "))
     var prov: str = "custom"
     var url: str = ""
     if choice == "1" {
@@ -213,12 +242,12 @@ fn cmd_setup() -> i64 {
         prov = "groq"
         url = "https://api.groq.com/openai/v1/chat/completions"
     } else {
-        url = str_trim(nw_prompt("  API URL: "))
+        url = str_trim(input("  API URL: "))
     }
-    let model: str = str_trim(nw_prompt("  Model name (e.g. qwen2.5-coder:7b): "))
+    let model: str = str_trim(input("  Model name (e.g. qwen2.5-coder:7b): "))
     let key: str = ""
     if prov != "ollama" {
-        key = str_trim(nw_prompt("  API Key (leave blank to use env): "))
+        key = str_trim(input("  API Key (leave blank to use env): "))
     }
     fs_mkdir(config_dir())
     let body: str = "provider=" + prov + "\napi_url=" + url + "\nmodel=" + model + "\napi_key=" + key + "\nmax_steps=10\nsafe_mode=1\n"
@@ -248,7 +277,7 @@ fn ask_llm(model: str, prompt: str) -> i64 {
     while step < max_steps {
         step = step + 1
         print("  \x1b[38;2;52;211;153m⋯\x1b[0m step " + i64_to_str(step) + " (" + model + ")...")
-        let reply: str = nw_llm_chat(url, key, model, cur_prompt)
+        let reply: str = llm_chat(url, key, model, cur_prompt)
         print(reply)
         if str_starts_with(reply, "RUN_CMD: ") {
             let c: str = str_trim(str_slice(reply, 9, str_len(reply)))
@@ -270,7 +299,7 @@ fn ask_llm(model: str, prompt: str) -> i64 {
 }
 
 fn confirm_action(label: str) -> i64 {
-    let ans: str = str_trim(nw_prompt("  \x1b[38;2;251;191;36m?\x1b[0m Allow " + label + "? [y/N] "))
+    let ans: str = str_trim(input("  \x1b[38;2;251;191;36m?\x1b[0m Allow " + label + "? [y/N] "))
     if ans == "y" || ans == "Y" || ans == "yes" { return 1 }
     print("  \x1b[38;2;148;163;184mcancelled.\x1b[0m")
     return 0
@@ -297,14 +326,14 @@ fn cmd_outline(path: str) -> i64 {
         print("  \x1b[38;2;248;113;113mfile not found:\x1b[0m " + path)
         return 1
     }
-    return nw_exec("wangc outline --json '" + path + "'")
+    return proc_system("wangc outline --json '" + path + "'")
 }
 
 fn cmd_run_mode(cmd: str, mode: str) -> i64 {
     if mode != "yolo" {
         if confirm_action("run `" + cmd + "`") == 0 { return 1 }
     }
-    return nw_exec(cmd)
+    return proc_system(cmd)
 }
 
 fn cmd_run(cmd: str) -> i64 {
@@ -329,7 +358,7 @@ fn cmd_repl() -> i64 {
         print("\x1b[48;2;12;20;18m" + str_repeat(" ", cols) + "\x1b[0m")
         print("\x1b[38;2;31;47;42m" + rule + "\x1b[0m")
         print("\x1b[38;2;100;116;139m  /help for commands" + str_repeat(" ", gap) + "\x1b[38;2;52;211;153m" + status_r + "\x1b[0m")
-        let line: str = str_trim(nw_prompt("\x1b[3A\x1b[1G\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m ❯ \x1b[38;2;230;242;236m"))
+        let line: str = str_trim(input("\x1b[3A\x1b[1G\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m ❯ \x1b[38;2;230;242;236m"))
         print("\x1b[0m\x1b[2B\x1b[1G")
         if str_len(line) == 0 {
             continue
@@ -350,7 +379,7 @@ fn cmd_repl() -> i64 {
             if str_len(model) == 0 { model = "unconfigured" }
         } else if line == "/models" {
             print("  Checking local Ollama (http://localhost:11434/api/tags)...")
-            let rc: i64 = nw_exec("curl -sf --max-time 2 http://localhost:11434/api/tags | python3 -c \"import json,sys; ms=json.load(sys.stdin).get('models',[]); print('\\n'.join('  - '+m['name'] for m in ms) if ms else '  (no models installed)')\"")
+            let rc: i64 = proc_system("curl -sf --max-time 2 http://localhost:11434/api/tags | python3 -c \"import json,sys; ms=json.load(sys.stdin).get('models',[]); print('\\n'.join('  - '+m['name'] for m in ms) if ms else '  (no models installed)')\"")
             if rc != 0 { print("  (Ollama not running on localhost:11434)") }
         } else if str_starts_with(line, "/mode ") {
             let nm: str = str_trim(str_slice(line, 6, str_len(line)))
@@ -366,13 +395,13 @@ fn cmd_repl() -> i64 {
             }
         } else if line == "/sessions" {
             if fs_exists(".numbawang/session.jsonl") {
-                nw_exec("wc -l .numbawang/session.jsonl")
+                proc_system("wc -l .numbawang/session.jsonl")
             } else {
                 print("  (no saved session yet)")
             }
         } else if line == "/compact" {
             if fs_exists(".numbawang/session.jsonl") {
-                nw_exec("tail -n 12 .numbawang/session.jsonl > /tmp/nw_s.tmp && mv /tmp/nw_s.tmp .numbawang/session.jsonl")
+                proc_system("tail -n 12 .numbawang/session.jsonl > /tmp/nw_s.tmp && mv /tmp/nw_s.tmp .numbawang/session.jsonl")
                 print("  \x1b[38;2;52;211;153mCompacted\x1b[0m session to last 12 messages.")
             } else {
                 print("  (nothing to compact)")
