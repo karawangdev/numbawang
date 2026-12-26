@@ -341,6 +341,11 @@ fn cmd_setup() -> i64 {
         return 1
     }
 
+    let pname_in: str = str_trim(input("  Profile name (default: " + prov + "): "))
+    if str_len(pname_in) > 0 {
+        prov = str_replace(str_lower(pname_in), " ", "-")
+    }
+
     var key: str = ""
     if prov != "ollama" {
         key = str_trim(input("  API Key (leave blank to use env OPENAI_API_KEY/NW_API_KEY): "))
