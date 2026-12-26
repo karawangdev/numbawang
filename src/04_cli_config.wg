@@ -383,6 +383,7 @@ fn ask_llm(model: str, prompt: str) -> i64 {
     }
     var cur_prompt: str = prompt
     var step: i64 = 0
+    var nudged: i64 = 0
     var last_tool_sig: str = ""
     let prov_lbl: str = read_cfg("provider", "none")
     let eff_lbl: str = read_cfg("effort", "medium")
@@ -566,6 +567,12 @@ fn ask_llm(model: str, prompt: str) -> i64 {
                 cur_prompt = "Invalid EDIT_FILE format."
             }
         } else {
+            let lr: str = str_lower(str_trim(raw_reply))
+            if nudged == 0 && step < max_steps && (str_ends_with(lr, ":") || str_contains(lr, "berikut prosesnya") || str_contains(lr, "berikut langkah") || str_contains(lr, "akan saya buat") || str_contains(lr, "let me check") || str_contains(lr, "i will now")) {
+                nudged = 1
+                cur_prompt = "Do not announce a step without acting. Emit the exact tool call (WRITE_FILE:, EDIT_FILE:, READ_FILE:, LIST_DIR:, SEARCH:, or RUN_CMD:) right now."
+                continue
+            }
             let reply: str = format_response(raw_reply)
             print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #" + i64_to_str(step) + " \x1b[0m \x1b[38;2;251;191;36m" + prov_lbl + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + eff_lbl + " · " + dt_s + "\x1b[0m")
             let rlines: [str] = str_split(reply, "\n")

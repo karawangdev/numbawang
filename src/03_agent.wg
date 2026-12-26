@@ -103,31 +103,53 @@ fn distill_for_history(prompt: str) -> str {
     return prompt
 }
 
+fn log_zero_tok(prompt: str, reply: str) -> i64 {
+    fs_mkdir(sessions_dir())
+    let sf: str = session_file(active_session_id())
+    var prev: str = ""
+    if fs_exists(sf) { prev = fs_read(sf) }
+    let uline: str = "{\"role\":\"user\",\"content\":\"" + json_escape(prompt) + "\"}\n"
+    let ztxt: str = "[0 tok] " + reply
+    let aline: str = "{\"role\":\"assistant\",\"content\":\"" + json_escape(ztxt) + "\"}\n"
+    fs_write(sf, prev + uline + aline)
+    return 1
+}
+
 fn try_zero_token_reflex(prompt: str) -> i64 {
     let lp: str = str_lower(str_trim(prompt))
     if lp == "git status" || lp == "status git" || lp == "cek git" {
+        let out: str = str_trim(proc_capture("git status -s 2>&1"))
+        if str_len(out) == 0 { out = "(clean working tree)" }
         print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;148;163;184mgit status -s\x1b[0m")
-        proc_system("git status -s")
+        print(out)
+        log_zero_tok(prompt, "git status -s\n" + out)
         return 1
     }
     if lp == "git diff" || lp == "cek diff" {
+        let out: str = str_trim(proc_capture("git diff --stat 2>&1"))
+        if str_len(out) == 0 { out = "(no unstaged changes)" }
         print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;148;163;184mgit diff --stat\x1b[0m")
-        proc_system("git diff --stat")
+        print(out)
+        log_zero_tok(prompt, "git diff --stat\n" + out)
         return 1
     }
     if lp == "run tests" || lp == "make test" || lp == "cek test" {
+        let out: str = str_trim(proc_capture("make test 2>&1"))
         print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;148;163;184mnw prove (make test)\x1b[0m")
-        cmd_prove("make test")
+        log_zero_tok(prompt, "make test\n" + cap_output(out, 400))
         return 1
     }
     if lp == "list files" || lp == "ls" {
         print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;148;163;184mfs_find_files(.)\x1b[0m")
         let files: [str] = fs_find_files(".")
         var fi: i64 = 0
+        var fl: str = ""
         while fi < len(files) && fi < 40 {
-            print("  " + files[fi])
+            fl = fl + "  " + files[fi] + "\n"
             fi = fi + 1
         }
+        print(fl)
+        log_zero_tok(prompt, "list files\n" + cap_output(fl, 600))
         return 1
     }
     let has_tech: i64 = 0
@@ -140,20 +162,24 @@ fn try_zero_token_reflex(prompt: str) -> i64 {
         let vent_set: str = ",anjir,anjay,anj,njir,njay,anjing,anjg,ajg,babi,bangke,bangsat,bgst,jancok,jancuk,cok,cuk,asu,kampret,brengsek,keparat,sial,sialan,setan,iblis,tolol,bego,goblok,bodoh,dungu,idiot,moron,stupid,dumb,sucks,suck,trash,garbage,crap,bs,wtf,wth,omfg,omg,fml,smh,bruh,bro,damn,dammit,shit,bullshit,fuck,fucking,hell,heck,ugh,argh,aargh,sigh,meh,hadeh,haduh,aduh,waduh,astaga,ya ampun,capek,cape,lelah,pusing,mumet,stress,stres,ribet,rempong,nyebelin,kacau,berantakan,rusak,parah,gila,gilak,kesel,bête,bete,bosan,gabut,"
         let key: str = "," + lp + ","
         if str_contains(thanks_set, key) {
-            print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;230;242;236mYou're welcome — That's NumbaWang!\x1b[0m")
-            return 1
+            let r: str = "You're welcome — That's NumbaWang!"
+            print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;230;242;236m" + r + "\x1b[0m")
+            return log_zero_tok(prompt, r)
         }
         if str_contains(greet_set, key) {
-            print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;230;242;236mReady (#1). What are we building?\x1b[0m")
-            return 1
+            let r: str = "Ready (#1). What are we building?"
+            print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;230;242;236m" + r + "\x1b[0m")
+            return log_zero_tok(prompt, r)
         }
         if str_contains(vent_set, key) {
-            print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m 0 tok \x1b[0m \x1b[38;2;230;242;236mTake a breath — tell me what broke and we'll fix it.\x1b[0m")
-            return 1
+            let r: str = "Take a breath — tell me what broke and we'll fix it."
+            print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m 0 tok \x1b[0m \x1b[38;2;230;242;236m" + r + "\x1b[0m")
+            return log_zero_tok(prompt, r)
         }
         if lp == "..." || lp == "???" || lp == "!!!" || lp == "?" || str_len(lp) == 1 {
-            print("  \x1b[48;2;20;36;31m\x1b[38;2;148;163;184m 0 tok \x1b[0m \x1b[38;2;148;163;184mGive me a bit more context and I'll jump right in.\x1b[0m")
-            return 1
+            let r: str = "Give me a bit more context and I'll jump right in."
+            print("  \x1b[48;2;20;36;31m\x1b[38;2;148;163;184m 0 tok \x1b[0m \x1b[38;2;148;163;184m" + r + "\x1b[0m")
+            return log_zero_tok(prompt, r)
         }
     }
     return 0

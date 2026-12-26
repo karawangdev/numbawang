@@ -84,7 +84,12 @@ fn cmd_repl(is_resume: i64) -> i64 {
         }
         let line: str = str_trim(input_chat("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[38;2;230;242;236m"))
         if line == "__CTRL_C__" {
-            running = 0
+            if confirm_exit_modal() == 1 {
+                running = 0
+            } else if home_mode == 0 {
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            }
             continue
         }
         if line == "__SHIFT_TAB__" {
@@ -225,8 +230,13 @@ fn cmd_repl(is_resume: i64) -> i64 {
         print("")
         log_session("> " + line)
         if line == "/quit" || line == "/exit" || line == "quit" || line == "exit" {
-            print("bye.")
-            running = 0
+            if confirm_exit_modal() == 1 {
+                print("bye.")
+                running = 0
+            } else if home_mode == 0 {
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 5) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            }
         } else if line == "/help" || line == "help" {
             print_help()
         } else if line == "/doctor" {
