@@ -648,7 +648,9 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
                         trace_n = 0
                     }
                     prev_was_tool = 0
-                    if str_starts_with(content, "[0 tok] ") {
+                    if content == "[interrupted]" {
+                        buf = buf + "  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m interrupted \x1b[0m \x1b[38;2;148;163;184mstopped by user (Ctrl+C)\x1b[0m\n"
+                    } else if str_starts_with(content, "[0 tok] ") {
                         let zbody: str = str_slice(content, 8, str_len(content))
                         buf = buf + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;230;242;236m" + zbody + "\x1b[0m\n"
                     } else {

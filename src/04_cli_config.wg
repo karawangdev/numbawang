@@ -425,6 +425,9 @@ fn ask_llm(model: str, prompt: str) -> i64 {
         step = step + 1
         let t0: i64 = time_ms()
         let raw_reply: str = llm_chat_raw(url, key, model, cur_prompt)
+        if raw_reply == "__NW_INTERRUPTED__" {
+            return 0
+        }
         let dt_ms: i64 = time_ms() - t0
         let dt_s: str = i64_to_str(dt_ms / 1000) + "." + i64_to_str((dt_ms % 1000) / 100) + "s"
         var clean: str = str_replace(str_replace(raw_reply, "\\\\n", "\n"), "\\n", "\n")
