@@ -298,7 +298,23 @@ fn format_response(content: str) -> str {
     return pretty
 }
 
-fn llm_chat(url: str, api_key: str, model: str, prompt: str) -> str {
+fn cap_output(s: str, max_len: i64) -> str {
+    if str_len(s) <= max_len { return s }
+    return str_slice(s, 0, max_len) + "\n...(truncated)"
+}
+
+fn agent_system_prompt() -> str {
+    return "You are NumbaWang (nw), a concise, proof-first coding agent in the terminal. Working dir: " + fs_cwd() + ". To use a tool, reply with ONLY one tool call:\nLIST_DIR: <dir>\nSEARCH: <pattern>\nREAD_FILE: <path>\nOUTLINE: <path>\nRUN_CMD: <shell command>\nWRITE_FILE: <path>\n<full file content>\nEND_FILE\nEDIT_FILE: <path>\nOLD:\n<exact old text>\nNEW:\n<new text>\nEND_EDIT\nRules: read files before editing, verify edits with tests/build via RUN_CMD, never guess output. After tools finish, summarize concisely."
+}
+
+fn tool_allowed(kind: str, label: str) -> i64 {
+    let mode: str = read_cfg("mode", "ask")
+    if mode == "yolo" { return 1 }
+    if mode == "auto-edit" && (kind == "edit" || kind == "write") { return 1 }
+    return confirm_action(label)
+}
+
+fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
     fs_mkdir(".numbawang")
     fs_mkdir(sessions_dir())
     let sid: str = active_session_id()
@@ -308,10 +324,11 @@ fn llm_chat(url: str, api_key: str, model: str, prompt: str) -> str {
     if fs_exists(sess) { prev = fs_read(sess) }
     fs_write(sess, prev + user_line)
 
-    var msgs: str = ""
+    var sys_txt: str = agent_system_prompt()
     if fs_exists("AGENTS.md") {
-        msgs = "{\"role\":\"system\",\"content\":\"" + json_escape(fs_read("AGENTS.md")) + "\"}"
+        sys_txt = sys_txt + "\n\nProject AGENTS.md:\n" + cap_output(fs_read("AGENTS.md"), 2000)
     }
+    var msgs: str = "{\"role\":\"system\",\"content\":\"" + json_escape(sys_txt) + "\"}"
     let hist: str = fs_read(sess)
     let hlines: [str] = str_split(hist, "\n")
     for hl in hlines {
@@ -348,7 +365,7 @@ fn llm_chat(url: str, api_key: str, model: str, prompt: str) -> str {
     }
     let asst_line: str = "{\"role\":\"assistant\",\"content\":\"" + json_escape(content) + "\"}\n"
     fs_write(sess, fs_read(sess) + asst_line)
-    return format_response(content)
+    return content
 }
 
 fn print_banner() -> i64 {
@@ -721,35 +738,109 @@ fn ask_llm(model: str, prompt: str) -> i64 {
     }
     var cur_prompt: str = prompt
     var step: i64 = 0
-    let max_steps: i64 = 5
+    let max_steps: i64 = 12
     let prov_lbl: str = read_cfg("provider", "none")
     let eff_lbl: str = read_cfg("effort", "medium")
     while step < max_steps {
         step = step + 1
         let t0: i64 = time_ms()
-        let reply: str = llm_chat(url, key, model, cur_prompt)
+        let raw_reply: str = llm_chat_raw(url, key, model, cur_prompt)
         let dt_ms: i64 = time_ms() - t0
         let dt_s: str = i64_to_str(dt_ms / 1000) + "." + i64_to_str((dt_ms % 1000) / 100) + "s"
-        let trimmed: str = str_trim(reply)
-        if str_starts_with(trimmed, "RUN_CMD: ") {
-            let c: str = str_trim(str_slice(trimmed, 9, str_len(trimmed)))
-            print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m run \x1b[0m " + c + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
-            let rc: i64 = cmd_run(c)
-            if rc == 0 {
-                print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m \x1b[38;2;100;116;139mexit 0\x1b[0m")
-            } else {
-                print("  \x1b[48;2;46;20;22m\x1b[38;2;248;113;113m fail \x1b[0m \x1b[38;2;100;116;139mexit " + i64_to_str(rc) + "\x1b[0m")
+        let clean: str = str_replace(str_replace(raw_reply, "\\\\n", "\n"), "\\n", "\n")
+        let trimmed: str = str_trim(clean)
+        if str_starts_with(trimmed, "LIST_DIR:") {
+            let d: str = str_trim(str_slice(trimmed, 9, str_len(trimmed)))
+            if str_len(d) == 0 { d = "." }
+            print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m list \x1b[0m " + d + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
+            let files: [str] = fs_find_files(d)
+            var flist: str = ""
+            var fi: i64 = 0
+            while fi < len(files) && fi < 80 {
+                flist = flist + files[fi] + "\n"
+                fi = fi + 1
             }
-            cur_prompt = "Tool RUN_CMD exited with code " + i64_to_str(rc) + ". Continue or summarize."
-        } else if str_starts_with(trimmed, "READ_FILE: ") {
-            let p: str = str_trim(str_slice(trimmed, 11, str_len(trimmed)))
+            cur_prompt = "LIST_DIR " + d + ":\n" + cap_output(flist, 3500)
+        } else if str_starts_with(trimmed, "SEARCH:") {
+            let pat: str = str_trim(str_slice(trimmed, 7, str_len(trimmed)))
+            print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m search \x1b[0m " + pat + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
+            let hit: str = proc_capture("grep -rn --exclude-dir=.git --exclude-dir=node_modules " + shell_quote(pat) + " . 2>/dev/null | head -n 40")
+            cur_prompt = "SEARCH " + pat + ":\n" + cap_output(hit, 3500)
+        } else if str_starts_with(trimmed, "OUTLINE:") {
+            let p: str = str_trim(str_slice(trimmed, 8, str_len(trimmed)))
+            print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m outline \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
+            let outj: str = proc_capture("wangc outline --json " + shell_quote(p) + " 2>&1")
+            cur_prompt = "OUTLINE " + p + ":\n" + cap_output(outj, 3500)
+        } else if str_starts_with(trimmed, "READ_FILE:") {
+            let p: str = str_trim(str_slice(trimmed, 10, str_len(trimmed)))
             print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m read \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
             if fs_exists(p) {
-                cur_prompt = "Content of " + p + ":\n" + fs_read(p)
+                cur_prompt = "Content of " + p + ":\n" + cap_output(fs_read(p), 4000)
             } else {
                 cur_prompt = "File not found: " + p
             }
+        } else if str_starts_with(trimmed, "WRITE_FILE:") {
+            let nl: i64 = str_index_of(trimmed, "\n")
+            if nl > 11 {
+                let p: str = str_trim(str_slice(trimmed, 11, nl))
+                var body: str = str_slice(trimmed, nl + 1, str_len(trimmed))
+                let end_i: i64 = str_index_of(body, "\nEND_FILE")
+                if end_i >= 0 { body = str_slice(body, 0, end_i) }
+                print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m write \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + i64_to_str(str_len(body)) + " bytes)\x1b[0m")
+                if tool_allowed("write", "write `" + p + "`") == 1 {
+                    fs_write(p, body)
+                    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m wrote " + p)
+                    cur_prompt = "Tool WRITE_FILE succeeded: " + p + ". Now verify with RUN_CMD if needed."
+                } else {
+                    cur_prompt = "Tool WRITE_FILE cancelled by user."
+                }
+            } else {
+                cur_prompt = "Invalid WRITE_FILE format."
+            }
+        } else if str_starts_with(trimmed, "EDIT_FILE:") {
+            let nl: i64 = str_index_of(trimmed, "\n")
+            let oi: i64 = str_index_of(trimmed, "\nOLD:\n")
+            let ni: i64 = str_index_of(trimmed, "\nNEW:\n")
+            let ei: i64 = str_index_of(trimmed, "\nEND_EDIT")
+            if nl > 10 && oi > nl && ni > oi && ei > ni {
+                let p: str = str_trim(str_slice(trimmed, 10, nl))
+                let old_s: str = str_slice(trimmed, oi + 6, ni)
+                let new_s: str = str_slice(trimmed, ni + 6, ei)
+                print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m edit \x1b[0m " + p)
+                print("  \x1b[38;2;248;113;113m- " + cap_output(old_s, 180) + "\x1b[0m")
+                print("  \x1b[38;2;52;211;153m+ " + cap_output(new_s, 180) + "\x1b[0m")
+                if !fs_exists(p) {
+                    cur_prompt = "File not found: " + p
+                } else if !str_contains(fs_read(p), old_s) {
+                    cur_prompt = "EDIT_FILE failed: OLD text not found in " + p
+                } else if tool_allowed("edit", "edit `" + p + "`") == 1 {
+                    let updated: str = str_replace(fs_read(p), old_s, new_s)
+                    fs_write(p, updated)
+                    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m edited " + p)
+                    cur_prompt = "Tool EDIT_FILE succeeded: " + p + ". Now verify with RUN_CMD if needed."
+                } else {
+                    cur_prompt = "Tool EDIT_FILE cancelled by user."
+                }
+            } else {
+                cur_prompt = "Invalid EDIT_FILE format."
+            }
+        } else if str_starts_with(trimmed, "RUN_CMD:") {
+            let c: str = str_trim(str_slice(trimmed, 8, str_len(trimmed)))
+            print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m run \x1b[0m " + c + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
+            if tool_allowed("run", "run `" + c + "`") == 1 {
+                let outc: str = proc_capture(c + " 2>&1")
+                let rc: i64 = proc_last_code()
+                if rc == 0 {
+                    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m \x1b[38;2;100;116;139mexit 0\x1b[0m")
+                } else {
+                    print("  \x1b[48;2;46;20;22m\x1b[38;2;248;113;113m fail \x1b[0m \x1b[38;2;100;116;139mexit " + i64_to_str(rc) + "\x1b[0m")
+                }
+                cur_prompt = "Tool RUN_CMD exited " + i64_to_str(rc) + ":\n" + cap_output(outc, 3500)
+            } else {
+                cur_prompt = "Tool RUN_CMD cancelled by user."
+            }
         } else {
+            let reply: str = format_response(raw_reply)
             print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #" + i64_to_str(step) + " \x1b[0m \x1b[38;2;251;191;36m" + prov_lbl + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + eff_lbl + " · " + dt_s + "\x1b[0m")
             let rlines: [str] = str_split(reply, "\n")
             for rl in rlines {
