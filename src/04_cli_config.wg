@@ -48,6 +48,37 @@ fn read_cfg(key: str, fallback: str) -> str {
     return out
 }
 
+fn set_cfg_file(path: str, key: str, val: str) -> i64 {
+    fs_mkdir(config_dir())
+    let prefix: str = key + "="
+    var out: str = ""
+    var found: i64 = 0
+    if fs_exists(path) {
+        let lines: [str] = str_split(fs_read(path), "\n")
+        for line in lines {
+            let t: str = str_trim(line)
+            if str_len(t) == 0 { continue }
+            if str_starts_with(t, prefix) {
+                if found == 0 {
+                    out = out + prefix + val + "\n"
+                    found = 1
+                }
+            } else {
+                out = out + t + "\n"
+            }
+        }
+    }
+    if found == 0 {
+        out = out + prefix + val + "\n"
+    }
+    fs_write(path, out)
+    return 1
+}
+
+fn set_cfg(key: str, val: str) -> i64 {
+    return set_cfg_file(config_path(), key, val)
+}
+
 fn cmd_doctor() -> i64 {
     print_banner()
     let home: str = env_get("HOME")
@@ -520,6 +551,12 @@ fn ask_llm(model: str, prompt: str) -> i64 {
             }
             cur_prompt = cap_output(batch_out, 4500)
         } else if str_starts_with(tool_src, "WRITE_FILE:") {
+            if tool_src == last_tool_sig {
+                print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m loop \x1b[0m \x1b[38;2;148;163;184mblocked duplicate write\x1b[0m")
+                cur_prompt = "Duplicate WRITE_FILE blocked. Do not repeat the same write; verify or report the error."
+                continue
+            }
+            last_tool_sig = tool_src
             let nl: i64 = str_index_of(tool_src, "\n")
             if nl > 11 {
                 let p: str = str_trim(str_slice(tool_src, 11, nl))
@@ -534,8 +571,13 @@ fn ask_llm(model: str, prompt: str) -> i64 {
                 if tool_allowed("write", "write `" + p + "`") == 1 {
                     save_undo_snapshot(p)
                     fs_write(p, body)
-                    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m wrote " + p)
-                    cur_prompt = "Tool WRITE_FILE succeeded: " + p + ". Now verify with RUN_CMD if needed."
+                    if fs_exists(p) {
+                        print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m wrote " + p)
+                        cur_prompt = "Tool WRITE_FILE succeeded: " + p + ". Now verify with RUN_CMD if needed."
+                    } else {
+                        print("  \x1b[48;2;46;20;22m\x1b[38;2;248;113;113m fail \x1b[0m could not write " + p)
+                        cur_prompt = "Tool WRITE_FILE failed (permission denied or invalid path): " + p
+                    }
                 } else {
                     cur_prompt = "Tool WRITE_FILE cancelled by user."
                 }
@@ -543,14 +585,22 @@ fn ask_llm(model: str, prompt: str) -> i64 {
                 cur_prompt = "Invalid WRITE_FILE format."
             }
         } else if str_starts_with(tool_src, "EDIT_FILE:") {
+            if tool_src == last_tool_sig {
+                print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m loop \x1b[0m \x1b[38;2;148;163;184mblocked duplicate edit\x1b[0m")
+                cur_prompt = "Duplicate EDIT_FILE blocked. Re-read the file or check exact text/format before retrying."
+                continue
+            }
+            last_tool_sig = tool_src
             let nl: i64 = str_index_of(tool_src, "\n")
             let oi: i64 = str_index_of(tool_src, "\nOLD:\n")
             let ni: i64 = str_index_of(tool_src, "\nNEW:\n")
             let ei: i64 = str_index_of(tool_src, "\nEND_EDIT")
-            if nl > 10 && oi > nl && ni > oi && ei > ni {
+            if nl > 10 && oi >= nl && ni > oi && ei > ni {
                 let p: str = str_trim(str_slice(tool_src, 10, nl))
-                let old_s: str = str_slice(tool_src, oi + 6, ni)
-                let new_s: str = str_slice(tool_src, ni + 6, ei)
+                var old_s: str = str_slice(tool_src, oi + 6, ni)
+                var new_s: str = str_slice(tool_src, ni + 6, ei)
+                old_s = str_replace(str_replace(str_replace(str_replace(old_s, "\\u003c", "<"), "\\u003e", ">"), "\\u0026", "&"), "\\\"", "\"")
+                new_s = str_replace(str_replace(str_replace(str_replace(new_s, "\\u003c", "<"), "\\u003e", ">"), "\\u0026", "&"), "\\\"", "\"")
                 print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m edit \x1b[0m " + p)
                 print("  \x1b[38;2;248;113;113m- " + cap_output(old_s, 180) + "\x1b[0m")
                 print("  \x1b[38;2;52;211;153m+ " + cap_output(new_s, 180) + "\x1b[0m")
@@ -568,7 +618,7 @@ fn ask_llm(model: str, prompt: str) -> i64 {
                     cur_prompt = "Tool EDIT_FILE cancelled by user."
                 }
             } else {
-                cur_prompt = "Invalid EDIT_FILE format."
+                cur_prompt = "Invalid EDIT_FILE format. Use exact lines: EDIT_FILE: <path>\\nOLD:\\n<old>\\nNEW:\\n<new>\\nEND_EDIT"
             }
         } else {
             let lr: str = str_lower(str_trim(raw_reply))
@@ -576,13 +626,6 @@ fn ask_llm(model: str, prompt: str) -> i64 {
                 nudged = nudged + 1
                 cur_prompt = "Do not announce a step without acting. Emit the exact tool call (WRITE_FILE:, EDIT_FILE:, READ_FILE:, LIST_DIR:, SEARCH:, or RUN_CMD:) right now."
                 continue
-            }
-            let reply: str = format_response(raw_reply)
-            print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #" + i64_to_str(step) + " \x1b[0m \x1b[38;2;251;191;36m" + prov_lbl + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + eff_lbl + " · " + dt_s + "\x1b[0m")
-            let rlines: [str] = str_split(reply, "\n")
-            for rl in rlines {
-                print(rl)
-                sleep_ms(18)
             }
             return 0
         }

@@ -253,11 +253,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             let cur_t: str = read_cfg("trace", "0")
             var nt: str = "1"
             if cur_t == "1" { nt = "0" }
-            let p: str = config_path()
-            fs_mkdir(config_dir())
-            let old: str = ""
-            if fs_exists(p) { old = fs_read(p) }
-            fs_write(p, old + "trace=" + nt + "\n")
+            set_cfg("trace", nt)
             if home_mode == 0 {
                 replay_session_viewport(active_session_id(), cols, rows, model, scroll_off)
             }
@@ -316,31 +312,19 @@ fn cmd_repl(is_resume: i64) -> i64 {
             var nm: str = "ask"
             if cur_m == "ask" { nm = "auto-edit" }
             else if cur_m == "auto-edit" { nm = "yolo" }
-            let p: str = config_path()
-            fs_mkdir(config_dir())
-            let old: str = ""
-            if fs_exists(p) { old = fs_read(p) }
-            fs_write(p, old + "mode=" + nm + "\n")
+            set_cfg("mode", nm)
             print("  \x1b[38;2;52;211;153mMode:\x1b[0m " + nm)
         } else if line == "/effort" {
             let cur_e: str = read_cfg("effort", "medium")
             var ne: str = "low"
             if cur_e == "low" { ne = "medium" }
             else if cur_e == "medium" { ne = "high" }
-            let p: str = config_path()
-            fs_mkdir(config_dir())
-            let old: str = ""
-            if fs_exists(p) { old = fs_read(p) }
-            fs_write(p, old + "effort=" + ne + "\n")
+            set_cfg("effort", ne)
             print("  \x1b[38;2;52;211;153mEffort:\x1b[0m " + ne)
         } else if str_starts_with(line, "/effort ") {
             let ne: str = str_trim(str_slice(line, 8, str_len(line)))
             if ne == "low" || ne == "medium" || ne == "high" {
-                let p: str = config_path()
-                fs_mkdir(config_dir())
-                let old: str = ""
-                if fs_exists(p) { old = fs_read(p) }
-                fs_write(p, old + "effort=" + ne + "\n")
+                set_cfg("effort", ne)
                 print("  \x1b[38;2;52;211;153mEffort set to:\x1b[0m " + ne)
             } else {
                 print("  Usage: /effort low | medium | high")
@@ -348,11 +332,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
         } else if str_starts_with(line, "/mode ") {
             let nm: str = str_trim(str_slice(line, 6, str_len(line)))
             if nm == "ask" || nm == "auto-edit" || nm == "yolo" {
-                let p: str = config_path()
-                if fs_exists(p) {
-                    let old: str = fs_read(p)
-                    fs_write(p, old + "mode=" + nm + "\n")
-                }
+                set_cfg("mode", nm)
                 print("  \x1b[38;2;52;211;153mMode set to:\x1b[0m " + nm)
             } else {
                 print("  Usage: /mode ask | auto-edit | yolo")

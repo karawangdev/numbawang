@@ -386,6 +386,8 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
         }
         if k == "__ENTER__" {
             print("\x1b[0m")
+            let tf: str = str_trim(filt)
+            if str_contains(tf, " ") { return "/" + tf }
             if str_len(first_match) > 0 { return first_match }
             return ""
         }
@@ -890,16 +892,14 @@ fn cmd_models_modal(cur_model: str) -> str {
             let idx: i64 = str_to_i64(act) - 1
             if idx >= 0 && idx < len(parts) {
                 selected = str_trim(parts[idx])
-                let p: str = config_path()
-                if fs_exists(p) { fs_write(p, fs_read(p) + "model=" + selected + "\n") }
+                set_cfg("model", selected)
                 let pf: str = config_dir() + "/profiles/" + prov
-                if fs_exists(pf) { fs_write(pf, fs_read(pf) + "model=" + selected + "\n") }
+                if fs_exists(pf) { set_cfg_file(pf, "model", selected) }
                 done = 1
             }
-        } else {
+        } else if str_len(act) >= 2 && !str_contains(act, "/") && !str_contains(act, " ") {
             selected = act
-            let p: str = config_path()
-            if fs_exists(p) { fs_write(p, fs_read(p) + "model=" + selected + "\n") }
+            set_cfg("model", selected)
             done = 1
         }
     }
