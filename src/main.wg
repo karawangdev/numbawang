@@ -1288,7 +1288,7 @@ fn replay_session_viewport(sid: str, cols: i64, rows: i64, model: str, scroll_of
 }
 
 fn cmd_repl(is_resume: i64) -> i64 {
-    print("\x1b[?1049h\x1b[2J\x1b[H")
+    print("\x1b[?1049h\x1b[?1000h\x1b[?1006h\x1b[2J\x1b[H")
     let init_rows: i64 = term_height()
     var model: str = get_default_model()
     if str_len(model) == 0 { model = "unconfigured" }
