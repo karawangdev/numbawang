@@ -991,3 +991,71 @@ fn cmd_sessions_modal() -> i64 {
     return 0
 }
 
+fn confirm_folder_trust_modal() -> i64 {
+    let cwd: str = fs_cwd()
+    let tfile: str = config_dir() + "/trusted_dirs"
+    if fs_exists(tfile) {
+        let cur: str = "\n" + fs_read(tfile) + "\n"
+        let needle: str = "\n" + cwd + "\n"
+        if str_contains(cur, needle) {
+            return 1
+        }
+    }
+    let cols: i64 = term_width()
+    if cols < 40 { cols = 80 }
+    let rows: i64 = term_height()
+    var mw: i64 = 64
+    if cols - 6 < mw { mw = cols - 6 }
+    if mw < 38 { mw = 38 }
+    var mpad: i64 = (cols - mw) / 2
+    if mpad < 2 { mpad = 2 }
+    let mp: str = str_repeat(" ", mpad)
+    let bg: str = str_repeat(" ", mw)
+    var r: i64 = (rows / 2) - 5
+    if r < 3 { r = 3 }
+    var disp_cwd: str = cwd
+    if str_len(disp_cwd) > mw - 8 {
+        disp_cwd = "..." + str_slice(disp_cwd, str_len(disp_cwd) - (mw - 11), str_len(disp_cwd))
+    }
+    var warn_line: str = "nw can read files here and, with permission, edit/run."
+    if cwd == "/" {
+        warn_line = "Warning: root / is read-only — prefer a project folder."
+    }
+    var frame: str = "\x1b[?2026h\x1b[?1000l\x1b[?1006l\x1b[0m\x1b[2J\x1b[H"
+    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;38;30;14m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;38;30;14m\x1b[1;38;2;251;191;36mConfirm folder trust\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 1) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";1H" + mp + "\x1b[48;2;18;30;27m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;18;30;27m\x1b[1;38;2;45;212;191m" + disp_cwd + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 3) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 4) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 4) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;148;163;184m" + warn_line + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 5) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 6) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 6) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[1;38;2;52;211;153m1)\x1b[0m\x1b[48;2;12;20;18m \x1b[38;2;230;242;236mYes (this session)\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 7) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 7) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[1;38;2;251;191;36m2)\x1b[0m\x1b[48;2;12;20;18m \x1b[38;2;230;242;236mYes, and remember this folder\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 8) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 8) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;248;113;113m3)\x1b[0m\x1b[48;2;12;20;18m \x1b[38;2;148;163;184mNo (Esc to exit)\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 9) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 9) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139mPress 1, 2, or 3 / Esc\x1b[0m"
+    print(frame + "\x1b[?2026l")
+    var chosen: i64 = -1
+    while chosen == -1 {
+        let k: str = read_key()
+        if k == "1" || k == "__ENTER__" {
+            chosen = 1
+        } else if k == "2" {
+            fs_mkdir(config_dir())
+            var old_t: str = ""
+            if fs_exists(tfile) { old_t = fs_read(tfile) }
+            fs_write(tfile, old_t + cwd + "\n")
+            chosen = 1
+        } else if k == "3" || k == "__ESC__" || k == "__CTRL_C__" || k == "q" || k == "Q" {
+            chosen = 0
+        }
+    }
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
+    return chosen
+}
+
