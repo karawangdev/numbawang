@@ -491,21 +491,33 @@ fn ask_llm(model: str, prompt: str) -> i64 {
     let max_steps: i64 = 5
     while step < max_steps {
         step = step + 1
-        print("  \x1b[38;2;52;211;153m⋯\x1b[0m step " + i64_to_str(step) + " (" + model + ")...")
+        let t0: i64 = time_ms()
+        print("  \x1b[48;2;20;36;31m\x1b[38;2;45;212;191m #" + i64_to_str(step) + " \x1b[0m \x1b[38;2;100;116;139m" + model + "\x1b[0m")
         let reply: str = llm_chat(url, key, model, cur_prompt)
-        print(reply)
-        if str_starts_with(reply, "RUN_CMD: ") {
-            let c: str = str_trim(str_slice(reply, 9, str_len(reply)))
+        let dt_ms: i64 = time_ms() - t0
+        let dt_s: str = i64_to_str(dt_ms / 1000) + "." + i64_to_str((dt_ms % 1000) / 100) + "s"
+        let trimmed: str = str_trim(reply)
+        if str_starts_with(trimmed, "RUN_CMD: ") {
+            let c: str = str_trim(str_slice(trimmed, 9, str_len(trimmed)))
+            print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m run \x1b[0m " + c + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
             let rc: i64 = cmd_run(c)
+            if rc == 0 {
+                print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m \x1b[38;2;100;116;139mexit 0\x1b[0m")
+            } else {
+                print("  \x1b[48;2;46;20;22m\x1b[38;2;248;113;113m fail \x1b[0m \x1b[38;2;100;116;139mexit " + i64_to_str(rc) + "\x1b[0m")
+            }
             cur_prompt = "Tool RUN_CMD exited with code " + i64_to_str(rc) + ". Continue or summarize."
-        } else if str_starts_with(reply, "READ_FILE: ") {
-            let p: str = str_trim(str_slice(reply, 11, str_len(reply)))
+        } else if str_starts_with(trimmed, "READ_FILE: ") {
+            let p: str = str_trim(str_slice(trimmed, 11, str_len(trimmed)))
+            print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m read \x1b[0m " + p + " \x1b[38;2;100;116;139m(" + dt_s + ")\x1b[0m")
             if fs_exists(p) {
                 cur_prompt = "Content of " + p + ":\n" + fs_read(p)
             } else {
                 cur_prompt = "File not found: " + p
             }
         } else {
+            print("\x1b[1A\x1b[2K  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #" + i64_to_str(step) + " \x1b[0m \x1b[38;2;148;163;184m" + model + "\x1b[0m \x1b[38;2;100;116;139m· " + dt_s + "\x1b[0m")
+            print(reply)
             return 0
         }
     }
