@@ -711,34 +711,78 @@ fn term_height() -> i64 {
     return 24
 }
 
+fn render_home_screen(cols: i64, rows: i64, sid: str, mode_str: str, model: str, prov_str: str, effort_str: str) -> i64 {
+    print("\x1b[2J\x1b[H")
+    print("\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m  ● " + sid + "\x1b[0m   \x1b[38;2;100;116;139m+ /new\x1b[0m")
+    var mid_r: i64 = (rows / 2) - 5
+    if mid_r < 3 { mid_r = 3 }
+    var lpad: i64 = (cols - 22) / 2
+    if lpad < 2 { lpad = 2 }
+    let lp: str = str_repeat(" ", lpad)
+    print("\x1b[" + i64_to_str(mid_r) + ";1H" + lp + "\x1b[38;2;45;212;191m    ██  ██     ▄██ \x1b[0m")
+    print("\x1b[" + i64_to_str(mid_r + 1) + ";1H" + lp + "\x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m")
+    print("\x1b[" + i64_to_str(mid_r + 2) + ";1H" + lp + "\x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m")
+    print("\x1b[" + i64_to_str(mid_r + 3) + ";1H" + lp + "\x1b[38;2;5;150;105m  ██████████    ██  \x1b[0m")
+    print("\x1b[" + i64_to_str(mid_r + 4) + ";1H" + lp + "\x1b[38;2;251;191;36m    ██  ██    ██████\x1b[0m")
+
+    var cwidth: i64 = 58
+    if cols - 6 < cwidth { cwidth = cols - 6 }
+    if cwidth < 28 { cwidth = 28 }
+    var cpad: i64 = (cols - cwidth) / 2
+    if cpad < 2 { cpad = 2 }
+    let cp: str = str_repeat(" ", cpad)
+    let r_in: i64 = mid_r + 7
+    let r_meta: i64 = r_in + 2
+    let r_hint: i64 = r_meta + 1
+    let left_meta: str = mode_str + " · " + model + "  " + prov_str
+    print("\x1b[" + i64_to_str(r_in) + ";1H" + cp + "\x1b[38;2;52;211;153m┃\x1b[0m \x1b[38;2;100;116;139mAsk anything... \"fix tests\"\x1b[0m")
+    print("\x1b[" + i64_to_str(r_in + 1) + ";1H" + cp + "\x1b[38;2;52;211;153m┃\x1b[0m")
+    print("\x1b[" + i64_to_str(r_meta) + ";1H" + cp + "\x1b[38;2;52;211;153m┃\x1b[0m \x1b[38;2;52;211;153m" + mode_str + "\x1b[38;2;100;116;139m · \x1b[1;38;2;230;242;236m" + model + "\x1b[0m  \x1b[38;2;251;191;36m" + prov_str + "\x1b[38;2;100;116;139m · " + effort_str + "\x1b[0m")
+    let hright: str = "shift+tab mode  /profiles  /setup"
+    var hgap: i64 = cwidth - 2 - str_len(hright)
+    if hgap < 2 { hgap = 2 }
+    print("\x1b[" + i64_to_str(r_hint) + ";1H" + cp + "\x1b[38;2;100;116;139m/" + str_repeat(" ", hgap) + hright + "\x1b[0m")
+    var vpad: i64 = cols - 8
+    if vpad < 1 { vpad = 1 }
+    print("\x1b[" + i64_to_str(rows) + ";" + i64_to_str(vpad) + "H\x1b[38;2;71;85;105mv0.0.5\x1b[0m")
+    return r_in * 1000 + cpad
+}
+
 fn cmd_repl() -> i64 {
     print("\x1b[?1049h\x1b[?1000h\x1b[?1006h\x1b[2J\x1b[H")
     let init_rows: i64 = term_height()
-    print_tui_header()
     var model: str = get_default_model()
     if str_len(model) == 0 { model = "unconfigured" }
     var running: i64 = 1
-    var cursor_row: i64 = 10
+    var home_mode: i64 = 1
+    var cursor_row: i64 = 3
     while running == 1 {
         let cols: i64 = term_width()
         if cols < 40 { cols = 80 }
         let rows: i64 = term_height()
-        if rows != init_rows && rows >= 10 {
+        if rows != init_rows && rows >= 10 && home_mode == 0 {
             cursor_row = rows - 5
         }
         let prov_str: str = read_cfg("provider", "none")
         let mode_str: str = read_cfg("mode", "ask")
         let effort_str: str = read_cfg("effort", "medium")
-        let left_meta: str = mode_str + " · " + model + " · " + prov_str + " · " + effort_str
-        let right_hint: str = "shift+tab mode  /profiles  /setup"
-        var gap: i64 = cols - 4 - str_len(left_meta) - str_len(right_hint)
-        if gap < 2 { gap = 2 }
-        let r_in: i64 = rows - 2
-        let r_ft: i64 = rows - 1
-        let footer: str = "  \x1b[38;2;52;211;153m" + mode_str + "\x1b[38;2;100;116;139m · \x1b[38;2;230;242;236m" + model + "\x1b[38;2;100;116;139m · \x1b[38;2;251;191;36m" + prov_str + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + effort_str + str_repeat(" ", gap) + "\x1b[38;2;100;116;139m" + right_hint + "\x1b[0m"
-        print("\x1b[" + i64_to_str(r_in) + ";1H\x1b[2K\x1b[38;2;52;211;153m┃\x1b[0m")
-        print("\x1b[" + i64_to_str(r_ft) + ";1H\x1b[2K" + footer)
-        let line: str = str_trim(input("\x1b[" + i64_to_str(r_in) + ";3H\x1b[38;2;230;242;236m"))
+        var r_in: i64 = rows - 2
+        var in_col: i64 = 3
+        if home_mode == 1 {
+            let packed: i64 = render_home_screen(cols, rows, active_session_id(), mode_str, model, prov_str, effort_str)
+            r_in = packed / 1000
+            in_col = (packed % 1000) + 3
+        } else {
+            let left_meta: str = mode_str + " · " + model + " · " + prov_str + " · " + effort_str
+            let right_hint: str = "shift+tab mode  /profiles  /setup"
+            var gap: i64 = cols - 4 - str_len(left_meta) - str_len(right_hint)
+            if gap < 2 { gap = 2 }
+            let r_ft: i64 = rows - 1
+            let footer: str = "  \x1b[38;2;52;211;153m" + mode_str + "\x1b[38;2;100;116;139m · \x1b[38;2;230;242;236m" + model + "\x1b[38;2;100;116;139m · \x1b[38;2;251;191;36m" + prov_str + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + effort_str + str_repeat(" ", gap) + "\x1b[38;2;100;116;139m" + right_hint + "\x1b[0m"
+            print("\x1b[" + i64_to_str(r_in) + ";1H\x1b[2K\x1b[38;2;52;211;153m┃\x1b[0m")
+            print("\x1b[" + i64_to_str(r_ft) + ";1H\x1b[2K" + footer)
+        }
+        let line: str = str_trim(input("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[38;2;230;242;236m"))
         if line == "__CTRL_C__" {
             running = 0
             continue
@@ -751,11 +795,11 @@ fn cmd_repl() -> i64 {
             let cparts: [str] = str_split(line, ":")
             if len(cparts) >= 3 && str_is_i64(cparts[1]) {
                 let ccol: i64 = str_to_i64(cparts[1])
-                let x_mode_start: i64 = 3
+                let x_mode_start: i64 = in_col
                 let x_mode_end: i64 = x_mode_start + str_len(mode_str)
                 let x_model_start: i64 = x_mode_end + 3
                 let x_model_end: i64 = x_model_start + str_len(model)
-                let x_prov_start: i64 = x_model_end + 3
+                let x_prov_start: i64 = x_model_end + 2
                 let x_prov_end: i64 = x_prov_start + str_len(prov_str)
                 let x_eff_start: i64 = x_prov_end + 3
                 let x_eff_end: i64 = x_eff_start + str_len(effort_str)
@@ -775,6 +819,11 @@ fn cmd_repl() -> i64 {
         }
         if str_len(line) == 0 {
             continue
+        }
+        if home_mode == 1 {
+            home_mode = 0
+            print("\x1b[2J\x1b[H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m  ● " + active_session_id() + "\x1b[0m   \x1b[38;2;100;116;139m+ /new\x1b[0m")
+            cursor_row = 3
         }
         print("\x1b[" + i64_to_str(cursor_row) + ";1H\x1b[2K\x1b[38;2;52;211;153m┃\x1b[0m \x1b[38;2;230;242;236m" + line + "\x1b[0m")
         cursor_row = cursor_row + 2
