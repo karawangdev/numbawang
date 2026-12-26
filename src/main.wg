@@ -49,6 +49,72 @@ fn new_session_id() -> str {
     return sid
 }
 
+fn render_md_inline(s: str) -> str {
+    var out: str = s
+    var parts: [str] = str_split(out, "**")
+    if len(parts) >= 3 {
+        var rebuilt: str = ""
+        var i: i64 = 0
+        while i < len(parts) {
+            if i % 2 == 1 && i < len(parts) - 1 {
+                rebuilt = rebuilt + "\x1b[1;38;2;230;242;236m" + parts[i] + "\x1b[0m"
+            } else {
+                rebuilt = rebuilt + parts[i]
+            }
+            i = i + 1
+        }
+        out = rebuilt
+    }
+    var cparts: [str] = str_split(out, "`")
+    if len(cparts) >= 3 {
+        var crebuilt: str = ""
+        var j: i64 = 0
+        while j < len(cparts) {
+            if j % 2 == 1 && j < len(cparts) - 1 {
+                crebuilt = crebuilt + "\x1b[48;2;18;32;29m\x1b[38;2;45;212;191m " + cparts[j] + " \x1b[0m"
+            } else {
+                crebuilt = crebuilt + cparts[j]
+            }
+            j = j + 1
+        }
+        out = crebuilt
+    }
+    return out
+}
+
+fn format_response(content: str) -> str {
+    var out: str = str_replace(content, "\\n", "\n")
+    out = str_replace(out, "\\\"", "\"")
+    out = str_replace(out, "\\t", "  ")
+    out = str_replace(out, "\\\\", "\\")
+    let olines: [str] = str_split(out, "\n")
+    var pretty: str = ""
+    var in_code: i64 = 0
+    for ol in olines {
+        var ln: str = ol
+        if str_starts_with(str_trim(ln), "```") {
+            if in_code == 0 {
+                in_code = 1
+                ln = "\x1b[38;2;31;47;42m──────────────────────────────\x1b[0m"
+            } else {
+                in_code = 0
+                ln = "\x1b[38;2;31;47;42m──────────────────────────────\x1b[0m"
+            }
+        } else if in_code == 1 {
+            ln = "\x1b[48;2;12;20;18m\x1b[38;2;45;212;191m " + ln + " \x1b[0m"
+        } else if str_starts_with(ln, "- ") || str_starts_with(ln, "* ") {
+            ln = "\x1b[38;2;52;211;153m•\x1b[0m " + render_md_inline(str_slice(ln, 2, str_len(ln)))
+        } else if str_starts_with(ln, "### ") || str_starts_with(ln, "## ") || str_starts_with(ln, "# ") {
+            ln = "\x1b[1;38;2;45;212;191m" + render_md_inline(ln) + "\x1b[0m"
+        } else {
+            ln = render_md_inline(ln)
+        }
+        if str_len(pretty) > 0 { pretty = pretty + "\n" }
+        pretty = pretty + "  " + ln
+    }
+    return pretty
+}
+
 fn llm_chat(url: str, api_key: str, model: str, prompt: str) -> str {
     fs_mkdir(".numbawang")
     fs_mkdir(sessions_dir())
@@ -99,23 +165,7 @@ fn llm_chat(url: str, api_key: str, model: str, prompt: str) -> str {
     }
     let asst_line: str = "{\"role\":\"assistant\",\"content\":\"" + json_escape(content) + "\"}\n"
     fs_write(sess, fs_read(sess) + asst_line)
-    var out: str = str_replace(content, "\\n", "\n")
-    out = str_replace(out, "\\\"", "\"")
-    out = str_replace(out, "\\t", "  ")
-    out = str_replace(out, "\\\\", "\\")
-    let olines: [str] = str_split(out, "\n")
-    var pretty: str = ""
-    for ol in olines {
-        var ln: str = ol
-        if str_starts_with(ln, "- ") || str_starts_with(ln, "* ") {
-            ln = "\x1b[38;2;52;211;153m•\x1b[0m " + str_slice(ln, 2, str_len(ln))
-        } else if str_starts_with(ln, "### ") || str_starts_with(ln, "## ") || str_starts_with(ln, "# ") {
-            ln = "\x1b[1;38;2;45;212;191m" + ln + "\x1b[0m"
-        }
-        if str_len(pretty) > 0 { pretty = pretty + "\n" }
-        pretty = pretty + "  " + ln
-    }
-    return pretty
+    return format_response(content)
 }
 
 fn print_banner() -> i64 {
@@ -949,14 +999,14 @@ fn cmd_repl() -> i64 {
         }
         if home_mode == 1 {
             home_mode = 0
-            print("\x1b[2J\x1b[H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m  ● " + active_session_id() + "\x1b[0m   \x1b[38;2;100;116;139m+ /new\x1b[0m")
-            cursor_row = 3
+            print("\x1b[2J\x1b[H")
+            let rc_top: i64 = rows - 5
+            if rc_top < 4 { rc_top = 4 }
+            print("\x1b[2;" + i64_to_str(rc_top) + "r")
+            print("\x1b[2;1H")
         }
-        print("\x1b[" + i64_to_str(cursor_row) + ";1H\x1b[2K\x1b[38;2;52;211;153m┃\x1b[0m \x1b[38;2;230;242;236m" + line + "\x1b[0m")
-        cursor_row = cursor_row + 2
-        if cursor_row > rows - 4 {
-            cursor_row = rows - 4
-        }
+        print("")
+        print("  \x1b[48;2;16;34;28m\x1b[38;2;52;211;153m you \x1b[0m \x1b[1;38;2;230;242;236m" + line + "\x1b[0m")
         log_session("> " + line)
         if line == "/quit" || line == "/exit" || line == "quit" || line == "exit" {
             print("bye.")
@@ -1090,7 +1140,7 @@ fn cmd_repl() -> i64 {
             ask_llm(model, line)
         }
     }
-    print("\x1b[?1000l\x1b[?1006l\x1b[?1049l")
+    print("\x1b[r\x1b[?1000l\x1b[?1006l\x1b[?1049l")
     let end_sid: str = active_session_id()
     print("Resume this chat: \x1b[38;2;52;211;153mnw resume " + end_sid + "\x1b[0m")
     return 0
