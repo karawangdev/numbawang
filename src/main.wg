@@ -505,8 +505,8 @@ fn cmd_repl() -> i64 {
             continue
         }
         if line == "__SHIFT_TAB__" {
-            let nm: str = cycle_mode()
-            print("  \x1b[38;2;52;211;153mMode:\x1b[0m " + nm)
+            cycle_mode()
+            print("\x1b[6A\x1b[1G\x1b[J")
             continue
         }
         if str_starts_with(line, "__CLICK__:") {
@@ -520,15 +520,13 @@ fn cmd_repl() -> i64 {
                 let x_eff_start: i64 = x_mode_end + 3
                 if ccol >= x_start && ccol <= x_model_end {
                     model = cycle_model(model)
-                    print("  \x1b[38;2;52;211;153mModel:\x1b[0m " + model)
                 } else if ccol >= x_mode_start && ccol <= x_mode_end {
-                    let nm: str = cycle_mode()
-                    print("  \x1b[38;2;52;211;153mMode:\x1b[0m " + nm)
+                    cycle_mode()
                 } else if ccol >= x_eff_start {
-                    let ne: str = cycle_effort()
-                    print("  \x1b[38;2;52;211;153mEffort:\x1b[0m " + ne)
+                    cycle_effort()
                 }
             }
+            print("\x1b[6A\x1b[1G\x1b[J")
             continue
         }
         log_session("> " + line)
