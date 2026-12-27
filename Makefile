@@ -16,7 +16,9 @@ test: build
 	bash tests/smoke.sh
 
 e2e: build
-	python3 tests/e2e_pty.py
+	$(WANGC) build tests/e2e.wg -o /tmp/nw_e2e --strip
+	command -v codesign >/dev/null 2>&1 && codesign --force --sign - /tmp/nw_e2e >/dev/null 2>&1 || true
+	NW_BIN=./$(BIN) /tmp/nw_e2e; rc=$$?; rm -f /tmp/nw_e2e; exit $$rc
 
 install: build
 	cp -f $(BIN) $(HOME)/.local/bin/$(BIN)

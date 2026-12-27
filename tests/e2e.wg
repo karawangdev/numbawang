@@ -1,0 +1,171 @@
+// Permanent pure-Wang PTY end-to-end regression suite for NumbaWang (nw).
+// Zero Python runtime dependency — compiles to a tiny native binary via wangc.
+
+fn check_ok(name: str, ok: bool, detail: str) -> i64 {
+    if ok {
+        print("[PASS] " + name)
+        return 0
+    }
+    if str_len(detail) > 0 {
+        print("[FAIL] " + name + " (" + detail + ")")
+    } else {
+        print("[FAIL] " + name)
+    }
+    return 1
+}
+
+fn run_modal_check(nw_abs: str, cwd: str, cmd: str, needle: str, label: str) -> i64 {
+    let fd: i64 = pty_open(nw_abs, cwd, 28, 96)
+    if fd < 0 { return check_ok(label, false, "pty_open failed") }
+    var out: str = pty_read(fd, 500)
+    pty_write(fd, "1")
+    out = out + pty_read(fd, 250)
+    pty_write(fd, cmd)
+    out = out + pty_read(fd, 350)
+    pty_write(fd, "q")
+    out = out + pty_read(fd, 150)
+    pty_write(fd, "\x03")
+    out = out + pty_read(fd, 150)
+    pty_write(fd, "\x03")
+    out = out + pty_read(fd, 200)
+    pty_close(fd)
+    let clean: str = strip_ansi(out)
+    return check_ok(label, str_contains(clean, needle), "")
+}
+
+fn main() {
+    var nw_bin: str = env_get("NW_BIN")
+    if str_len(nw_bin) == 0 { nw_bin = "./nw" }
+    var nw_abs: str = nw_bin
+    if !str_starts_with(nw_bin, "/") {
+        nw_abs = fs_cwd() + "/" + nw_bin
+    }
+    let tmp: str = "/tmp/nw_suite_wg_" + i64_to_str(time_ms())
+    fs_mkdir(tmp)
+    let git_cmd: str = "git -C " + shell_quote(tmp) + " init -q"
+    proc_system(git_cmd)
+    var fails: i64 = 0
+
+    // 1. Folder trust reject
+    let fd1: i64 = pty_open(nw_abs, tmp, 28, 96)
+    var out1: str = pty_read(fd1, 500)
+    pty_write(fd1, "3")
+    out1 = out1 + pty_read(fd1, 250)
+    let rc1: i64 = pty_close(fd1)
+    let t1: str = strip_ansi(out1)
+    fails = fails + check_ok("trust modal rejects cleanly", str_contains(t1, "Confirm folder trust") && str_contains(t1, "Exited: folder not trusted.") && rc1 == 0, "")
+
+    // 2. Trust -> 0-tok -> double Ctrl+C -> clipboard resume
+    let fd2: i64 = pty_open(nw_abs, tmp, 28, 96)
+    var out2: str = pty_read(fd2, 500)
+    pty_write(fd2, "1")
+    out2 = out2 + pty_read(fd2, 300)
+    pty_write(fd2, "halo\r")
+    out2 = out2 + pty_read(fd2, 400)
+    pty_write(fd2, "\x03")
+    out2 = out2 + pty_read(fd2, 200)
+    pty_write(fd2, "\x03")
+    out2 = out2 + pty_read(fd2, 300)
+    let rc2: i64 = pty_close(fd2)
+    let t2: str = strip_ansi(out2)
+    fails = fails + check_ok("0-tok reply + double Ctrl+C modal", str_contains(t2, "0 tok") && str_contains(t2, "Exit NumbaWang?") && rc2 == 0, "")
+    let clip: str = str_trim(proc_capture("pbpaste"))
+    fails = fails + check_ok("auto-copy resume command on exit", str_starts_with(clip, "nw resume "), clip)
+    var sid: str = ""
+    if str_starts_with(clip, "nw resume ") {
+        let cparts: [str] = str_split(clip, " ")
+        if len(cparts) >= 3 { sid = str_trim(cparts[2]) }
+    }
+
+    // 3. --conversation=<sid> replays persisted 0-tok reply
+    if str_len(sid) > 0 {
+        let rcmd: str = shell_quote(nw_abs) + " --conversation=" + shell_quote(sid)
+        let fd3: i64 = pty_open(rcmd, tmp, 28, 96)
+        var out3: str = pty_read(fd3, 500)
+        pty_write(fd3, "1")
+        out3 = out3 + pty_read(fd3, 300)
+        pty_write(fd3, "\x03")
+        out3 = out3 + pty_read(fd3, 200)
+        pty_write(fd3, "\x03")
+        out3 = out3 + pty_read(fd3, 250)
+        pty_close(fd3)
+        fails = fails + check_ok("--conversation=<id> replays 0-tok", str_contains(strip_ansi(out3), "0 tok"), "")
+        let sf: str = env_get("HOME") + "/.config/numbawang/sessions/" + sid + ".jsonl"
+        if fs_exists(sf) { fs_remove(sf) }
+    } else {
+        fails = fails + check_ok("--conversation=<id> replays 0-tok", false, "no sid")
+    }
+
+    // 4. Palette live filter (/prov -> /copilot)
+    let fd4: i64 = pty_open(nw_abs, tmp, 28, 96)
+    var out4: str = pty_read(fd4, 500)
+    pty_write(fd4, "1")
+    out4 = out4 + pty_read(fd4, 250)
+    pty_write(fd4, "/prov")
+    out4 = out4 + pty_read(fd4, 250)
+    pty_write(fd4, "\x1b")
+    out4 = out4 + pty_read(fd4, 150)
+    pty_write(fd4, "\x03")
+    out4 = out4 + pty_read(fd4, 150)
+    pty_write(fd4, "\x03")
+    out4 = out4 + pty_read(fd4, 200)
+    pty_close(fd4)
+    let t4: str = strip_ansi(out4)
+    fails = fails + check_ok("palette /prov matches /copilot", str_contains(t4, "Commands") && str_contains(t4, "/copilot"), "")
+
+    // 5. All GUI modals open cleanly
+    fails = fails + run_modal_check(nw_abs, tmp, "/sessions\r", "Sessions", "/sessions modal")
+    fails = fails + run_modal_check(nw_abs, tmp, "/skills\r", "Skills (SKILL.md)", "/skills modal")
+    fails = fails + run_modal_check(nw_abs, tmp, "/memory\r", "Memory", "/memory modal")
+    fails = fails + run_modal_check(nw_abs, tmp, "/status\r", "Status", "/status modal")
+    fails = fails + run_modal_check(nw_abs, tmp, "/models\r", "Models", "/models modal")
+    fails = fails + run_modal_check(nw_abs, tmp, "/profiles\r", "Profiles", "/profiles modal")
+    fails = fails + run_modal_check(nw_abs, tmp, "/setup\r", "Setup Provider", "/setup modal")
+    fails = fails + run_modal_check(nw_abs, tmp, "/help\r", "Commands", "/help modal")
+
+    // 6. Typed slash command with args (/mode yolo)
+    let fd6: i64 = pty_open(nw_abs, tmp, 28, 96)
+    var out6: str = pty_read(fd6, 500)
+    pty_write(fd6, "1")
+    out6 = out6 + pty_read(fd6, 250)
+    pty_write(fd6, "/mode yolo\r")
+    out6 = out6 + pty_read(fd6, 300)
+    pty_write(fd6, "\x03")
+    out6 = out6 + pty_read(fd6, 150)
+    pty_write(fd6, "\x03")
+    out6 = out6 + pty_read(fd6, 200)
+    pty_close(fd6)
+    fails = fails + check_ok("typed /mode yolo via palette", str_contains(strip_ansi(out6), "Mode set to:"), "")
+
+    // 7. Multi-paste collapse (10 images -> single summary badge)
+    let fd7: i64 = pty_open(nw_abs, tmp, 28, 96)
+    var out7: str = pty_read(fd7, 500)
+    pty_write(fd7, "1")
+    out7 = out7 + pty_read(fd7, 250)
+    var pi: i64 = 0
+    while pi < 10 {
+        let img_seq: str = "\x1b[200~[Image #" + i64_to_str(pi) + "](/tmp/17983234000" + i64_to_str(pi) + ".png)\x1b[201~"
+        pty_write(fd7, img_seq)
+        out7 = out7 + pty_read(fd7, 40)
+        pi = pi + 1
+    }
+    pty_write(fd7, "\x03")
+    out7 = out7 + pty_read(fd7, 200)
+    pty_write(fd7, "\x03")
+    out7 = out7 + pty_read(fd7, 200)
+    pty_close(fd7)
+    fails = fails + check_ok("10 consecutive image pastes collapse cleanly", str_contains(strip_ansi(out7), "[10 pasted"), "")
+
+    // 8. Zero python3 inside src/
+    let py_hits: str = str_trim(proc_capture("grep -rn python3 src/ || true"))
+    fails = fails + check_ok("zero python3 calls in src/", str_len(py_hits) == 0, py_hits)
+
+    let rm_cmd: str = "rm -rf " + shell_quote(tmp)
+    proc_system(rm_cmd)
+
+    if fails > 0 {
+        print("\nFAILED (" + i64_to_str(fails) + ")")
+        os_exit(1)
+    }
+    print("\nALL E2E PTY SUITE CHECKS PASSED!")
+}
