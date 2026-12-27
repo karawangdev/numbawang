@@ -294,12 +294,15 @@ fn cmd_setup() -> i64 {
     print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m6) GitHub Models  \x1b[38;2;100;116;139mmodels.inference.ai.azure.com\x1b[0m")
     r = r + 1
     print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m7) Custom URL     \x1b[38;2;100;116;139mOpenAI-compatible\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m7) Apple Intel.   \x1b[38;2;52;211;153mon-device fm (free)\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m8) Custom URL     \x1b[38;2;100;116;139mOpenAI-compatible\x1b[0m")
     r = r + 1
     print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
     r = r + 1
     print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
-    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139mSelect 1-7 to configure · q to cancel\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139mSelect 1-8 to configure · q to cancel\x1b[0m")
     r = r + 1
     print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
     let choice: str = str_trim(input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m❯ \x1b[38;2;230;242;236m"))
@@ -327,6 +330,9 @@ fn cmd_setup() -> i64 {
         prov = "github-models"
         url = "https://models.inference.ai.azure.com/chat/completions"
     } else if choice == "7" {
+        print("\x1b[0m\x1b[2J\x1b[H")
+        return cmd_apple_setup()
+    } else if choice == "8" {
         let raw_url: str = str_trim(input("  API URL (https://...): "))
         url = normalize_api_url(raw_url)
         if str_len(url) == 0 {
@@ -345,7 +351,7 @@ fn cmd_setup() -> i64 {
     }
 
     var key: str = ""
-    if prov != "ollama" {
+    if prov != "ollama" && prov != "apple" {
         key = str_trim(input("  API Key (leave blank to use env OPENAI_API_KEY/NW_API_KEY): "))
     }
 
@@ -1021,6 +1027,87 @@ fn cmd_copilot_login() -> i64 {
     print("\x1b[" + i64_to_str(r + 5) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[" + i64_to_str(r + 5) + ";" + i64_to_str(mpad + 3) + "H\x1b[1;38;2;52;211;153mConnected!\x1b[0m\x1b[48;2;20;36;31m \x1b[38;2;230;242;236mdefault: " + def_model + "\x1b[0m")
     sleep_ms(1200)
     print("\x1b[0m\x1b[2J\x1b[H")
+    return 0
+}
+
+fn fm_available() -> i64 {
+    if !fs_exists("/usr/bin/fm") { return 0 }
+    let out: str = proc_capture("/usr/bin/fm models 2>&1")
+    if str_contains(out, "system") && !str_contains(out, "NOT AGREED") && !str_contains(out, "unavailable") {
+        return 1
+    }
+    return 0
+}
+
+fn ensure_fm_server() -> i64 {
+    if !fs_exists("/usr/bin/fm") { return 0 }
+    if proc_system("curl -sf --max-time 1 http://127.0.0.1:1976/health >/dev/null 2>&1") == 0 {
+        return 1
+    }
+    proc_system("nohup /usr/bin/fm serve --host 127.0.0.1 --port 1976 >/tmp/nw_fm.log 2>&1 </dev/null &")
+    var tries: i64 = 0
+    while tries < 20 {
+        sleep_ms(150)
+        if proc_system("curl -sf --max-time 1 http://127.0.0.1:1976/health >/dev/null 2>&1") == 0 {
+            return 1
+        }
+        tries = tries + 1
+    }
+    return 0
+}
+
+fn fm_run_prompt(instr: str, text: str) -> str {
+    if !fs_exists("/usr/bin/fm") { return "" }
+    let clipped: str = cap_output(text, 3500)
+    let cmd: str = "/usr/bin/fm respond --no-stream -i " + shell_quote(instr) + " " + shell_quote(clipped) + " 2>/dev/null"
+    let res: str = str_trim(proc_capture(cmd))
+    if str_contains(res, "NOT AGREED") { return "" }
+    return res
+}
+
+fn fm_distill_tool(tool_out: str) -> str {
+    let instr: str = "Compress this tool output into max 3 short bullet lines preserving only key errors, file names, line numbers, and concrete facts. No preamble."
+    return fm_run_prompt(instr, tool_out)
+}
+
+fn fm_refine_prompt(raw: str) -> str {
+    let instr: str = "You are a prompt editor. Do NOT answer the request and do NOT write code. Rewrite the user text into one concise, token-efficient instruction (under 25 words) preserving exact file names, identifiers, and requirements. Output only the rewritten prompt."
+    return fm_run_prompt(instr, raw)
+}
+
+fn fm_summarize_history(raw: str) -> str {
+    let instr: str = "Summarize this chat transcript into max 4 concise bullet lines preserving decisions, edited files, open bugs, and user constraints. No preamble."
+    return fm_run_prompt(instr, raw)
+}
+
+fn cmd_apple_setup() -> i64 {
+    if !fs_exists("/usr/bin/fm") {
+        show_error_modal("Apple FM Unavailable", "/usr/bin/fm was not found on this Mac.", "Requires macOS 26+ with Apple Foundation Models CLI.")
+        return 1
+    }
+    let mchk: str = proc_capture("/usr/bin/fm models 2>&1")
+    if str_contains(mchk, "NOT AGREED") {
+        show_error_modal("License Required", "Foundation Models CLI terms not accepted yet.", "Run 'sudo fm license' once in Terminal, then /apple.")
+        return 1
+    }
+    print("  \x1b[38;2;148;163;184m⋯ Starting Apple Foundation Models server (127.0.0.1:1976)...\x1b[0m")
+    if ensure_fm_server() == 0 {
+        show_error_modal("Apple FM Server Failed", "Could not start fm serve on 127.0.0.1:1976.", "Check /tmp/nw_fm.log or run 'fm serve' manually.")
+        return 1
+    }
+    var models_csv: str = "system"
+    if str_contains(mchk, "✓ pcc") {
+        models_csv = "system,pcc"
+    }
+    let cur_mode: str = read_cfg("mode", "ask")
+    let cur_eff: str = read_cfg("effort", "medium")
+    let cur_assist: str = read_cfg("fm_assist", "off")
+    let prof_body: str = "provider=apple\napi_url=http://127.0.0.1:1976/v1/chat/completions\nmodel=system\nmodels=" + models_csv + "\napi_key=\nmode=" + cur_mode + "\neffort=" + cur_eff + "\nfm_assist=" + cur_assist + "\nmax_steps=10\nsafe_mode=1\n"
+    fs_mkdir(config_dir())
+    fs_mkdir(config_dir() + "/profiles")
+    fs_write(config_dir() + "/profiles/apple", prof_body)
+    fs_write(config_path(), prof_body)
+    show_info_modal("Apple Foundation Models Ready", "provider: apple (local, free)\nmodel:    system (on-device AFM)\nmodels:   " + models_csv + "\nendpoint: http://127.0.0.1:1976/v1", "Tip: /assist to toggle local filtering · /refine <prompt>")
     return 0
 }
 

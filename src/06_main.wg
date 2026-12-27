@@ -278,6 +278,45 @@ fn cmd_repl(is_resume: i64) -> i64 {
             print("\x1b[0m")
             model = get_default_model()
             if str_len(model) == 0 { model = "unconfigured" }
+        } else if line == "/apple" || line == "/login apple" {
+            print("\x1b[?1000l\x1b[?1006l")
+            cmd_apple_setup()
+            print("\x1b[0m\x1b[?1000h\x1b[?1006h")
+            model = get_default_model()
+            if str_len(model) == 0 { model = "unconfigured" }
+            if home_mode == 0 {
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
+                replay_session_viewport(active_session_id(), cols, rows, model, 0)
+            }
+        } else if line == "/assist" {
+            let cur_a: str = read_cfg("fm_assist", "off")
+            var na: str = "on"
+            if cur_a == "on" { na = "off" }
+            if na == "on" && fm_available() == 0 {
+                print("  \x1b[38;2;251;191;36mApple FM unavailable\x1b[0m — requires macOS 26+ and 'sudo fm license'.")
+            } else {
+                set_cfg("fm_assist", na)
+                print("  \x1b[38;2;52;211;153mfm assist:\x1b[0m " + na + " (local tool-output distillation & smart /compact)")
+            }
+        } else if str_starts_with(line, "/refine ") {
+            let raw_p: str = str_trim(str_slice(line, 8, str_len(line)))
+            if fm_available() == 0 {
+                print("  \x1b[38;2;251;191;36mApple FM unavailable\x1b[0m — requires macOS 26+ and 'sudo fm license'.")
+            } else if str_len(raw_p) == 0 {
+                print("  \x1b[38;2;148;163;184mUsage: /refine <prompt>\x1b[0m")
+            } else {
+                print("  \x1b[38;2;148;163;184m⋯ Refining with on-device Apple FM...\x1b[0m")
+                let ref_p: str = fm_refine_prompt(raw_p)
+                if str_len(ref_p) > 0 {
+                    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m refined \x1b[0m " + ref_p)
+                    proc_system("printf '%s' " + shell_quote(ref_p) + " | pbcopy")
+                    print("  \x1b[38;2;100;116;139m(" + i64_to_str(str_len(raw_p)) + " → " + i64_to_str(str_len(ref_p)) + " chars · copied to clipboard)\x1b[0m")
+                } else {
+                    print("  \x1b[38;2;248;113;113mRefinement failed.\x1b[0m")
+                }
+            }
+        } else if line == "/refine" {
+            print("  \x1b[38;2;148;163;184mUsage: /refine <prompt>\x1b[0m")
         } else if line == "/copilot" || line == "/login copilot" || line == "/login" {
             print("\x1b[?1000l\x1b[?1006l")
             cmd_copilot_login()
@@ -365,8 +404,34 @@ fn cmd_repl(is_resume: i64) -> i64 {
         } else if line == "/compact" {
             let sess_p: str = session_file(active_session_id())
             if fs_exists(sess_p) {
-                proc_system("tail -n 12 " + shell_quote(sess_p) + " > /tmp/nw_s.tmp && mv /tmp/nw_s.tmp " + shell_quote(sess_p))
-                print("  \x1b[38;2;52;211;153mCompacted\x1b[0m session to last 12 messages.")
+                if read_cfg("fm_assist", "off") == "on" && fm_available() == 1 {
+                    let full_s: str = fs_read(sess_p)
+                    let flines: [str] = str_split(full_s, "\n")
+                    let nlines: i64 = len(flines)
+                    var old_s: str = ""
+                    if nlines > 13 {
+                        let keep_n: i64 = nlines - 13
+                        old_s = proc_capture("head -n " + i64_to_str(keep_n) + " " + shell_quote(sess_p) + " 2>/dev/null")
+                    }
+                    var recap: str = ""
+                    if str_len(str_trim(old_s)) > 80 {
+                        print("  \x1b[38;2;148;163;184m⋯ Summarizing dropped messages with Apple FM...\x1b[0m")
+                        recap = fm_summarize_history(old_s)
+                    }
+                    proc_system("tail -n 12 " + shell_quote(sess_p) + " > /tmp/nw_s.tmp")
+                    if str_len(recap) > 0 {
+                        let rline: str = "{\"role\":\"system\",\"content\":\"Prior context summary: " + json_escape(recap) + "\"}\n"
+                        fs_write(sess_p, rline + fs_read("/tmp/nw_s.tmp"))
+                        fs_remove("/tmp/nw_s.tmp")
+                        print("  \x1b[38;2;52;211;153mCompacted\x1b[0m to 12 msgs + Apple FM summary (0 cloud tok).")
+                    } else {
+                        proc_system("mv /tmp/nw_s.tmp " + shell_quote(sess_p))
+                        print("  \x1b[38;2;52;211;153mCompacted\x1b[0m session to last 12 messages.")
+                    }
+                } else {
+                    proc_system("tail -n 12 " + shell_quote(sess_p) + " > /tmp/nw_s.tmp && mv /tmp/nw_s.tmp " + shell_quote(sess_p))
+                    print("  \x1b[38;2;52;211;153mCompacted\x1b[0m session to last 12 messages.")
+                }
             } else {
                 print("  (nothing to compact)")
             }
@@ -374,7 +439,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             let sf: str = session_file(active_session_id())
             var tok_est: i64 = 0
             if fs_exists(sf) { tok_est = str_len(fs_read(sf)) / 4 }
-            let s_info: str = "provider: " + read_cfg("provider", "none") + "\nmodel:    " + model + "\nmode:     " + read_cfg("mode", "ask") + "\neffort:   " + read_cfg("effort", "medium") + "\nsession:  " + active_session_id() + " (~" + i64_to_str(tok_est) + " tok)\nskills:   " + read_cfg("skills", "krwg-tools") + "\nurl:      " + get_api_url()
+            let s_info: str = "provider: " + read_cfg("provider", "none") + "\nmodel:    " + model + "\nmode:     " + read_cfg("mode", "ask") + "\neffort:   " + read_cfg("effort", "medium") + "\nassist:   " + read_cfg("fm_assist", "off") + " (local Apple FM)\nsession:  " + active_session_id() + " (~" + i64_to_str(tok_est) + " tok)\nskills:   " + read_cfg("skills", "krwg-tools") + "\nurl:      " + get_api_url()
             show_info_modal("Status", s_info, "NumbaWang v0.0.5 · pure Wang")
             if home_mode == 0 {
                 print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
@@ -522,6 +587,11 @@ fn main() {
             print("FAILED to update nw (exit " + i64_to_str(rc) + ").")
             os_exit(1)
         }
+        return
+    }
+    if cmd == "apple" {
+        let rc: i64 = cmd_apple_setup()
+        if rc != 0 { os_exit(1) }
         return
     }
     if cmd == "copilot" || cmd == "login" {
