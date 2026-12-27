@@ -487,16 +487,25 @@ fn cmd_repl(is_resume: i64) -> i64 {
                         old_s = proc_capture("head -n " + i64_to_str(keep_n) + " " + shell_quote(sess_p) + " 2>/dev/null")
                     }
                     var recap: str = ""
+                    let cbk: str = detect_local_assist(0)
                     if str_len(str_trim(old_s)) > 80 {
-                        print("  \x1b[38;2;148;163;184m⋯ Summarizing dropped messages with Apple FM...\x1b[0m")
+                        let csp: str = "\r\x1b[2K  \x1b[38;2;45;212;191m⋯ " + icon_for("save") + " save:" + cbk + "\x1b[0m \x1b[38;2;100;116;139msummarizing dropped messages...\x1b[0m"
+                        proc_system("printf '%s' " + shell_quote(csp) + " >/dev/tty 2>/dev/null")
                         recap = fm_summarize_history(old_s)
+                        proc_system("printf '\\r\\x1b[2K' >/dev/tty 2>/dev/null")
                     }
                     proc_system("tail -n 12 " + shell_quote(sess_p) + " > /tmp/nw_s.tmp")
                     if str_len(recap) > 0 {
+                        let orig_c: i64 = str_len(old_s)
+                        let new_c: i64 = str_len(recap)
+                        var saved_c: i64 = orig_c - new_c
+                        if saved_c > 0 { record_saved_bytes(saved_c) }
+                        var pct_c: i64 = 0
+                        if orig_c > 0 && saved_c > 0 { pct_c = (saved_c * 100) / orig_c }
                         let rline: str = "{\"role\":\"system\",\"content\":\"Prior context summary: " + json_escape(recap) + "\"}\n"
                         fs_write(sess_p, rline + fs_read("/tmp/nw_s.tmp"))
                         fs_remove("/tmp/nw_s.tmp")
-                        print("  \x1b[38;2;52;211;153mCompacted\x1b[0m to 12 msgs + Apple FM summary (0 cloud tok).")
+                        print("  \x1b[48;2;14;40;36m\x1b[38;2;45;212;191m " + icon_for("save") + " save:" + cbk + " \x1b[0m \x1b[38;2;100;116;139mcompacted " + i64_to_str(orig_c) + "b → " + i64_to_str(new_c) + "b (−" + i64_to_str(pct_c) + "%)\x1b[0m")
                     } else {
                         proc_system("mv /tmp/nw_s.tmp " + shell_quote(sess_p))
                         print("  \x1b[38;2;52;211;153mCompacted\x1b[0m session to last 12 messages.")
@@ -512,7 +521,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             let sf: str = session_file(active_session_id())
             var tok_est: i64 = 0
             if fs_exists(sf) { tok_est = str_len(fs_read(sf)) / 4 }
-            let s_info: str = "provider: " + read_cfg("provider", "none") + "\nmodel:    " + model + "\nmode:     " + read_cfg("mode", "ask") + "\neffort:   " + read_cfg("effort", "medium") + "\nassist:   " + read_cfg("fm_assist", "off") + " (local Apple FM / Ollama)\nicons:    " + read_cfg("icons", "unicode") + " (/icons to toggle nerd)\nsession:  " + active_session_id() + " (~" + i64_to_str(tok_est) + " tok)\nskills:   " + read_cfg("skills", "krwg-tools") + "\nurl:      " + get_api_url()
+            let s_info: str = "provider: " + read_cfg("provider", "none") + "\nmodel:    " + model + "\nmode:     " + read_cfg("mode", "ask") + "\neffort:   " + read_cfg("effort", "medium") + "\nassist:   " + read_cfg("fm_assist", "off") + " (" + detect_local_assist(0) + ")\nsaved:    ~" + i64_to_str(session_saved_tok()) + " tok this session\nicons:    " + read_cfg("icons", "unicode") + " (/icons to toggle nerd)\nsession:  " + active_session_id() + " (~" + i64_to_str(tok_est) + " tok)\nskills:   " + read_cfg("skills", "krwg-tools") + "\nurl:      " + get_api_url()
             show_info_modal("Status", s_info, "NumbaWang v0.0.5 · pure Wang")
             if home_mode == 0 {
                 print("\x1b[2;" + i64_to_str(rows - 6) + "r")

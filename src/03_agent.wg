@@ -95,6 +95,32 @@ fn tool_allowed(kind: str, label: str) -> i64 {
     return confirm_action(label)
 }
 
+fn saved_stats_file() -> str {
+    return sess_base() + "/saved_" + active_session_id() + ".txt"
+}
+
+fn record_saved_bytes(saved_b: i64) -> i64 {
+    if saved_b <= 0 { return 0 }
+    fs_mkdir(sess_base())
+    let sf: str = saved_stats_file()
+    var prev: i64 = 0
+    if fs_exists(sf) {
+        let raw: str = str_trim(fs_read(sf))
+        if str_is_i64(raw) { prev = str_to_i64(raw) }
+    }
+    let next: i64 = prev + saved_b
+    fs_write(sf, i64_to_str(next))
+    return next
+}
+
+fn session_saved_tok() -> i64 {
+    let sf: str = saved_stats_file()
+    if !fs_exists(sf) { return 0 }
+    let raw: str = str_trim(fs_read(sf))
+    if str_is_i64(raw) { return str_to_i64(raw) / 4 }
+    return 0
+}
+
 fn distill_for_history(prompt: str) -> str {
     if str_len(prompt) > 300 && (str_starts_with(prompt, "Tool RUN_CMD") || str_starts_with(prompt, "Content of ") || str_starts_with(prompt, "LIST_DIR ") || str_starts_with(prompt, "SEARCH ") || str_starts_with(prompt, "OUTLINE ")) {
         if read_cfg("fm_assist", "off") == "on" && str_len(prompt) > 400 {
@@ -103,12 +129,21 @@ fn distill_for_history(prompt: str) -> str {
             var skip_self: i64 = 0
             if (pcur == "apple" && abk == "fm") || (pcur == "ollama" && abk == "ollama") { skip_self = 1 }
             if abk != "none" && skip_self == 0 {
+                let sp_msg: str = "\r\x1b[2K  \x1b[38;2;45;212;191m⋯ " + icon_for("save") + " save:" + abk + "\x1b[0m \x1b[38;2;100;116;139mfiltering output...\x1b[0m"
+                proc_system("printf '%s' " + shell_quote(sp_msg) + " >/dev/tty 2>/dev/null")
                 let smart: str = fm_distill_tool(prompt)
-                if str_len(smart) > 0 {
+                proc_system("printf '\\r\\x1b[2K' >/dev/tty 2>/dev/null")
+                if str_len(smart) > 0 && str_len(smart) < str_len(prompt) {
+                    let orig_n: i64 = str_len(prompt)
+                    let new_n: i64 = str_len(smart)
+                    let saved_b: i64 = orig_n - new_n
+                    let pct: i64 = (saved_b * 100) / orig_n
+                    record_saved_bytes(saved_b)
+                    print("  \x1b[48;2;14;40;36m\x1b[38;2;45;212;191m " + icon_for("save") + " save:" + abk + " \x1b[0m \x1b[38;2;100;116;139m" + i64_to_str(orig_n) + "b → " + i64_to_str(new_n) + "b (−" + i64_to_str(pct) + "%)\x1b[0m")
                     let nl0: i64 = str_index_of(prompt, "\n")
                     var hdr: str = str_slice(prompt, 0, 80)
                     if nl0 > 0 { hdr = str_slice(prompt, 0, nl0) }
-                    return hdr + " (" + abk + " distilled " + i64_to_str(str_len(prompt)) + "b->" + i64_to_str(str_len(smart)) + "b):\n" + smart
+                    return hdr + " (" + abk + " distilled " + i64_to_str(orig_n) + "b->" + i64_to_str(new_n) + "b):\n" + smart
                 }
             }
         }
