@@ -348,7 +348,7 @@ fn confirm_action_modal(label: str) -> i64 {
 }
 
 fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
-    let items: str = "/trace|Toggle expand/collapse tool trace\n/icons|Toggle unicode / Nerd Font icons\n/apple|Use Apple Foundation Models (on-device)\n/assist|Toggle local token saver (fm / ollama)\n/refine|Refine prompt with local model\n/copilot|Login GitHub Copilot provider (OAuth)\n/rewind|Undo last file edit/write\n/memory|View/edit learned preferences\n/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|Pick or switch active provider models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
+    let items: str = "/diff|Review colored git diff (+ rewind)\n/trace|Toggle expand/collapse tool trace\n/icons|Toggle unicode / Nerd Font icons\n/apple|Use Apple Foundation Models (on-device)\n/assist|Toggle local token saver (fm / ollama)\n/refine|Refine prompt with local model\n/copilot|Login GitHub Copilot provider (OAuth)\n/rewind|Undo last file edit/write\n/memory|View/edit learned preferences\n/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|Pick or switch active provider models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
     let rows_list: [str] = str_split(items, "\n")
     var filt: str = initial_filter
     print("\x1b[?1000l\x1b[?1006l")
@@ -424,6 +424,250 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
         }
     }
     return ""
+}
+
+fn list_at_candidates() -> str {
+    var out: str = "skill|krwg-tools|native Wang CLI tools\n"
+    let sraw: str = proc_capture("find \"$HOME/.gemini/skills\" \"$HOME/.agents/skills\" \"$HOME/.codex/skills\" -maxdepth 2 -name SKILL.md 2>/dev/null | head -n 30")
+    let slines: [str] = str_split(sraw, "\n")
+    for sl in slines {
+        let st: str = str_trim(sl)
+        if str_len(st) == 0 { continue }
+        let sp: [str] = str_split(st, "/")
+        if len(sp) >= 2 {
+            let sname: str = sp[len(sp) - 2]
+            if str_len(sname) > 0 && sname != "krwg-tools" && !str_contains(out, "skill|" + sname + "|") {
+                out = out + "skill|" + sname + "|SKILL.md\n"
+            }
+        }
+    }
+    let fraw: str = proc_capture("find . -maxdepth 3 -type f -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path './nw' 2>/dev/null | sed 's|^\\./||' | sort | head -n 80")
+    let flines: [str] = str_split(fraw, "\n")
+    for fl in flines {
+        let ft: str = str_trim(fl)
+        if str_len(ft) == 0 { continue }
+        out = out + "file|" + ft + "|attach file\n"
+    }
+    return out
+}
+
+fn cmd_at_palette(anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
+    let items: str = list_at_candidates()
+    let rows_list: [str] = str_split(items, "\n")
+    var filt: str = ""
+    var sel: i64 = 0
+    print("\x1b[?1000l\x1b[?1006l")
+    while 1 == 1 {
+        var mw: i64 = box_w
+        if mw < 36 { mw = 36 }
+        let mpad: i64 = anchor_col
+        let mp: str = str_repeat(" ", mpad)
+        let bg: str = str_repeat(" ", mw)
+        let lfilt: str = str_lower(filt)
+        var match_count: i64 = 0
+        var chosen: str = ""
+        for e0 in rows_list {
+            let t0: str = str_trim(e0)
+            if str_len(t0) == 0 { continue }
+            let ep0: [str] = str_split(t0, "|")
+            if len(ep0) < 3 { continue }
+            let nm0: str = ep0[1]
+            if str_len(lfilt) == 0 || str_contains(str_lower(nm0), lfilt) {
+                match_count = match_count + 1
+            }
+        }
+        var max_vis: i64 = 8
+        if sel < 0 { sel = 0 }
+        if match_count > 0 && sel >= match_count { sel = match_count - 1 }
+        if match_count == 0 { sel = 0 }
+        var scroll_st: i64 = 0
+        if sel >= max_vis { scroll_st = sel - max_vis + 1 }
+        var frame: str = "\x1b[?2026h"
+        var r: i64 = anchor_row - 11
+        if r < 2 { r = 2 }
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;45;212;191m@ Context\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mesc\x1b[0m"
+        r = r + 1
+        var mi: i64 = 0
+        var shown: i64 = 0
+        for entry in rows_list {
+            let te: str = str_trim(entry)
+            if str_len(te) == 0 { continue }
+            let ep: [str] = str_split(te, "|")
+            if len(ep) < 3 { continue }
+            let kind: str = ep[0]
+            let name: str = ep[1]
+            let desc: str = ep[2]
+            if str_len(lfilt) == 0 || str_contains(str_lower(name), lfilt) {
+                if mi == sel { chosen = name }
+                if mi >= scroll_st && shown < max_vis {
+                    var row_bg: str = "\x1b[48;2;12;20;18m"
+                    var marker: str = "  "
+                    if mi == sel {
+                        row_bg = "\x1b[48;2;20;44;36m"
+                        marker = "▸ "
+                    }
+                    var kcol: str = "\x1b[38;2;45;212;191m"
+                    if kind == "skill" { kcol = "\x1b[38;2;251;191;36m" }
+                    var disp_n: str = "@" + name
+                    var max_n: i64 = mw - 18
+                    if max_n < 14 { max_n = 14 }
+                    if str_len(disp_n) > max_n { disp_n = str_slice(disp_n, 0, max_n - 1) + "…" }
+                    frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + mp + row_bg + bg + "\x1b[0m"
+                    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 2) + "H" + row_bg + "\x1b[38;2;52;211;153m" + marker + kcol + disp_n + "\x1b[0m" + row_bg + "  \x1b[38;2;100;116;139m" + desc + "\x1b[0m"
+                    r = r + 1
+                    shown = shown + 1
+                }
+                mi = mi + 1
+            }
+        }
+        if shown == 0 {
+            frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+            frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;248;113;113mNo matching file or skill\x1b[0m"
+            r = r + 1
+            shown = 1
+        }
+        while shown < max_vis {
+            frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+            r = r + 1
+            shown = shown + 1
+        }
+        let f_txt: str = "↑/↓ move · Enter/Tab attach · Esc cancel"
+        var f_pad: i64 = mw - str_len(f_txt) - 2
+        if f_pad < 0 { f_pad = 0 }
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + mp + "\x1b[48;2;16;26;23m  \x1b[38;2;100;116;139m" + f_txt + str_repeat(" ", f_pad) + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(anchor_row) + ";1H\x1b[2K" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(anchor_row) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;45;212;191m@\x1b[38;2;230;242;236m" + filt + "\x1b[0m"
+        print(frame + "\x1b[?2026l")
+        let k: str = read_key()
+        if k == "__ESC__" || k == "__CTRL_C__" {
+            print("\x1b[0m")
+            return ""
+        }
+        if k == "__UP__" {
+            if sel > 0 { sel = sel - 1 }
+        } else if k == "__DOWN__" {
+            if sel + 1 < match_count { sel = sel + 1 }
+        } else if k == "__ENTER__" || k == "__TAB__" {
+            print("\x1b[0m")
+            if str_len(chosen) > 0 { return chosen }
+            return ""
+        } else if k == "__BS__" {
+            if str_len(filt) == 0 {
+                print("\x1b[0m")
+                return ""
+            }
+            filt = str_slice(filt, 0, str_len(filt) - 1)
+            sel = 0
+        } else if str_len(k) == 1 {
+            filt = filt + k
+            sel = 0
+        }
+    }
+    return ""
+}
+
+fn cmd_diff_modal() -> i64 {
+    var scroll: i64 = 0
+    print("\x1b[?1000l\x1b[?1006l")
+    while 1 == 1 {
+        var mode_lbl: str = "unstaged"
+        var raw: str = proc_capture("git diff --no-color 2>/dev/null")
+        if str_len(str_trim(raw)) == 0 {
+            raw = proc_capture("git diff --cached --no-color 2>/dev/null")
+            if str_len(str_trim(raw)) > 0 { mode_lbl = "staged" }
+            else { mode_lbl = "clean" }
+        }
+        let dlines: [str] = str_split(raw, "\n")
+        let nlines: i64 = len(dlines)
+        let cols: i64 = term_width()
+        if cols < 44 { cols = 80 }
+        let rows: i64 = term_height()
+        var mw: i64 = cols - 6
+        if mw > 96 { mw = 96 }
+        if mw < 38 { mw = 38 }
+        var mpad: i64 = (cols - mw) / 2
+        if mpad < 2 { mpad = 2 }
+        var vh: i64 = rows - 8
+        if vh > 22 { vh = 22 }
+        if vh < 6 { vh = 6 }
+        var max_s: i64 = nlines - vh
+        if max_s < 0 { max_s = 0 }
+        if scroll > max_s { scroll = max_s }
+        if scroll < 0 { scroll = 0 }
+        let mp: str = str_repeat(" ", mpad)
+        let bg: str = str_repeat(" ", mw)
+        var r: i64 = (rows - (vh + 2)) / 2
+        if r < 2 { r = 2 }
+        var frame: str = "\x1b[?2026h\x1b[0m\x1b[2J\x1b[H"
+        let hdr_title: str = "Git Diff · " + mode_lbl
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153m" + hdr_title + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m"
+        r = r + 1
+        if mode_lbl == "clean" {
+            frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+            frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m✓ Working tree clean — no changes to review.\x1b[0m"
+            r = r + 1
+            var emp: i64 = 1
+            while emp < vh {
+                frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+                r = r + 1
+                emp = emp + 1
+            }
+        } else {
+            var shown: i64 = 0
+            var li: i64 = scroll
+            let max_txt: i64 = mw - 4
+            while li < nlines && shown < vh {
+                var dl: str = str_replace(dlines[li], "\r", "")
+                if str_len(dl) > max_txt { dl = str_slice(dl, 0, max_txt - 1) + "…" }
+                var lbg: str = "\x1b[48;2;12;20;18m"
+                var lfg: str = "\x1b[38;2;148;163;184m"
+                if str_starts_with(dl, "diff --git") || str_starts_with(dl, "+++") || str_starts_with(dl, "---") || str_starts_with(dl, "index ") {
+                    lfg = "\x1b[1;38;2;251;191;36m"
+                } else if str_starts_with(dl, "@@") {
+                    lbg = "\x1b[48;2;14;32;34m"
+                    lfg = "\x1b[38;2;45;212;191m"
+                } else if str_starts_with(dl, "+") {
+                    lbg = "\x1b[48;2;14;34;26m"
+                    lfg = "\x1b[38;2;52;211;153m"
+                } else if str_starts_with(dl, "-") {
+                    lbg = "\x1b[48;2;40;18;20m"
+                    lfg = "\x1b[38;2;248;113;113m"
+                }
+                frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + lbg + bg + "\x1b[0m"
+                frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 2) + "H" + lbg + lfg + dl + "\x1b[0m"
+                r = r + 1
+                li = li + 1
+                shown = shown + 1
+            }
+            while shown < vh {
+                frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+                r = r + 1
+                shown = shown + 1
+            }
+        }
+        var ft: str = "j/k or ↑/↓ scroll · r rewind last edit · q close"
+        if str_len(ft) > mw - 4 { ft = "j/k scroll · r rewind · q close" }
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m" + ft + "\x1b[0m"
+        print(frame + "\x1b[?2026l")
+        let k: str = read_key()
+        if k == "q" || k == "__ESC__" || k == "__CTRL_C__" {
+            break
+        } else if k == "j" || k == "__DOWN__" {
+            scroll = scroll + 2
+        } else if k == "k" || k == "__UP__" {
+            scroll = scroll - 2
+        } else if k == "r" {
+            cmd_rewind()
+            scroll = 0
+        }
+    }
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
+    return 0
 }
 
 fn unescape_json_str(s: str) -> str {

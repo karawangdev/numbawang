@@ -20,6 +20,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
     var scroll_off: i64 = 0
     var h_off: i64 = 0
     var skip_chrome: i64 = 0
+    var draft_prefix: str = ""
     var prov_str: str = read_cfg("provider", "none")
     var mode_str: str = read_cfg("mode", "ask")
     var effort_str: str = read_cfg("effort", "medium")
@@ -103,7 +104,44 @@ fn cmd_repl(is_resume: i64) -> i64 {
             print("\x1b[" + i64_to_str(r_ft) + ";1H\x1b[2K" + cp + pills)
             print("\x1b[" + i64_to_str(rows) + ";1H\x1b[2K")
         }
-        let line: str = str_trim(input_chat("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[48;2;20;32;29m\x1b[38;2;230;242;236m"))
+        var prompt_s: str = "\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[48;2;20;32;29m\x1b[38;2;230;242;236m"
+        if str_len(draft_prefix) > 0 {
+            var dshow: str = draft_prefix
+            var dmax: i64 = cols - 14
+            if dmax < 16 { dmax = 16 }
+            if str_len(dshow) > dmax { dshow = "…" + str_slice(dshow, str_len(dshow) - dmax + 1, str_len(dshow)) }
+            prompt_s = prompt_s + "\x1b[38;2;45;212;191m" + dshow + "\x1b[38;2;230;242;236m"
+        }
+        let raw_line: str = input_chat(prompt_s)
+        if str_starts_with(raw_line, "__AT__:") {
+            let typed_pre: str = str_slice(raw_line, 7, str_len(raw_line))
+            draft_prefix = draft_prefix + typed_pre
+            var aw: i64 = 64
+            if home_mode == 0 {
+                aw = cols - 4
+                if aw > 88 { aw = 88 }
+            }
+            if cols - 6 < aw { aw = cols - 6 }
+            if aw < 36 { aw = 36 }
+            let picked_at: str = cmd_at_palette(r_in, in_col - 3, aw)
+            if str_len(picked_at) > 0 {
+                draft_prefix = draft_prefix + "@" + picked_at + " "
+            }
+            print("\x1b[0m\x1b[?1000h\x1b[?1006h")
+            if home_mode == 0 {
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            } else {
+                print("\x1b[2J\x1b[H")
+            }
+            skip_chrome = 0
+            continue
+        }
+        var line: str = str_trim(raw_line)
+        if str_len(draft_prefix) > 0 && line != "__CTRL_C__" && line != "__RESIZE__" && line != "__SHIFT_TAB__" && line != "__HLEFT__" && line != "__HRIGHT__" && line != "__PGUP__" && line != "__PGDN__" && !str_starts_with(line, "__CLICK__:") {
+            line = str_trim(draft_prefix + raw_line)
+            draft_prefix = ""
+        }
         if line == "__CTRL_C__" {
             if confirm_exit_modal() == 1 {
                 running = 0
@@ -531,8 +569,15 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 print("\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
             }
+        } else if line == "/diff" {
+            cmd_diff_modal()
+            if home_mode == 0 {
+                print("\x1b[2;" + i64_to_str(rows - 6) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            }
+            skip_chrome = 0
         } else if line == "/help" || line == "help" {
-            let h_info: str = "/setup     Configure provider (centered wizard)\n/apple     Apple Foundation Models (on-device)\n/copilot   GitHub Copilot OAuth login\n/profiles  Switch / edit / delete profiles\n/models    Pick active model\n/assist    Toggle local fm output distillation\n/refine    Sharpen prompt locally (pbcopy)\n/sessions  Switch / create / delete chats\n/memory    View / add / clear preferences\n/skills    Toggle SKILL.md skills\n/trace     Toggle tool trace details\n/rewind    Undo last file edit (20 deep)"
+            let h_info: str = "/setup     Configure provider (centered wizard)\n/apple     Apple Foundation Models (on-device)\n/copilot   GitHub Copilot OAuth login\n/profiles  Switch / edit / delete profiles\n/models    Pick active model\n/diff      Colored git diff modal (+ rewind)\n/assist    Toggle local fm output distillation\n/refine    Sharpen prompt locally (pbcopy)\n/sessions  Switch / create / delete chats\n/memory    View / add / clear preferences\n/skills    Toggle SKILL.md skills\n/trace     Toggle tool trace details\n/rewind    Undo last file edit (20 deep)"
             show_info_modal("Commands", h_info, "Tip: press / anywhere to filter all commands")
             if home_mode == 0 {
                 print("\x1b[2;" + i64_to_str(rows - 6) + "r")

@@ -47,7 +47,7 @@ All UI and E2E tests stay **100% pure Wang** (zero C shim, zero Python runtime d
 - **Wrap-safe ANSI:** Render inline markdown before `wrap_ansi()` so SGR styles reopen cleanly across line breaks without leaking raw `**` or counting escape bytes.
 
 ## 4. Pop-up Modals (Strict Hygiene Rules)
-Applies to **every** modal and multi-step flow: `/setup`, `/apple`, `/copilot`, `/profiles`, `/models`, `/sessions`, `/skills`, `/memory`, `/status`, `/help`, folder trust, permission confirm, and double `Ctrl+C` exit confirm.
+Applies to **every** modal and multi-step flow: `/setup`, `/apple`, `/copilot`, `/profiles`, `/models`, `/diff`, `/sessions`, `/skills`, `/memory`, `/status`, `/help`, folder trust, permission confirm, and double `Ctrl+C` exit confirm.
 - **Always centered flat pop-up cards** (`CSI <row>;<col>H`) — **never** dump linear CLI text (`⋯ Starting...`, `Profile name:`, `API Key:`, `Checking endpoint...`) from row 1 col 1.
 - **Always clear (`\x1b[0m\x1b[2J\x1b[H`)** when entering a modal, between steps/repaints, and immediately upon exit.
 - **Always restore viewport & mouse tracking** (`\x1b[?1000h\x1b[?1006h` + `\x1b[2;<rows-6>r` + `replay_session_viewport_h(...)`) when closing any modal while in chat mode.
