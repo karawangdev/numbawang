@@ -774,15 +774,20 @@ fn render_table_block(rows_str: str, max_w: i64) -> str {
 }
 
 fn format_response(content: str) -> str {
-    return format_response_h(content, 0)
+    return format_response_hw(content, 0, 0)
 }
 
 fn format_response_h(content: str, h_off: i64) -> str {
-    var cols: i64 = term_width()
+    return format_response_hw(content, h_off, 0)
+}
+
+fn format_response_hw(content: str, h_off: i64, force_cols: i64) -> str {
+    var cols: i64 = force_cols
+    if cols <= 0 { cols = term_width() }
     if cols < 40 { cols = 80 }
     var max_w: i64 = cols - 12
     if max_w > 76 { max_w = 76 }
-    if max_w < 28 { max_w = 28 }
+    if max_w < 24 { max_w = 24 }
     var out: str = content
     out = str_replace(out, "\\\\n", "\n")
     out = str_replace(out, "\\n", "\n")

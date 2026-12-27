@@ -1440,7 +1440,7 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
     let trace_open: str = read_cfg("trace", "0")
     let today: str = today_ymd()
     let yest: str = yesterday_ymd()
-    let cache_key: str = "v18:" + sid + ":" + i64_to_str(chat_w) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off) + ":" + read_cfg("icons", "unicode") + ":" + today
+    let cache_key: str = "v19:" + sid + ":" + i64_to_str(chat_w) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off) + ":" + read_cfg("icons", "unicode") + ":" + today
     var buf: str = ""
     var dates_buf: str = ""
     var day_count: i64 = 0
@@ -1502,8 +1502,8 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
                         seg = seg + sbadge + "\n"
                     }
                     if prev_was_tool == 0 && trace_open == "1" {
-                        var tmax: i64 = cols - 12
-                        if tmax < 24 { tmax = 24 }
+                        var tmax: i64 = chat_w - 12
+                        if tmax < 20 { tmax = 20 }
                         seg = seg + format_tool_summary(content, tmax) + "\n"
                     }
                     prev_was_tool = 0
@@ -1543,9 +1543,9 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
                     seg = seg + "\n"
                 }
             } else if role == "assistant" {
-                var tmax_a: i64 = cols - 16
+                var tmax_a: i64 = chat_w - 16
                 if tmax_a > 60 { tmax_a = 60 }
-                if tmax_a < 24 { tmax_a = 24 }
+                if tmax_a < 20 { tmax_a = 20 }
                 let tbadges: str = format_assistant_tool_calls(content, tmax_a)
                 if str_len(tbadges) > 0 {
                     trace_buf = trace_buf + tbadges + "\n"
@@ -1570,7 +1570,7 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
                     prev_was_tool = 0
                     if is_interrupted_msg(content) == 1 {
                         let ib_v: str = interrupted_body(content)
-                        if str_len(str_trim(ib_v)) > 0 { seg = seg + format_response_h(ib_v, h_off) + "\n" }
+                        if str_len(str_trim(ib_v)) > 0 { seg = seg + format_response_hw(ib_v, h_off, chat_w) + "\n" }
                         var int_ts: str = ""
                         if str_len(hhmm) > 0 { int_ts = " · " + hhmm }
                         seg = seg + "  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m interrupted \x1b[0m \x1b[38;2;148;163;184mstopped by user (Ctrl+C)" + int_ts + "\x1b[0m\n"
@@ -1585,11 +1585,11 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
                             var vmeta: str = ""
                             if str_len(hhmm) > 0 { vmeta = "· " + hhmm + " " }
                             seg = seg + "  \x1b[48;2;14;40;36m\x1b[38;2;45;212;191m " + icon_for("save") + " save:" + via_s + " \x1b[0m \x1b[38;2;100;116;139m" + vmeta + "· 0 cloud tok\x1b[0m\n"
-                            seg = seg + format_response_h(content, h_off) + "\n"
+                            seg = seg + format_response_hw(content, h_off, chat_w) + "\n"
                         } else {
                             let ameta: str = format_asst_meta(ts, json_get(t, "in_tok"), json_get(t, "out_tok"), json_get(t, "tok_est"))
                             seg = seg + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + ameta + "\x1b[0m\n"
-                            seg = seg + format_response_h(content, h_off) + "\n"
+                            seg = seg + format_response_hw(content, h_off, chat_w) + "\n"
                         }
                     }
                 }

@@ -59,16 +59,41 @@ fn cmd_repl(is_resume: i64) -> i64 {
             effort_str = read_cfg("effort", "medium")
             save_str = save_pill_label()
         }
+        var p_disp: str = prov_str
+        var m_disp: str = model
+        var md_disp: str = mode_str
+        var ef_disp: str = effort_str
+        var sv_disp: str = save_str
+        let eff_cw: i64 = cols - sidebar_w(cols)
+        if eff_cw < 68 {
+            if md_disp == "auto-edit" { md_disp = "auto" }
+            if ef_disp == "medium" { ef_disp = "med" }
+            if str_len(m_disp) > 14 { m_disp = str_slice(m_disp, 0, 13) + "…" }
+            if str_len(p_disp) > 10 { p_disp = str_slice(p_disp, 0, 9) + "…" }
+        }
+        if eff_cw < 54 {
+            if str_len(m_disp) > 10 { m_disp = str_slice(m_disp, 0, 9) + "…" }
+            if str_contains(sv_disp, "save:") {
+                sv_disp = str_replace(sv_disp, "save:", "")
+            }
+        }
         var r_in: i64 = rows - 3
         var in_col: i64 = 3
         var pill_row: i64 = rows - 1
         if skip_chrome == 1 {
             skip_chrome = 0
-            var cwidth: i64 = cols - 4
-            if cwidth < 32 { cwidth = 32 }
-            var cpad: i64 = (cols - cwidth) / 2
-            if cpad < 2 { cpad = 2 }
-            in_col = cpad + 3
+            let sb_ws: i64 = sidebar_w(cols)
+            var cx_s: i64 = 1
+            var cw_s: i64 = cols
+            if sb_ws > 0 {
+                cx_s = sb_ws + 2
+                cw_s = cols - sb_ws - 1
+            }
+            var cwidth: i64 = cw_s - 4
+            if cwidth < 28 { cwidth = 28 }
+            var cpad: i64 = (cw_s - cwidth) / 2
+            if cpad < 1 { cpad = 1 }
+            in_col = cx_s + cpad + 2
         } else if home_mode == 1 {
             let packed: i64 = render_home_screen(cols, rows, active_session_id(), mode_str, model, prov_str, effort_str)
             r_in = packed / 1000
@@ -96,13 +121,21 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 top_r = top_r + " · ctx " + i64_to_str(ctx_p) + "%"
             }
             top_r = top_r + "  v0.0.5"
-            var tgap: i64 = cols - 22 - str_len(top_r)
+            var max_tr: i64 = cols - 24
+            if max_tr < 10 { max_tr = 10 }
+            if vis_len(top_r) > max_tr {
+                top_r = prov_str + " · " + sid_str
+                if vis_len(top_r) > max_tr {
+                    top_r = str_slice(top_r, 0, max_tr - 1) + "…"
+                }
+            }
+            var tgap: i64 = cols - 22 - vis_len(top_r)
             if tgap < 2 { tgap = 2 }
             print("\x1b[1;1H\x1b[2K\x1b[48;2;10;16;14m  " + ham_col + "≡\x1b[0m\x1b[48;2;10;16;14m  \x1b[1;38;2;45;212;191m#\x1b[38;2;251;191;36m1\x1b[0m\x1b[48;2;10;16;14m \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m\x1b[48;2;10;16;14m" + str_repeat(" ", tgap) + p_dot + "\x1b[48;2;10;16;14m\x1b[38;2;148;163;184m " + top_r + "  \x1b[0m")
             if sb_w > 0 { draw_sidebar(cols, rows) }
 
             var cwidth: i64 = chat_w - 4
-            if cwidth < 32 { cwidth = 32 }
+            if cwidth < 28 { cwidth = 28 }
             var cpad: i64 = (chat_w - cwidth) / 2
             if cpad < 1 { cpad = 1 }
             let cp: str = str_repeat(" ", cpad)
@@ -110,8 +143,8 @@ fn cmd_repl(is_resume: i64) -> i64 {
             r_in = rows - 3
             in_col = chat_x + cpad + 2
             let r_ft: i64 = rows - 1
-            let save_pill: str = render_save_pill(save_str)
-            let pills: str = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[0m  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[0m  " + save_pill
+            let save_pill: str = render_save_pill(sv_disp)
+            let pills: str = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + p_disp + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + m_disp + " \x1b[0m  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + md_disp + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + ef_disp + " \x1b[0m  " + save_pill
             print("\x1b[" + i64_to_str(r_in - 1) + ";" + i64_to_str(chat_x) + "H\x1b[K" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + bg_fill + "\x1b[0m")
             print("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(chat_x) + "H\x1b[K" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + bg_fill + "\x1b[0m")
             print("\x1b[" + i64_to_str(rows - 2) + ";" + i64_to_str(chat_x) + "H\x1b[K")
@@ -271,15 +304,15 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 }
                 if crow == pill_row {
                     let x_prov_start: i64 = in_col - 2
-                    let x_prov_end: i64 = x_prov_start + str_len(prov_str) + 1
+                    let x_prov_end: i64 = x_prov_start + vis_len(p_disp) + 1
                     let x_model_start: i64 = x_prov_end + 3
-                    let x_model_end: i64 = x_model_start + str_len(model) + 1
+                    let x_model_end: i64 = x_model_start + vis_len(m_disp) + 1
                     let x_mode_start: i64 = x_model_end + 3
-                    let x_mode_end: i64 = x_mode_start + str_len(mode_str) + 1
+                    let x_mode_end: i64 = x_mode_start + vis_len(md_disp) + 1
                     let x_eff_start: i64 = x_mode_end + 3
-                    let x_eff_end: i64 = x_eff_start + str_len(effort_str) + 1
+                    let x_eff_end: i64 = x_eff_start + vis_len(ef_disp) + 1
                     let x_save_start: i64 = x_eff_end + 3
-                    let x_save_end: i64 = x_save_start + vis_len(save_str) + 1
+                    let x_save_end: i64 = x_save_start + vis_len(sv_disp) + 1
                     if ccol >= x_prov_start && ccol <= x_prov_end {
                         cycle_provider()
                         model = get_default_model()
@@ -349,12 +382,19 @@ fn cmd_repl(is_resume: i64) -> i64 {
             var next_r: i64 = tot_v + 2
             if next_r > rows - 8 { next_r = rows - 8 }
             if next_r < 2 { next_r = 2 }
-            var cwidth_s: i64 = cols - 4
-            if cwidth_s < 32 { cwidth_s = 32 }
-            var cpad_s: i64 = (cols - cwidth_s) / 2
-            if cpad_s < 2 { cpad_s = 2 }
-            print("\x1b[" + i64_to_str(r_in) + ";1H\x1b[2K" + str_repeat(" ", cpad_s) + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + str_repeat(" ", cwidth_s - 1) + "\x1b[0m")
-            print("\x1b[" + i64_to_str(next_r) + ";1H")
+            let sb_w_s: i64 = sidebar_w(cols)
+            var chat_x_s: i64 = 1
+            var chat_w_s: i64 = cols
+            if sb_w_s > 0 {
+                chat_x_s = sb_w_s + 2
+                chat_w_s = cols - sb_w_s - 1
+            }
+            var cwidth_s: i64 = chat_w_s - 4
+            if cwidth_s < 28 { cwidth_s = 28 }
+            var cpad_s: i64 = (chat_w_s - cwidth_s) / 2
+            if cpad_s < 1 { cpad_s = 1 }
+            print("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(chat_x_s) + "H\x1b[K" + str_repeat(" ", cpad_s) + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + str_repeat(" ", cwidth_s - 1) + "\x1b[0m")
+            print("\x1b[" + i64_to_str(next_r) + ";" + i64_to_str(chat_x_s) + "H")
         }
         print("")
         var bp: i64 = cols - 7
