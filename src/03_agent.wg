@@ -338,6 +338,113 @@ fn log_zero_tok(prompt: str, reply: str) -> i64 {
     return 1
 }
 
+fn has_code_or_tech_signal(lp: str) -> i64 {
+    if str_contains(lp, ".") || str_contains(lp, "/") || str_contains(lp, "\\") || str_contains(lp, "_") || str_contains(lp, ":") || str_contains(lp, "{") || str_contains(lp, "}") || str_contains(lp, "(") || str_contains(lp, ")") || str_contains(lp, "[") || str_contains(lp, "]") || str_contains(lp, "<") || str_contains(lp, ">") || str_contains(lp, "=") || str_contains(lp, "`") || str_contains(lp, "@") || str_contains(lp, "$") || str_contains(lp, "#") || str_contains(lp, ";") || str_contains(lp, "|") || str_contains(lp, "*") {
+        return 1
+    }
+    let words: [str] = str_split(lp, " ")
+    let tech_set: str = ",fix,bug,bugs,error,err,fail,crash,build,test,tests,run,edit,write,read,create,delete,remove,update,add,change,patch,refactor,audit,debug,deploy,commit,push,pull,merge,branch,diff,status,git,docker,curl,grep,wgrep,find,search,list,ls,dir,file,files,folder,path,repo,project,proyek,module,modul,code,kode,script,func,fn,function,fungsi,class,struct,api,url,http,json,yaml,toml,html,css,js,ts,tsx,jsx,py,python,rust,go,sql,db,database,server,port,cli,bin,binary,memory,ram,cpu,token,tokens,model,models,prompt,skill,skills,plan,design,arsitektur,struktur,buat,bikin,ubah,ganti,tambah,tambahkan,hapus,buang,perbaiki,benerin,cek,cari,baca,tulis,lihat,jelaskan,explain,why,kenapa,bagaimana,gimana,how,what,apa,siapa,kapan,dimana,where,when,review,check,install,upgrade,setup,config,konfig,save,compact,refine,resize,scroll,modal,popup,ui,ux,buggy,hang,freeze,slow,lambat,bocor,rusak,nembus,overflow,wrap,format,markdown,table,tabel,header,footer,pill,icon,icons,font,cache,session,sesi,resume,exit,quit,help,tolong,coba,cobaa,bantu,kerjakan,lanjut,lanjutin,implement,implementasi,integrasi,migrate,migrasi,benchmark,ukur,compare,banding,"
+    for w in words {
+        let wt: str = str_trim(w)
+        if str_len(wt) == 0 { continue }
+        let wk: str = "," + wt + ","
+        if str_contains(tech_set, wk) { return 1 }
+    }
+    return 0
+}
+
+fn is_casual_word(wt: str) -> i64 {
+    let cset: str = ",hi,hii,hiii,hello,hey,heyy,halo,hallo,helo,hai,hay,yo,yoo,oy,oi,sup,wassup,whatsup,hola,ohayo,konnichiwa,sampurasun,pagi,siang,sore,malam,gm,gn,good,morning,afternoon,evening,night,ok,oke,okay,sip,siap,mantap,mantul,keren,gokil,cakep,bagus,jos,joss,nice,cool,great,awesome,perfect,done,thanks,thank,you,thx,ty,tysm,makasih,terimakasih,terima,kasih,banyak,ya,yah,yaa,dong,banget,bgt,parah,lu,lo,elu,kamu,mu,aku,gw,gue,bro,sis,bos,boss,ges,gess,guys,guy,cuy,cok,cuk,njir,anjir,anjay,lah,deh,dah,nih,tuh,gg,wp,noted,gas,gass,semua,all,brok,bre,bang,min,gan,om,kak,wkwk,wkwkwk,haha,hahaha,hehe,hehehe,xixixi,lol,lmao,anj,njay,sippp,okeee,mantapp,kerenn,p,pp,tes,test,testing,ping,"
+    let wk: str = "," + wt + ","
+    if str_contains(cset, wk) { return 1 }
+    if str_starts_with(wt, "halo") || str_starts_with(wt, "hallo") || str_starts_with(wt, "helo") || str_starts_with(wt, "heyy") || str_starts_with(wt, "hiii") || str_starts_with(wt, "yooo") || str_starts_with(wt, "wkwk") || str_starts_with(wt, "haha") || str_starts_with(wt, "hehe") || str_starts_with(wt, "gass") || str_starts_with(wt, "mantap") || str_starts_with(wt, "keren") || str_starts_with(wt, "makasih") {
+        return 1
+    }
+    return 0
+}
+
+fn is_casual_chat(prompt: str) -> i64 {
+    let lp: str = str_lower(str_trim(prompt))
+    let plen: i64 = str_len(lp)
+    if plen == 0 || plen > 64 { return 0 }
+    if str_contains(lp, "\n") { return 0 }
+    if str_contains(lp, "?") && lp != "apa kabar?" && lp != "how are you?" && lp != "gimana kabar?" {
+        return 0
+    }
+    if lp == "apa kabar" || lp == "apa kabar?" || lp == "how are you" || lp == "how are you?" || lp == "gimana kabar" || lp == "gimana kabar?" {
+        return 1
+    }
+    if has_code_or_tech_signal(lp) == 1 { return 0 }
+    let words: [str] = str_split(lp, " ")
+    var nw: i64 = 0
+    var hits: i64 = 0
+    for w in words {
+        let wt: str = str_trim(str_replace(str_replace(w, "!", ""), ",", ""))
+        if str_len(wt) == 0 { continue }
+        nw = nw + 1
+        if is_casual_word(wt) == 1 { hits = hits + 1 }
+    }
+    if nw == 0 || nw > 8 { return 0 }
+    if hits >= 1 { return 1 }
+    return 0
+}
+
+fn is_pure_praise_or_greet(prompt: str) -> i64 {
+    let lp: str = str_lower(str_trim(prompt))
+    if str_len(lp) == 0 || str_len(lp) > 48 { return 0 }
+    if str_contains(lp, "?") || str_contains(lp, "\n") { return 0 }
+    if has_code_or_tech_signal(lp) == 1 { return 0 }
+    let words: [str] = str_split(lp, " ")
+    var nw: i64 = 0
+    var has_praise: i64 = 0
+    var has_greet: i64 = 0
+    let pset: str = ",ok,oke,okay,sip,siap,mantap,mantul,keren,gokil,cakep,bagus,jos,joss,nice,cool,great,awesome,perfect,thanks,thank,thx,ty,tysm,makasih,terimakasih,terima,kasih,gg,wp,noted,gas,gass,"
+    let gset: str = ",hi,hii,hiii,hello,hey,heyy,halo,hallo,helo,hai,hay,yo,yoo,pagi,siang,sore,malam,gm,gn,hola,ohayo,konnichiwa,sampurasun,"
+    for w in words {
+        let wt: str = str_trim(str_replace(str_replace(w, "!", ""), ",", ""))
+        if str_len(wt) == 0 { continue }
+        nw = nw + 1
+        if is_casual_word(wt) == 0 { return 0 }
+        let wk: str = "," + wt + ","
+        if str_contains(pset, wk) || str_starts_with(wt, "mantap") || str_starts_with(wt, "keren") || str_starts_with(wt, "makasih") || str_starts_with(wt, "gass") {
+            has_praise = 1
+        }
+        if str_contains(gset, wk) || str_starts_with(wt, "halo") || str_starts_with(wt, "hallo") || str_starts_with(wt, "helo") {
+            has_greet = 1
+        }
+    }
+    if nw == 0 || nw > 6 { return 0 }
+    if has_praise == 1 { return 1 }
+    if has_greet == 1 { return 2 }
+    return 0
+}
+
+fn try_local_casual_reply(prompt: str) -> i64 {
+    if read_cfg("provider", "") == "apple" { return 0 }
+    if read_cfg("fm_assist", "off") != "on" { return 0 }
+    if is_casual_chat(prompt) == 0 { return 0 }
+    let bk: str = detect_local_assist(0)
+    if bk == "none" { return 0 }
+    let wait_msg: str = "\r\x1b[2K  \x1b[38;2;45;212;191m⋯ " + icon_for("save") + " save:" + bk + "\x1b[0m \x1b[38;2;100;116;139mreplying locally (0 cloud tok)...\x1b[0m"
+    proc_system("printf '%s' " + shell_quote(wait_msg) + " >/dev/tty 2>/dev/null")
+    let instr: str = "You are NumbaWang (nw), a friendly concise terminal coding buddy. Reply casually in 1 short sentence in the user's language. No markdown."
+    let reply: str = fm_run_prompt(instr, prompt)
+    proc_system("printf '\\r\\x1b[2K' >/dev/tty 2>/dev/null")
+    if str_len(reply) == 0 { return 0 }
+    fs_mkdir(sessions_dir())
+    let sf: str = session_file(active_session_id())
+    var prev: str = ""
+    if fs_exists(sf) { prev = fs_read(sf) }
+    let ts: str = now_ts()
+    let uline: str = "{\"role\":\"user\",\"content\":\"" + json_escape(prompt) + "\",\"ts\":\"" + ts + "\"}\n"
+    let aline: str = "{\"role\":\"assistant\",\"content\":\"" + json_escape(reply) + "\",\"ts\":\"" + ts + "\",\"in_tok\":0,\"out_tok\":0,\"via\":\"" + bk + "\"}\n"
+    fs_write(sf, prev + uline + aline)
+    record_saved_bytes(1080)
+    print("  \x1b[48;2;14;40;36m\x1b[38;2;45;212;191m " + icon_for("save") + " save:" + bk + " \x1b[0m \x1b[38;2;100;116;139m· " + format_ts_hhmm(ts) + " · 0 cloud tok (~270 saved)\x1b[0m")
+    print("  " + reply)
+    return 1
+}
+
 fn try_zero_token_reflex(prompt: str) -> i64 {
     let lp: str = str_lower(str_trim(prompt))
     if lp == "git status" || lp == "status git" || lp == "cek git" {
@@ -405,6 +512,17 @@ fn try_zero_token_reflex(prompt: str) -> i64 {
             return log_zero_tok(prompt, r)
         }
     }
+    let pg: i64 = is_pure_praise_or_greet(prompt)
+    if pg == 1 {
+        let r: str = "Sip, makasih! Ada yang mau dikerjain?"
+        print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;230;242;236m" + r + "\x1b[0m")
+        return log_zero_tok(prompt, r)
+    }
+    if pg == 2 {
+        let r: str = "Ready (#1). What are we building?"
+        print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;230;242;236m" + r + "\x1b[0m")
+        return log_zero_tok(prompt, r)
+    }
     return 0
 }
 
@@ -420,15 +538,27 @@ fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
     if fs_exists(sess) { prev = fs_read(sess) }
     fs_write(sess, prev + user_line)
 
-    var sys_txt: str = agent_system_prompt()
-    if fs_exists("AGENTS.md") {
-        sys_txt = sys_txt + "\n\nAGENTS.md:\n" + cap_output(fs_read("AGENTS.md"), 1200)
+    let is_casual: i64 = is_casual_chat(prompt)
+    let is_apple_p: i64 = 0
+    if str_contains(url, "127.0.0.1:1976") || read_cfg("provider", "") == "apple" {
+        is_apple_p = 1
+    }
+    var sys_txt: str = ""
+    var win_n: i64 = 10
+    let eff: str = read_cfg("effort", "medium")
+    if is_casual == 1 && is_apple_p == 0 {
+        sys_txt = "You are NumbaWang (nw), a concise terminal coding buddy. Reply briefly in the user's language."
+        win_n = 4
+        record_saved_bytes(640)
+    } else {
+        sys_txt = agent_system_prompt()
+        if fs_exists("AGENTS.md") {
+            sys_txt = sys_txt + "\n\nAGENTS.md:\n" + cap_output(fs_read("AGENTS.md"), 1200)
+        }
+        if eff == "low" { win_n = 6 }
+        else if eff == "high" { win_n = 20 }
     }
     var msgs: str = "{\"role\":\"system\",\"content\":\"" + json_escape(sys_txt) + "\"}"
-    let eff: str = read_cfg("effort", "medium")
-    var win_n: i64 = 10
-    if eff == "low" { win_n = 6 }
-    else if eff == "high" { win_n = 20 }
     let hist: str = fs_read(sess)
     let hlines: [str] = str_split(hist, "\n")
     var non_empty: i64 = 0

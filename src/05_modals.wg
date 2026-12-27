@@ -678,9 +678,26 @@ fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
                 prev_was_tool = 0
                 let p_r: str = read_cfg("provider", "none")
                 let e_r: str = read_cfg("effort", "medium")
-                let ameta: str = format_asst_meta(ts, json_get(t, "in_tok"), json_get(t, "out_tok"), json_get(t, "tok_est"))
-                print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + ameta + "\x1b[0m")
-                print(format_response(content))
+                let via_s: str = json_get(t, "via")
+                if str_len(via_s) > 0 {
+                    var vmeta: str = ""
+                    if str_len(hhmm) > 0 { vmeta = "· " + hhmm + " " }
+                    print("  \x1b[48;2;14;40;36m\x1b[38;2;45;212;191m " + icon_for("save") + " save:" + via_s + " \x1b[0m \x1b[38;2;100;116;139m" + vmeta + "· 0 cloud tok\x1b[0m")
+                    print(format_response(content))
+                } else if content == "[interrupted]" {
+                    var int_ts_h: str = ""
+                    if str_len(hhmm) > 0 { int_ts_h = " · " + hhmm }
+                    print("  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m interrupted \x1b[0m \x1b[38;2;148;163;184mstopped by user (Ctrl+C)" + int_ts_h + "\x1b[0m")
+                } else if str_starts_with(content, "[0 tok] ") {
+                    let zbody_h: str = str_slice(content, 8, str_len(content))
+                    var zts_h: str = ""
+                    if str_len(hhmm) > 0 { zts_h = "\x1b[38;2;100;116;139m" + hhmm + " \x1b[0m" }
+                    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m " + zts_h + "\x1b[38;2;230;242;236m" + zbody_h + "\x1b[0m")
+                } else {
+                    let ameta: str = format_asst_meta(ts, json_get(t, "in_tok"), json_get(t, "out_tok"), json_get(t, "tok_est"))
+                    print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + ameta + "\x1b[0m")
+                    print(format_response(content))
+                }
             }
         }
     }
@@ -715,7 +732,7 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
     let trace_open: str = read_cfg("trace", "0")
     let today: str = today_ymd()
     let yest: str = yesterday_ymd()
-    let cache_key: str = "v15:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off) + ":" + read_cfg("icons", "unicode") + ":" + today
+    let cache_key: str = "v16:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off) + ":" + read_cfg("icons", "unicode") + ":" + today
     var buf: str = ""
     var dates_buf: str = ""
     var day_count: i64 = 0
@@ -853,9 +870,17 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
                         if str_len(hhmm) > 0 { zts = "\x1b[38;2;100;116;139m" + hhmm + " \x1b[0m" }
                         seg = seg + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m " + zts + "\x1b[38;2;230;242;236m" + zbody + "\x1b[0m\n"
                     } else {
-                        let ameta: str = format_asst_meta(ts, json_get(t, "in_tok"), json_get(t, "out_tok"), json_get(t, "tok_est"))
-                        seg = seg + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + ameta + "\x1b[0m\n"
-                        seg = seg + format_response_h(content, h_off) + "\n"
+                        let via_s: str = json_get(t, "via")
+                        if str_len(via_s) > 0 {
+                            var vmeta: str = ""
+                            if str_len(hhmm) > 0 { vmeta = "· " + hhmm + " " }
+                            seg = seg + "  \x1b[48;2;14;40;36m\x1b[38;2;45;212;191m " + icon_for("save") + " save:" + via_s + " \x1b[0m \x1b[38;2;100;116;139m" + vmeta + "· 0 cloud tok\x1b[0m\n"
+                            seg = seg + format_response_h(content, h_off) + "\n"
+                        } else {
+                            let ameta: str = format_asst_meta(ts, json_get(t, "in_tok"), json_get(t, "out_tok"), json_get(t, "tok_est"))
+                            seg = seg + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + ameta + "\x1b[0m\n"
+                            seg = seg + format_response_h(content, h_off) + "\n"
+                        }
                     }
                 }
             }

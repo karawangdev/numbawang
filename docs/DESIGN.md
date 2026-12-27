@@ -70,6 +70,7 @@ Applies to **every** modal and multi-step flow: `/setup`, `/apple`, `/copilot`, 
   - `<provider>` switches profile while **preserving** `mode`, `effort`, and `fm_assist`.
   - `<effort>` cycles `low -> medium -> high`.
 - **Sessions:** Human-friendly folder-based IDs (`<folder>`, `<folder>-2`, ...). Auto-copy `nw resume <id>` to clipboard (`pbcopy`) on exit.
-- **Local Apple FM co-processor (`macOS 26+`):** `/apple` configures on-device `fm serve` (`system`, `pcc`); `/assist` toggles local tool-output distillation & smart `/compact`; `/refine <prompt>` sharpens prompts locally at 0 cloud tokens.
+- **Local Apple FM co-processor (`macOS 26+`):** `/apple` configures on-device `fm serve` (`system`, `pcc`); `/assist` toggles local tool-output distillation, smart `/compact`, and casual small-talk local routing (`save:fm` / `save:ollama`, `0 cloud tok`); `/refine <prompt>` sharpens prompts locally at 0 cloud tokens.
+- **3-tier token saver:** (1) exact & multi-word pure praise/greetings hit instant `0 tok` reflex; (2) short casual chat routes to `save:fm` / `save:ollama` when enabled; (3) casual fallback to cloud uses a compact ~20-token system prompt (skipping tool schemas, `AGENTS.md`, `skills`, and `memory`). Coding/technical prompts always bypass straight to the full agent.
 - **Read-only `cwd` safety:** Never send an empty `"messages":[]` array to the LLM API.
 - **Clean errors:** Never dump raw `curl` output or leak SGR backgrounds across modals. Display `✗` or centered error modal with actionable hint.

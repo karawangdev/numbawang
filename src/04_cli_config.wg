@@ -515,6 +515,9 @@ fn ask_llm(model: str, prompt: str) -> i64 {
     if try_zero_token_reflex(prompt) == 1 {
         return 2
     }
+    if try_local_casual_reply(prompt) == 1 {
+        return 2
+    }
     let url: str = get_api_url()
     let key: str = get_api_key()
     let is_local: i64 = 0
