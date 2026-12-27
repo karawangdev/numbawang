@@ -499,6 +499,43 @@ fn is_tool_feedback(s: str) -> i64 {
     return 0
 }
 
+fn format_save_distill_badge(s: str) -> str {
+    var hdr: str = s
+    let nl: i64 = str_index_of(hdr, "\n")
+    if nl > 0 { hdr = str_slice(hdr, 0, nl) }
+    var bk: str = ""
+    var tag: str = ""
+    if str_contains(hdr, "(fm distilled ") {
+        bk = "fm"
+        tag = "(fm distilled "
+    } else if str_contains(hdr, "(ollama distilled ") {
+        bk = "ollama"
+        tag = "(ollama distilled "
+    } else {
+        return ""
+    }
+    let idx: i64 = str_index_of(hdr, tag)
+    if idx < 0 { return "" }
+    let rest: str = str_slice(hdr, idx + str_len(tag), str_len(hdr))
+    let arrow: i64 = str_index_of(rest, "b->")
+    if arrow <= 0 { return "" }
+    let orig_s: str = str_trim(str_slice(rest, 0, arrow))
+    let after_a: str = str_slice(rest, arrow + 3, str_len(rest))
+    let end_b: i64 = str_index_of(after_a, "b)")
+    if end_b <= 0 { return "" }
+    let new_s: str = str_trim(str_slice(after_a, 0, end_b))
+    var pct_txt: str = ""
+    if str_is_i64(orig_s) && str_is_i64(new_s) {
+        let on: i64 = str_to_i64(orig_s)
+        let nn: i64 = str_to_i64(new_s)
+        if on > 0 && on > nn {
+            let pct: i64 = ((on - nn) * 100) / on
+            pct_txt = " (−" + i64_to_str(pct) + "%)"
+        }
+    }
+    return "  \x1b[48;2;14;40;36m\x1b[38;2;45;212;191m " + icon_for("save") + " save:" + bk + " \x1b[0m \x1b[38;2;100;116;139m" + orig_s + "b → " + new_s + "b" + pct_txt + "\x1b[0m"
+}
+
 fn format_tool_summary(s: str, max_w: i64) -> str {
     var clean: str = s
     let nl: i64 = str_index_of(clean, "\n")
@@ -539,6 +576,10 @@ fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
         if str_len(content) == 0 { continue }
         if role == "user" {
             if is_tool_feedback(content) == 1 {
+                let sbadge: str = format_save_distill_badge(content)
+                if str_len(sbadge) > 0 {
+                    print(sbadge)
+                }
                 if prev_was_tool == 0 {
                     var tmax: i64 = cols - 12
                     if tmax < 24 { tmax = 24 }
@@ -612,7 +653,7 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
     let sf: str = session_file(sid)
     if !fs_exists(sf) { return 0 }
     let trace_open: str = read_cfg("trace", "0")
-    let cache_key: str = "v13:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off) + ":" + read_cfg("icons", "unicode")
+    let cache_key: str = "v14:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off) + ":" + read_cfg("icons", "unicode")
     var buf: str = ""
     if fs_exists("/tmp/nw_vp.key") && fs_exists("/tmp/nw_vp.txt") && str_trim(fs_read("/tmp/nw_vp.key")) == cache_key {
         buf = fs_read("/tmp/nw_vp.txt")
@@ -638,6 +679,10 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
             if str_len(content) == 0 { continue }
             if role == "user" {
                 if is_tool_feedback(content) == 1 {
+                    let sbadge: str = format_save_distill_badge(content)
+                    if str_len(sbadge) > 0 {
+                        buf = buf + sbadge + "\n"
+                    }
                     if prev_was_tool == 0 && trace_open == "1" {
                         var tmax: i64 = cols - 12
                         if tmax < 24 { tmax = 24 }
