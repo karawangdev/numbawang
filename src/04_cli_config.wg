@@ -256,7 +256,83 @@ fn normalize_api_url(raw: str) -> str {
     return u
 }
 
+fn modal_status_card(title: str, body: str, hint: str) -> i64 {
+    let cols: i64 = term_width()
+    if cols < 40 { cols = 80 }
+    let rows: i64 = term_height()
+    var mw: i64 = 58
+    if cols - 6 < mw { mw = cols - 6 }
+    if mw < 34 { mw = 34 }
+    var mpad: i64 = (cols - mw) / 2
+    if mpad < 2 { mpad = 2 }
+    let mp: str = str_repeat(" ", mpad)
+    let bg: str = str_repeat(" ", mw)
+    let lines: [str] = str_split(body, "\n")
+    var r: i64 = (rows / 2) - (len(lines) / 2) - 2
+    if r < 3 { r = 3 }
+    print("\x1b[0m\x1b[2J\x1b[H")
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153m" + title + "\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    r = r + 1
+    for ln in lines {
+        var dl: str = ln
+        if str_len(dl) > mw - 6 { dl = str_slice(dl, 0, mw - 7) + "…" }
+        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m" + dl + "\x1b[0m")
+        r = r + 1
+    }
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
+    var hl: str = hint
+    if str_len(hl) > mw - 6 { hl = str_slice(hl, 0, mw - 7) + "…" }
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m" + hl + "\x1b[0m")
+    return 0
+}
+
+fn modal_prompt_line(title: str, body: str, hint: str) -> str {
+    let cols: i64 = term_width()
+    if cols < 40 { cols = 80 }
+    let rows: i64 = term_height()
+    var mw: i64 = 60
+    if cols - 6 < mw { mw = cols - 6 }
+    if mw < 34 { mw = 34 }
+    var mpad: i64 = (cols - mw) / 2
+    if mpad < 2 { mpad = 2 }
+    let mp: str = str_repeat(" ", mpad)
+    let bg: str = str_repeat(" ", mw)
+    let lines: [str] = str_split(body, "\n")
+    var r: i64 = (rows / 2) - (len(lines) / 2) - 3
+    if r < 3 { r = 3 }
+    print("\x1b[0m\x1b[2J\x1b[H")
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153m" + title + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 10) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mEsc cancel\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    r = r + 1
+    for ln in lines {
+        var dl: str = ln
+        if str_len(dl) > mw - 6 { dl = str_slice(dl, 0, mw - 7) + "…" }
+        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m" + dl + "\x1b[0m")
+        r = r + 1
+    }
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
+    var hl: str = hint
+    if str_len(hl) > mw - 6 { hl = str_slice(hl, 0, mw - 7) + "…" }
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m" + hl + "\x1b[0m")
+    r = r + 1
+    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+    return str_trim(input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m❯ \x1b[38;2;230;242;236m"))
+}
+
 fn cmd_setup() -> i64 {
+    print("\x1b[0m\x1b[2J\x1b[H")
     let cols: i64 = term_width()
     if cols < 40 { cols = 80 }
     let rows: i64 = term_height()
@@ -333,26 +409,29 @@ fn cmd_setup() -> i64 {
         print("\x1b[0m\x1b[2J\x1b[H")
         return cmd_apple_setup()
     } else if choice == "8" {
-        let raw_url: str = str_trim(input("  API URL (https://...): "))
+        let raw_url: str = modal_prompt_line("Setup · Custom URL", "Enter OpenAI-compatible API endpoint\nExample: https://api.example.com/v1", "Leave empty to cancel")
+        if raw_url == "__CTRL_C__" || str_len(raw_url) == 0 { return 0 }
         url = normalize_api_url(raw_url)
         if str_len(url) == 0 {
-            print("  \x1b[38;2;248;113;113mInvalid URL:\x1b[0m must start with http:// or https:// (cancelled).")
+            show_error_modal("Invalid URL", "URL must start with http:// or https://", "Run /setup to try again.")
             return 1
         }
-        print("  \x1b[38;2;148;163;184m→ Normalized URL:\x1b[0m " + url)
     } else {
-        print("  \x1b[38;2;248;113;113mInvalid choice.\x1b[0m")
+        show_error_modal("Invalid Choice", "Please select a number from 1 to 8.", "Run /setup to try again.")
         return 1
     }
 
-    let pname_in: str = str_trim(input("  Profile name (default: " + prov + "): "))
+    let pname_in: str = modal_prompt_line("Setup · Profile Name", "Provider: " + prov + "\nEndpoint: " + url + "\nLeave blank for default: " + prov, "Enter to continue · Ctrl+C to cancel")
+    if pname_in == "__CTRL_C__" { return 0 }
     if str_len(pname_in) > 0 {
         prov = str_replace(str_lower(pname_in), " ", "-")
     }
 
     var key: str = ""
     if prov != "ollama" && prov != "apple" {
-        key = str_trim(input("  API Key (leave blank to use env OPENAI_API_KEY/NW_API_KEY): "))
+        let key_in: str = modal_prompt_line("Setup · API Key", "Profile: " + prov + "\nLeave blank to use env OPENAI_API_KEY / NW_API_KEY", "Enter to continue · Ctrl+C to cancel")
+        if key_in == "__CTRL_C__" { return 0 }
+        key = key_in
     }
 
     var models_url: str = ""
@@ -362,7 +441,7 @@ fn cmd_setup() -> i64 {
         models_url = str_replace(url, "/chat/completions", "/models")
     }
 
-    print("  \x1b[38;2;148;163;184m⋯ Checking endpoint & fetching models...\x1b[0m")
+    modal_status_card("Setup · Checking Endpoint", "Profile:  " + prov + "\nFetching: " + models_url, "Please wait (max 5s)...")
     var auth_hdr: str = ""
     if str_len(key) > 0 {
         let bh: str = "Authorization: Bearer " + key
@@ -371,6 +450,7 @@ fn cmd_setup() -> i64 {
     let status_cmd: str = "curl -sS -o /tmp/nw_models.json -w '%{http_code}' --max-time 5" + auth_hdr + " " + shell_quote(models_url)
     let http_code: str = str_trim(proc_capture(status_cmd))
     var fetched: str = ""
+    var status_hdr: str = "Endpoint returned HTTP " + http_code + " (enter model manually)"
     if http_code == "200" && fs_exists("/tmp/nw_models.json") {
         let mjson: str = fs_read("/tmp/nw_models.json")
         if prov == "ollama" {
@@ -378,26 +458,24 @@ fn cmd_setup() -> i64 {
         } else {
             fetched = json_extract_list(mjson, "id", 12)
         }
-        print("  \x1b[38;2;52;211;153m✓ Endpoint reachable (HTTP 200)\x1b[0m")
-    } else {
-        print("  \x1b[38;2;251;191;36m! Could not fetch models (HTTP " + http_code + "). You can still enter model(s) manually.\x1b[0m")
+        status_hdr = "✓ Endpoint reachable (HTTP 200)"
     }
     fs_remove("/tmp/nw_models.json")
 
+    var mbody: str = status_hdr
     if str_len(fetched) > 0 {
         let flist: [str] = str_split(fetched, ",")
         var idx: i64 = 1
         for fm in flist {
-            if str_len(fm) > 0 {
-                print("    " + i64_to_str(idx) + ") " + fm)
+            if str_len(fm) > 0 && idx <= 8 {
+                mbody = mbody + "\n" + i64_to_str(idx) + ") " + fm
                 idx = idx + 1
             }
         }
     }
 
-    let raw_models: str = str_trim(input("  Model(s) (comma-separated, or number from list): "))
-    if str_len(raw_models) == 0 {
-        print("  \x1b[38;2;148;163;184mcancelled (no model entered).\x1b[0m")
+    let raw_models: str = modal_prompt_line("Setup · Model(s)", mbody, "Number from list or comma-separated model names")
+    if str_len(raw_models) == 0 || raw_models == "__CTRL_C__" {
         return 0
     }
     var models_csv: str = raw_models
@@ -423,10 +501,13 @@ fn cmd_setup() -> i64 {
     fs_mkdir(config_dir())
     let pdir: str = config_dir() + "/profiles"
     fs_mkdir(pdir)
-    let body: str = "provider=" + prov + "\napi_url=" + url + "\nmodel=" + active_model + "\nmodels=" + models_csv + "\napi_key=" + key + "\nmax_steps=10\nsafe_mode=1\n"
+    let cur_mode: str = read_cfg("mode", "ask")
+    let cur_eff: str = read_cfg("effort", "medium")
+    let cur_assist: str = read_cfg("fm_assist", "off")
+    let body: str = "provider=" + prov + "\napi_url=" + url + "\nmodel=" + active_model + "\nmodels=" + models_csv + "\napi_key=" + key + "\nmode=" + cur_mode + "\neffort=" + cur_eff + "\nfm_assist=" + cur_assist + "\nmax_steps=10\nsafe_mode=1\n"
     fs_write(config_path(), body)
     fs_write(pdir + "/" + prov, body)
-    print("  \x1b[38;2;52;211;153mNUMBAWANG!\x1b[0m Saved " + prov + " (" + active_model + ") to " + config_path())
+    show_info_modal("Provider Saved", "provider: " + prov + "\nmodel:    " + active_model + "\nmodels:   " + models_csv + "\nendpoint: " + url, "Saved to " + config_path())
     return 0
 }
 
@@ -1090,7 +1171,7 @@ fn cmd_apple_setup() -> i64 {
         show_error_modal("License Required", "Foundation Models CLI terms not accepted yet.", "Run 'sudo fm license' once in Terminal, then /apple.")
         return 1
     }
-    print("  \x1b[38;2;148;163;184m⋯ Starting Apple Foundation Models server (127.0.0.1:1976)...\x1b[0m")
+    modal_status_card("Starting Apple FM", "Starting local fm serve on 127.0.0.1:1976...", "On-device Apple Foundation Models (free)")
     if ensure_fm_server() == 0 {
         show_error_modal("Apple FM Server Failed", "Could not start fm serve on 127.0.0.1:1976.", "Check /tmp/nw_fm.log or run 'fm serve' manually.")
         return 1
