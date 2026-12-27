@@ -803,7 +803,8 @@ fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
     let body: str = "{\"model\":\"" + json_escape(model) + "\"," + stream_fld + "\"messages\":[" + msgs + "]}"
     var resp: str = ""
     if is_apple == 1 {
-        resp = http_post_spin(url, body, api_key, read_cfg("provider", "none") + " · " + model)
+        resp = stream_chat_post(url, body, api_key, model, "apple · " + model, 0, "")
+        if resp == "__NW_INTERRUPTED__" { return "__NW_INTERRUPTED__" }
     } else if str_contains(url, "api.githubcopilot.com") || read_cfg("provider", "") == "copilot" {
         let ctok: str = get_copilot_session_token(api_key)
         if str_len(ctok) == 0 {

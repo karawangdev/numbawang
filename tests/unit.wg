@@ -57,6 +57,10 @@ fn main() -> i64 {
     fails = fails + assert_eq_i64("ordered_list_end plain", ordered_list_end("hello"), 0)
     fails = fails + assert_eq_str("compact image paste", compact_user_display("/tmp/shot.png"), "[pasted image: shot.png]")
     fails = fails + assert_eq_str("bar_meter 50%", bar_meter(50, 10), "█████░░░░░")
+    fails = fails + assert_eq_i64("is_interrupted exact", is_interrupted_msg("[interrupted]"), 1)
+    fails = fails + assert_eq_i64("is_interrupted partial", is_interrupted_msg("halo sebagian\n\n[interrupted]"), 1)
+    fails = fails + assert_eq_i64("is_interrupted normal", is_interrupted_msg("halo biasa"), 0)
+    fails = fails + assert_eq_str("interrupted_body partial", interrupted_body("halo sebagian\n\n[interrupted]"), "halo sebagian")
 
     // 5. Native Wang time_* & json_get_path sanity
     let ts: str = time_now_ts()
