@@ -348,7 +348,7 @@ fn confirm_action_modal(label: str) -> i64 {
 }
 
 fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
-    let items: str = "/stats|Token usage & savings dashboard\n/find|Search messages & jump to date\n/export|Export active session to Markdown\n/diff|Review colored git diff (+ rewind)\n/trace|Toggle expand/collapse tool trace\n/icons|Toggle unicode / Nerd Font icons\n/apple|Use Apple Foundation Models (on-device)\n/assist|Toggle local token saver (fm / ollama)\n/refine|Refine prompt with local model\n/copilot|Login GitHub Copilot provider (OAuth)\n/rewind|Undo last file edit/write\n/memory|View/edit learned preferences\n/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|Pick or switch active provider models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
+    let items: str = "/sidebar|Toggle left sessions sidebar (≡)\n/stats|Token usage & savings dashboard\n/find|Search messages & jump to date\n/export|Export active session to Markdown\n/diff|Review colored git diff (+ rewind)\n/trace|Toggle expand/collapse tool trace\n/icons|Toggle unicode / Nerd Font icons\n/apple|Use Apple Foundation Models (on-device)\n/assist|Toggle local token saver (fm / ollama)\n/refine|Refine prompt with local model\n/copilot|Login GitHub Copilot provider (OAuth)\n/rewind|Undo last file edit/write\n/memory|View/edit learned preferences\n/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|Pick or switch active provider models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
     let rows_list: [str] = str_split(items, "\n")
     var filt: str = initial_filter
     print("\x1b[?1000l\x1b[?1006l")
@@ -1356,13 +1356,91 @@ fn format_trace_block(trace_n: i64, trace_buf: str, n_list: i64, n_search: i64, 
     return "  \x1b[38;2;100;116;139m▸ " + i64_to_str(trace_n) + " steps" + detail + " · /trace to expand\x1b[0m\n"
 }
 
+fn sidebar_w(cols: i64) -> i64 {
+    if read_cfg("sidebar", "0") == "1" && cols >= 90 {
+        return 24
+    }
+    return 0
+}
+
+fn list_recent_sessions() -> str {
+    let sdir: str = sessions_dir()
+    let raw: str = proc_capture("ls -1t " + shell_quote(sdir) + "/*.jsonl 2>/dev/null | head -n 40")
+    let lines: [str] = str_split(raw, "\n")
+    var out: str = ""
+    for ln in lines {
+        let t: str = str_trim(ln)
+        if str_len(t) == 0 { continue }
+        var b: str = path_base(t)
+        if str_ends_with(b, ".jsonl") { b = str_slice(b, 0, str_len(b) - 6) }
+        if str_len(b) > 0 { out = out + b + "\n" }
+    }
+    return out
+}
+
+fn draw_sidebar(cols: i64, rows: i64) -> i64 {
+    let sb_w: i64 = sidebar_w(cols)
+    if sb_w == 0 { return 0 }
+    let active: str = active_session_id()
+    let sraw: str = list_recent_sessions()
+    let slist: [str] = str_split(sraw, "\n")
+    let bg: str = "\x1b[48;2;12;20;18m"
+    let abg: str = "\x1b[48;2;20;44;36m"
+    let brd: str = "\x1b[48;2;12;20;18m\x1b[38;2;30;48;42m│\x1b[0m"
+    var frame: str = "\x1b[?2026h"
+    // Row 2: header
+    frame = frame + "\x1b[2;1H" + bg + "  \x1b[1;38;2;52;211;153mSessions\x1b[0m" + bg + "          \x1b[1;38;2;45;212;191m+ \x1b[0m" + bg + "  \x1b[0m" + brd
+    // Row 3: divider
+    frame = frame + "\x1b[3;1H" + bg + "\x1b[38;2;30;48;42m" + str_repeat("─", sb_w) + "\x1b[0m" + brd
+    var r: i64 = 4
+    var si: i64 = 0
+    while r <= rows - 2 {
+        var sname: str = ""
+        while si < len(slist) {
+            let cand: str = str_trim(slist[si])
+            si = si + 1
+            if str_len(cand) > 0 { sname = cand; break }
+        }
+        if str_len(sname) > 0 {
+            var disp: str = sname
+            if str_len(disp) > 19 { disp = str_slice(disp, 0, 18) + "…" }
+            var pad_n: i64 = sb_w - 3 - vis_len(disp)
+            if pad_n < 0 { pad_n = 0 }
+            if sname == active {
+                frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + abg + " \x1b[38;2;52;211;153m●\x1b[1;38;2;230;242;236m " + disp + str_repeat(" ", pad_n) + "\x1b[0m" + brd
+            } else {
+                frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + bg + "   \x1b[38;2;148;163;184m" + disp + str_repeat(" ", pad_n) + "\x1b[0m" + brd
+            }
+        } else {
+            frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + bg + str_repeat(" ", sb_w) + "\x1b[0m" + brd
+        }
+        r = r + 1
+    }
+    if rows - 1 >= 4 {
+        let hint: str = " ≡ hide · + new"
+        var hpad: i64 = sb_w - vis_len(hint)
+        if hpad < 0 { hpad = 0 }
+        frame = frame + "\x1b[" + i64_to_str(rows - 1) + ";1H" + bg + "\x1b[38;2;100;116;139m" + hint + str_repeat(" ", hpad) + "\x1b[0m" + brd
+    }
+    frame = frame + "\x1b[" + i64_to_str(rows) + ";1H" + bg + str_repeat(" ", sb_w) + "\x1b[0m" + brd
+    print(frame + "\x1b[?2026l")
+    return sb_w
+}
+
 fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_off: i64, h_off: i64) -> i64 {
     let sf: str = session_file(sid)
     if !fs_exists(sf) { return 0 }
+    let sb_w: i64 = sidebar_w(cols)
+    var chat_x: i64 = 1
+    var chat_w: i64 = cols
+    if sb_w > 0 {
+        chat_x = sb_w + 2
+        chat_w = cols - sb_w - 1
+    }
     let trace_open: str = read_cfg("trace", "0")
     let today: str = today_ymd()
     let yest: str = yesterday_ymd()
-    let cache_key: str = "v17:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off) + ":" + read_cfg("icons", "unicode") + ":" + today
+    let cache_key: str = "v18:" + sid + ":" + i64_to_str(chat_w) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off) + ":" + read_cfg("icons", "unicode") + ":" + today
     var buf: str = ""
     var dates_buf: str = ""
     var day_count: i64 = 0
@@ -1414,7 +1492,7 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
                     seen_days = seen_days + msg_ymd + ","
                     day_count = day_count + 1
                 }
-                seg = seg + "\n" + format_day_divider(msg_ymd, cols, today, yest) + "\n"
+                seg = seg + "\n" + format_day_divider(msg_ymd, chat_w, today, yest) + "\n"
                 last_ymd = msg_ymd
             }
             if role == "user" {
@@ -1445,10 +1523,10 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
                         ts_pre = "\x1b[38;2;100;116;139m" + hhmm + " \x1b[0m"
                         ts_w = str_len(hhmm) + 1
                     }
-                    var bp: i64 = cols - 7 - ts_w
+                    var bp: i64 = chat_w - 7 - ts_w
                     if bp < 2 { bp = 2 }
                     var uclean: str = compact_user_display(content)
-                    var umax: i64 = cols - 10
+                    var umax: i64 = chat_w - 10
                     if umax > 68 { umax = 68 }
                     if umax < 24 { umax = 24 }
                     let ulines: [str] = str_split(uclean, "\n")
@@ -1457,7 +1535,7 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
                         let wl_txt: str = wrap_words(ul, umax)
                         let wparts: [str] = str_split(wl_txt, "\n")
                         for wp in wparts {
-                            var up_pad: i64 = cols - str_len(wp) - 4
+                            var up_pad: i64 = chat_w - str_len(wp) - 4
                             if up_pad < 2 { up_pad = 2 }
                             seg = seg + str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + wp + " \x1b[0m\n"
                         }
@@ -1546,12 +1624,12 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
     var r: i64 = 2
     var i: i64 = start_i
     while i < end_i && r <= rows - 6 {
-        frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + vlines[i]
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(chat_x) + "H\x1b[K" + vlines[i]
         r = r + 1
         i = i + 1
     }
     while r <= rows - 5 {
-        frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(chat_x) + "H\x1b[K"
         r = r + 1
     }
     if scroll_off > 0 {
@@ -1568,12 +1646,13 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
         if str_len(top_ymd) == 10 && (day_count >= 2 || top_ymd != today) {
             let pill_txt: str = "  " + format_day_label(top_ymd, today, yest) + "  "
             let pw: i64 = vis_len(pill_txt)
-            var pcol: i64 = (cols - pw) / 2 + 1
-            if pcol < 2 { pcol = 2 }
+            var pcol: i64 = chat_x + (chat_w - pw) / 2
+            if pcol < chat_x + 1 { pcol = chat_x + 1 }
             frame = frame + "\x1b[2;" + i64_to_str(pcol) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153m" + pill_txt + "\x1b[0m"
         }
     }
     print(frame + "\x1b[?2026l")
+    if sb_w > 0 { draw_sidebar(cols, rows) }
     return total
 }
 

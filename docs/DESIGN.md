@@ -22,8 +22,11 @@ All UI and E2E tests stay **100% pure Wang** (zero C shim, zero Python runtime d
 - **Alternate screen buffer:** Always enter with `CSI ?1049h` and exit cleanly with `CSI ?1049l`.
 - **Responsive terminal sizing:** Refresh both `cols` (`TIOCGWINSZ`) and `rows` (`stty size < /dev/tty`) live on every loop iteration. `input_chat()` polls `TIOCGWINSZ` via `select()` (100ms idle) and returns `__RESIZE__` so resizing automatically clears, resets scroll region, and re-wraps all messages, tables, composer, and footer pills without requiring a keypress.
 - **Pinned top bar (row 1):**
-  - Left: `#1 NumbaWang` (teal `#`, gold `1`, bold `NumbaWang`).
-  - Right: `● <provider> · <session_id> · <git_branch>  v0.0.5` (green dot when configured, red when `none`).
+  - Left: `≡  #1 NumbaWang` (clickable hamburger `≡` toggles left sessions sidebar; teal `#`, gold `1`, bold `NumbaWang`).
+  - Right: `● <provider> · <session_id> · <git_branch> [· ctx P%]  v0.0.5` (green dot when configured, red when `none`).
+- **Collapsible sessions sidebar (`≡` / `/sidebar`, auto-hides `< 90` cols):**
+  - Fixed `24`-col left panel (`#0C1412`, `│` border at col 25) listing newest sessions (`●` emerald active row, click to switch instantly, `+` for new session, `≡ hide`).
+  - When open, chat viewport, floating date pill, composer card, and footer pills shift cleanly to `col 26 .. cols` using `\x1b[K` so the sidebar never flickers.
 - **Centered home screen:**
   1. Announcement badge above logo.
   2. `#1` Sanggabuana logo + `NumbaWang · "That's NumbaWang!"`.

@@ -80,6 +80,15 @@ fn cmd_repl(is_resume: i64) -> i64 {
             let sid_str: str = active_session_id()
             var p_dot: str = "\x1b[38;2;52;211;153m●\x1b[0m"
             if prov_str == "none" || str_len(prov_str) == 0 { p_dot = "\x1b[38;2;248;113;113m●\x1b[0m" }
+            let sb_w: i64 = sidebar_w(cols)
+            var chat_x: i64 = 1
+            var chat_w: i64 = cols
+            if sb_w > 0 {
+                chat_x = sb_w + 2
+                chat_w = cols - sb_w - 1
+            }
+            var ham_col: str = "\x1b[38;2;148;163;184m"
+            if sb_w > 0 { ham_col = "\x1b[38;2;52;211;153m" }
             var top_r: str = prov_str + " · " + sid_str
             if str_len(branch) > 0 { top_r = top_r + " · " + branch }
             let ctx_p: i64 = session_ctx_pct(sid_str)
@@ -87,26 +96,27 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 top_r = top_r + " · ctx " + i64_to_str(ctx_p) + "%"
             }
             top_r = top_r + "  v0.0.5"
-            var tgap: i64 = cols - 19 - str_len(top_r)
+            var tgap: i64 = cols - 22 - str_len(top_r)
             if tgap < 2 { tgap = 2 }
-            print("\x1b[1;1H\x1b[2K\x1b[48;2;10;16;14m  \x1b[1;38;2;45;212;191m#\x1b[38;2;251;191;36m1\x1b[0m\x1b[48;2;10;16;14m \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m\x1b[48;2;10;16;14m" + str_repeat(" ", tgap) + p_dot + "\x1b[48;2;10;16;14m\x1b[38;2;148;163;184m " + top_r + "  \x1b[0m")
+            print("\x1b[1;1H\x1b[2K\x1b[48;2;10;16;14m  " + ham_col + "≡\x1b[0m\x1b[48;2;10;16;14m  \x1b[1;38;2;45;212;191m#\x1b[38;2;251;191;36m1\x1b[0m\x1b[48;2;10;16;14m \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m\x1b[48;2;10;16;14m" + str_repeat(" ", tgap) + p_dot + "\x1b[48;2;10;16;14m\x1b[38;2;148;163;184m " + top_r + "  \x1b[0m")
+            if sb_w > 0 { draw_sidebar(cols, rows) }
 
-            var cwidth: i64 = cols - 4
+            var cwidth: i64 = chat_w - 4
             if cwidth < 32 { cwidth = 32 }
-            var cpad: i64 = (cols - cwidth) / 2
-            if cpad < 2 { cpad = 2 }
+            var cpad: i64 = (chat_w - cwidth) / 2
+            if cpad < 1 { cpad = 1 }
             let cp: str = str_repeat(" ", cpad)
             let bg_fill: str = str_repeat(" ", cwidth - 1)
             r_in = rows - 3
-            in_col = cpad + 3
+            in_col = chat_x + cpad + 2
             let r_ft: i64 = rows - 1
             let save_pill: str = render_save_pill(save_str)
             let pills: str = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[0m  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[0m  " + save_pill
-            print("\x1b[" + i64_to_str(r_in - 1) + ";1H\x1b[2K" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + bg_fill + "\x1b[0m")
-            print("\x1b[" + i64_to_str(r_in) + ";1H\x1b[2K" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + bg_fill + "\x1b[0m")
-            print("\x1b[" + i64_to_str(rows - 2) + ";1H\x1b[2K")
-            print("\x1b[" + i64_to_str(r_ft) + ";1H\x1b[2K" + cp + pills)
-            print("\x1b[" + i64_to_str(rows) + ";1H\x1b[2K")
+            print("\x1b[" + i64_to_str(r_in - 1) + ";" + i64_to_str(chat_x) + "H\x1b[K" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + bg_fill + "\x1b[0m")
+            print("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(chat_x) + "H\x1b[K" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + bg_fill + "\x1b[0m")
+            print("\x1b[" + i64_to_str(rows - 2) + ";" + i64_to_str(chat_x) + "H\x1b[K")
+            print("\x1b[" + i64_to_str(r_ft) + ";" + i64_to_str(chat_x) + "H\x1b[K" + cp + pills)
+            print("\x1b[" + i64_to_str(rows) + ";" + i64_to_str(chat_x) + "H\x1b[K")
         }
         var prompt_s: str = "\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[48;2;20;32;29m\x1b[38;2;230;242;236m"
         if str_len(draft_prefix) > 0 {
@@ -206,6 +216,59 @@ fn cmd_repl(is_resume: i64) -> i64 {
             if len(cparts) >= 3 && str_is_i64(cparts[1]) && str_is_i64(cparts[2]) {
                 let ccol: i64 = str_to_i64(cparts[1])
                 let crow: i64 = str_to_i64(cparts[2])
+                if home_mode == 0 && crow == 1 && ccol >= 1 && ccol <= 5 {
+                    let cur_sb: str = read_cfg("sidebar", "0")
+                    var nsb: str = "1"
+                    if cur_sb == "1" { nsb = "0" }
+                    set_cfg("sidebar", nsb)
+                    print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
+                    replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+                    skip_chrome = 0
+                    continue
+                }
+                let clk_sb: i64 = sidebar_w(cols)
+                if home_mode == 0 && clk_sb > 0 && ccol >= 1 && ccol <= clk_sb {
+                    if crow == 2 && ccol >= 18 {
+                        new_session_id()
+                        scroll_off = 0
+                        print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
+                        replay_session_viewport_h(active_session_id(), cols, rows, model, 0, 0)
+                        skip_chrome = 0
+                        continue
+                    }
+                    if crow == rows - 1 && ccol <= 10 {
+                        set_cfg("sidebar", "0")
+                        print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
+                        replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+                        skip_chrome = 0
+                        continue
+                    }
+                    if crow == rows - 1 && ccol >= 11 {
+                        new_session_id()
+                        scroll_off = 0
+                        print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
+                        replay_session_viewport_h(active_session_id(), cols, rows, model, 0, 0)
+                        skip_chrome = 0
+                        continue
+                    }
+                    if crow >= 4 && crow <= rows - 2 {
+                        let pick_idx: i64 = crow - 4
+                        let slist_c: [str] = str_split(list_recent_sessions(), "\n")
+                        if pick_idx >= 0 && pick_idx < len(slist_c) {
+                            let target_sid: str = str_trim(slist_c[pick_idx])
+                            if str_len(target_sid) > 0 && fs_exists(session_file(target_sid)) {
+                                set_active_session(target_sid)
+                                scroll_off = 0
+                                h_off = 0
+                                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
+                                replay_session_viewport_h(target_sid, cols, rows, model, 0, 0)
+                                skip_chrome = 0
+                                continue
+                            }
+                        }
+                    }
+                    continue
+                }
                 if crow == pill_row {
                     let x_prov_start: i64 = in_col - 2
                     let x_prov_end: i64 = x_prov_start + str_len(prov_str) + 1
@@ -574,6 +637,16 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 print("\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
             }
+        } else if line == "/sidebar" {
+            let cur_sb2: str = read_cfg("sidebar", "0")
+            var nsb2: str = "1"
+            if cur_sb2 == "1" { nsb2 = "0" }
+            set_cfg("sidebar", nsb2)
+            if home_mode == 0 {
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            }
+            skip_chrome = 0
         } else if line == "/stats" {
             cmd_stats_modal()
             if home_mode == 0 {
