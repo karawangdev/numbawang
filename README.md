@@ -3,7 +3,7 @@
 ```text
     ██  ██     ▄██
   ██████████  ▄████    NumbaWang (nw)
-    ██  ██      ██     ~344 KB of pure Wang — zero Node, zero Python, zero bloat.
+    ██  ██      ██     ~360 KB of pure Wang — zero Node, zero Python, zero bloat.
   ██████████    ██     "That's NumbaWang!"
     ██  ██    ██████
 ```
@@ -20,7 +20,7 @@ Measured locally on **macOS ARM64** (single stripped binary, zero C shim, zero r
 
 | Metric | Value | How Measured |
 | :--- | :--- | :--- |
-| **Binary size** | **`~344 KB`** | `ls -lh ~/.local/bin/nw` |
+| **Binary size** | **`~360 KB`** | `ls -lh ~/.local/bin/nw` |
 | **E2E suite (`tests/e2e.wg`)** | **`6.55 MB` max RSS** | pure Wang (`−61%` vs Python harness) |
 | **Source code** | **100% pure Wang** (`.wg`, 6 modules) | `wangc build --strip` |
 
@@ -33,9 +33,9 @@ Measured locally on **macOS ARM64** (single stripped binary, zero C shim, zero r
 - **Real SSE Token Streaming** — Progressive token-by-token streaming (`curl -sSN`) with `Ctrl+C` interrupt (saves partial text), automatic plain-JSON fallback, structured `tool_calls` JSON adapter, and live `usage` extraction via native `json_get_path()`.
 - **Timestamps, Token Usage & WhatsApp-style Date Pill** — Native `time_now_ts()` / `time_today()` / `time_yesterday()` metadata (zero `date` subshells), inline day dividers (`Hari ini`, `Kemarin`, `25 Des 2026`), and a floating date pill centered at row 2 while scrolling multi-day sessions.
 - **3-Tier Token Saver + Local Apple FM / Ollama** — Clickable `save` footer pill (`save:off`, `save:fm`, `save:ollama`, `save:none`). Instant `0 tok` multi-word reflex → on-device casual chat routing (`0 cloud tok`) → adaptive compact cloud system prompt (`−88%` prompt size).
-- **Instant `/` & `@` Popups** — Press `/` for live-filtering commands, or `@` (at start / after space) for live-filtering `@file` and `@skill` context attachment with `↑`/`↓` + `Enter`/`Tab`.
-- **Colored `/diff` Modal & `/rewind`** — Review unstaged/staged `git diff` in a centered modal (`j`/`k` or `↑`/`↓` scroll, `r` rewind last edit via 20-deep undo stack).
-- **Flat Pop-up Modals** — `/setup`, `/apple`, `/copilot`, `/profiles`, `/models`, `/diff`, `/sessions`, `/skills`, `/memory`, `/status`, `/help`, confirmation dialogs, and error dialogs follow [docs/DESIGN.md](docs/DESIGN.md).
+- **Instant `/` & `@` Popups** — Press `/` for live-filtering commands (`↑`/`↓` + mouse wheel + `Enter`/`Tab`, auto-clamps on zoom/resize), or `@` (at start / after space) for live-filtering `@file` and `@skill` context attachment.
+- **Collapsible Sessions Sidebar (`≡` / `Ctrl+B` / `/sidebar`)** — Click the top-left `≡` hamburger or press `Ctrl+B` to switch sessions instantly, start a `+` new chat, or auto-hide below `90` cols; each running `nw` instance stays isolated via `.proc/<pid>`.
+- **Dimmed Modal Backdrops & Inline Tool Confirm** — All centered modals (`/setup`, `/profiles`, `/models`, `/sessions`, `/stats`, `/find`, `/diff`, `/memory`, `/skills`, `Ctrl+C` exit confirm, errors) float over your softly dimmed chat history, while tool permissions prompt inline right beneath the tool badge.
 - **Opt-in Icon Layer (`/icons`)** — Zero-bloat `unicode` (default) or `nerd` icon mode for code copy badges, tool badges, and the `save` pill.
 - **Pure-Wang E2E Test Suite (`tests/e2e.wg`)** — Automated PTY tests verifying modals, paste collapse, session replay, and hygiene guards (`0` `python3` calls, `0` raw linear prompts).
 - **Passive Auto-Learning Memory & `SKILL.md`** — Captures preference rules into `~/.config/numbawang/memory.md` (≤ 600 bytes) and lazy-loads `SKILL.md` skills (`krwg-tools` pinned at `#1`).
@@ -67,7 +67,7 @@ NumbaWang applies **10 layers** of token discipline to keep costs flat across lo
 
 | Tool | Protocol | Backend | Permission Gate |
 | :--- | :--- | :--- | :--- |
-| **List files** | `LIST_DIR: <dir>` | `fs_find_files()` (Wang native) | Auto |
+| **List files** | `LIST_DIR: <dir>` | `ls -1Ap` (sorted, skips `.DS_Store`, no LLM distillation) | Auto |
 | **Search code** | `SEARCH: <pattern>` | `wgrep` (34 KB Wang native, fallback `grep -rn`) | Auto |
 | **Read file** | `READ_FILE: <path>` | `fs_read()` / `wangc outline --json` (> 4 KB `.wg`) | Auto |
 | **AST outline** | `OUTLINE: <path>` | `wangc outline --json` (Wang native) | Auto |
@@ -108,7 +108,8 @@ nw prove [cmd]                        # Proof-first runner (default: make test)
 
 | Command | Description |
 | :--- | :--- |
-| `/` | Open live-filtering Command Palette |
+| `/` | Open live-filtering Command Palette (`↑`/`↓` + mouse wheel + `Enter`/`Tab`) |
+| `Ctrl+B` / `/sidebar` | Toggle left sessions sidebar (`≡`) |
 | `@` | Open live-filtering `@file` & `@skill` context popup |
 | `/stats` | Token usage, savings & `0 tok` / local / cloud breakdown (`a` all sessions) |
 | `/find [query]` | Search messages & jump straight to date (activates floating date pill) |

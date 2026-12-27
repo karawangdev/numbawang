@@ -158,17 +158,23 @@ fn render_home_screen(cols: i64, rows: i64, sid: str, mode_str: str, model: str,
     var p_dot: str = "\x1b[38;2;52;211;153m●\x1b[0m"
     if prov_str == "none" || str_len(prov_str) == 0 { p_dot = "\x1b[38;2;248;113;113m●\x1b[0m" }
     let top_r: str = prov_str + "  v0.0.5"
-    var tgap: i64 = cols - 8 - str_len(top_l) - str_len(top_r)
+    var max_tl: i64 = cols - vis_len(top_r) - 14
+    if max_tl < 8 { max_tl = 8 }
+    if vis_len(top_l) > max_tl { top_l = clip_utf8_plain(top_l, max_tl - 1) + "…" }
+    var tgap: i64 = cols - 12 - vis_len(top_l) - vis_len(top_r)
     if tgap < 2 { tgap = 2 }
-    print("\x1b[48;2;10;16;14m\x1b[38;2;52;211;153m  ● " + top_l + str_repeat(" ", tgap) + p_dot + "\x1b[48;2;10;16;14m\x1b[38;2;100;116;139m " + top_r + "  \x1b[0m")
+    var ham_col: str = "\x1b[38;2;148;163;184m"
+    if read_cfg("sidebar", "0") == "1" { ham_col = "\x1b[38;2;52;211;153m" }
+    print("\x1b[1;1H\x1b[2K\x1b[48;2;10;16;14m  " + ham_col + "≡\x1b[0m\x1b[48;2;10;16;14m  \x1b[38;2;52;211;153m● " + top_l + str_repeat(" ", tgap) + p_dot + "\x1b[48;2;10;16;14m\x1b[38;2;100;116;139m " + top_r + "  \x1b[0m")
 
     var mid_r: i64 = (rows / 2) - 7
     if mid_r < 3 { mid_r = 3 }
 
-    let badge_txt: str = " ✦ v0.0.5 · /profiles & clickable pills "
-    var bpad: i64 = (cols - str_len(badge_txt)) / 2
+    var badge_txt: str = " ✦ v0.0.5 · Ctrl+B sidebar · / commands "
+    if str_len(badge_txt) > cols - 4 { badge_txt = " ✦ v0.0.5 · / commands " }
+    var bpad: i64 = (cols - vis_len(badge_txt)) / 2
     if bpad < 2 { bpad = 2 }
-    print("\x1b[" + i64_to_str(mid_r) + ";1H" + str_repeat(" ", bpad) + "\x1b[48;2;20;34;29m\x1b[38;2;251;191;36m ✦ \x1b[38;2;148;163;184mv0.0.5 · /profiles & clickable pills \x1b[0m")
+    print("\x1b[" + i64_to_str(mid_r) + ";1H" + str_repeat(" ", bpad) + "\x1b[48;2;20;34;29m\x1b[38;2;251;191;36m" + badge_txt + "\x1b[0m")
 
     var lpad: i64 = (cols - 22) / 2
     if lpad < 2 { lpad = 2 }
@@ -189,7 +195,6 @@ fn render_home_screen(cols: i64, rows: i64, sid: str, mode_str: str, model: str,
     var cpad: i64 = (cols - cwidth) / 2
     if cpad < 2 { cpad = 2 }
     let cp: str = str_repeat(" ", cpad)
-    let bg_fill: str = str_repeat(" ", cwidth)
     let r_c1: i64 = mid_r + 10
     let r_in: i64 = r_c1 + 1
     let r_c3: i64 = r_in + 1
@@ -200,13 +205,25 @@ fn render_home_screen(cols: i64, rows: i64, sid: str, mode_str: str, model: str,
     print("\x1b[" + i64_to_str(r_in) + ";1H" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + str_repeat(" ", cwidth - 1) + "\x1b[0m")
     print("\x1b[" + i64_to_str(r_c3) + ";1H" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + str_repeat(" ", cwidth - 1) + "\x1b[0m")
 
-    let save_lbl: str = save_pill_label()
-    let save_pill: str = render_save_pill(save_lbl)
-    let pills: str = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[0m  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[0m  " + save_pill
+    var p_disp: str = prov_str
+    var m_disp: str = model
+    var md_disp: str = mode_str
+    var ef_disp: str = effort_str
+    var sv_disp: str = save_pill_label()
+    if cols < 64 {
+        if md_disp == "auto-edit" { md_disp = "auto" }
+        if ef_disp == "medium" { ef_disp = "med" }
+        if str_len(p_disp) > 8 { p_disp = str_slice(p_disp, 0, 7) + "…" }
+        if str_len(m_disp) > 10 { m_disp = str_slice(m_disp, 0, 9) + "…" }
+        if str_contains(sv_disp, "save:") { sv_disp = str_replace(sv_disp, "save:", "") }
+    }
+    let save_pill: str = render_save_pill(sv_disp)
+    let pills: str = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + p_disp + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + m_disp + " \x1b[0m  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + md_disp + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + ef_disp + " \x1b[0m  " + save_pill
     print("\x1b[" + i64_to_str(r_pills) + ";1H" + cp + pills)
 
-    let starters: str = "jelaskan repo  ·  cek error  ·  review diff"
-    var spad: i64 = (cols - str_len(starters)) / 2
+    var starters: str = "jelaskan repo  ·  cek error  ·  review diff"
+    if str_len(starters) > cols - 4 { starters = "jelaskan repo · cek error" }
+    var spad: i64 = (cols - vis_len(starters)) / 2
     if spad < 2 { spad = 2 }
     print("\x1b[" + i64_to_str(r_starters) + ";1H" + str_repeat(" ", spad) + "\x1b[38;2;71;85;105m" + starters + "\x1b[0m")
 
@@ -224,15 +241,17 @@ fn show_error_modal(title: str, msg: str, hint: str) -> i64 {
     if mpad < 2 { mpad = 2 }
     let mp: str = str_repeat(" ", mpad)
     let bg: str = str_repeat(" ", mw)
-    var r: i64 = (rows / 2) - 3
+    var r: i64 = (rows - 5) / 2
     if r < 3 { r = 3 }
-    print(dim_backdrop_frame(cols, rows) + "\x1b[?1000l\x1b[?1006l")
+    print(dim_backdrop_frame(cols, rows) + "\x1b[?25l\x1b[?1000l\x1b[?1006l")
+    var d_title: str = title
+    if vis_len(d_title) > mw - 14 { d_title = clip_utf8_plain(d_title, mw - 15) + "…" }
     var d_msg: str = msg
-    if str_len(d_msg) > mw - 6 { d_msg = str_slice(d_msg, 0, mw - 7) + "…" }
+    if vis_len(d_msg) > mw - 6 { d_msg = clip_utf8_plain(d_msg, mw - 7) + "…" }
     var d_hint: str = hint
-    if str_len(d_hint) > mw - 6 { d_hint = str_slice(d_hint, 0, mw - 7) + "…" }
+    if vis_len(d_hint) > mw - 6 { d_hint = clip_utf8_plain(d_hint, mw - 7) + "…" }
     print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;46;20;22m" + bg + "\x1b[0m")
-    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;46;20;22m\x1b[1;38;2;248;113;113m" + title + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;46;20;22m\x1b[1;38;2;248;113;113m" + d_title + "\x1b[0m")
     print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 10) + "H\x1b[48;2;46;20;22m\x1b[38;2;148;163;184mEnter ok\x1b[0m")
     print("\x1b[" + i64_to_str(r + 1) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
     print("\x1b[" + i64_to_str(r + 2) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
@@ -240,8 +259,11 @@ fn show_error_modal(title: str, msg: str, hint: str) -> i64 {
     print("\x1b[" + i64_to_str(r + 3) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
     print("\x1b[" + i64_to_str(r + 4) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
     print("\x1b[" + i64_to_str(r + 4) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184m" + d_hint + "\x1b[0m")
-    input("\x1b[" + i64_to_str(r + 4) + ";" + i64_to_str(mpad + mw - 2) + "H\x1b[48;2;16;26;23m")
-    print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
+    while 1 == 1 {
+        let k: str = read_key()
+        if k == "__ENTER__" || k == "__ESC__" || k == "__CTRL_C__" || k == "q" || k == "Q" || k == " " { break }
+    }
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
     return 0
 }
 
@@ -259,11 +281,13 @@ fn show_info_modal(title: str, lines_csv: str, hint: str) -> i64 {
     let blist: [str] = str_split(lines_csv, "\n")
     var bh: i64 = len(blist)
     if bh > 12 { bh = 12 }
-    var r: i64 = (rows / 2) - (bh / 2) - 2
+    var r: i64 = (rows - (bh + 4)) / 2
     if r < 2 { r = 2 }
-    var frame: str = "\x1b[?2026h" + dim_backdrop_frame(cols, rows) + "\x1b[?1000l\x1b[?1006l"
+    var frame: str = "\x1b[?2026h" + dim_backdrop_frame(cols, rows) + "\x1b[?25l\x1b[?1000l\x1b[?1006l"
+    var d_title: str = title
+    if vis_len(d_title) > mw - 14 { d_title = clip_utf8_plain(d_title, mw - 15) + "…" }
     frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153m" + title + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153m" + d_title + "\x1b[0m"
     frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 10) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mEnter ok\x1b[0m"
     r = r + 1
     frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
@@ -271,21 +295,24 @@ fn show_info_modal(title: str, lines_csv: str, hint: str) -> i64 {
     var bi: i64 = 0
     while bi < len(blist) && bi < 12 {
         var dl: str = blist[bi]
-        if str_len(dl) > mw - 6 { dl = str_slice(dl, 0, mw - 7) + "…" }
+        if vis_len(dl) > mw - 6 { dl = clip_utf8_plain(dl, mw - 7) + "…" }
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
         frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m" + dl + "\x1b[0m"
         r = r + 1
         bi = bi + 1
     }
     var dh: str = hint
-    if str_len(dh) > mw - 6 { dh = str_slice(dh, 0, mw - 7) + "…" }
+    if vis_len(dh) > mw - 6 { dh = clip_utf8_plain(dh, mw - 7) + "…" }
     frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
     r = r + 1
     frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
     frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184m" + dh + "\x1b[0m"
     print(frame + "\x1b[?2026l")
-    input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 2) + "H\x1b[48;2;16;26;23m")
-    print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
+    while 1 == 1 {
+        let k: str = read_key()
+        if k == "__ENTER__" || k == "__ESC__" || k == "__CTRL_C__" || k == "q" || k == "Q" || k == " " { break }
+    }
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
     return 0
 }
 
@@ -398,7 +425,7 @@ fn confirm_action_modal(label: str) -> i64 {
 }
 
 fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
-    let items: str = "/sidebar|Toggle left sessions sidebar (≡)\n/stats|Token usage & savings dashboard\n/find|Search messages & jump to date\n/export|Export active session to Markdown\n/diff|Review colored git diff (+ rewind)\n/trace|Toggle expand/collapse tool trace\n/icons|Toggle unicode / Nerd Font icons\n/apple|Use Apple Foundation Models (on-device)\n/assist|Toggle local token saver (fm / ollama)\n/refine|Refine prompt with local model\n/copilot|Login GitHub Copilot provider (OAuth)\n/rewind|Undo last file edit/write\n/memory|View/edit learned preferences\n/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|Pick or switch active provider models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
+    let items: str = "/sidebar|Toggle left sessions sidebar (≡ / Ctrl+B)\n/stats|Token usage & savings dashboard\n/find|Search messages & jump to date\n/export|Export active session to Markdown\n/diff|Review colored git diff (+ rewind)\n/trace|Toggle expand/collapse tool trace\n/icons|Toggle unicode / Nerd Font icons\n/apple|Use Apple Foundation Models (on-device)\n/assist|Toggle local token saver (fm / ollama)\n/refine|Refine prompt with local model\n/copilot|Login GitHub Copilot provider (OAuth)\n/rewind|Undo last file edit/write\n/memory|View/edit learned preferences\n/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|Pick or switch active provider models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/help|Show command summary modal\n/clear|Clear screen\n/quit|Exit NumbaWang"
     let rows_list: [str] = str_split(items, "\n")
     var filt: str = initial_filter
     var sel: i64 = 0
@@ -523,6 +550,14 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
             if sel > 0 { sel = sel - 1; dirty = 1 }
         } else if k == "__DOWN__" {
             if sel + 1 < match_count { sel = sel + 1; dirty = 1 }
+        } else if k == "__PGUP__" {
+            sel = sel - 3
+            if sel < 0 { sel = 0 }
+            dirty = 1
+        } else if k == "__PGDN__" {
+            sel = sel + 3
+            if match_count > 0 && sel >= match_count { sel = match_count - 1 }
+            dirty = 1
         } else if k == "__ENTER__" || k == "__TAB__" {
             print("\x1b[0m\x1b[?25h")
             let tf: str = str_trim(filt)
@@ -710,6 +745,14 @@ fn cmd_at_palette(anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
             if sel > 0 { sel = sel - 1; dirty = 1 }
         } else if k == "__DOWN__" {
             if sel + 1 < match_count { sel = sel + 1; dirty = 1 }
+        } else if k == "__PGUP__" {
+            sel = sel - 3
+            if sel < 0 { sel = 0 }
+            dirty = 1
+        } else if k == "__PGDN__" {
+            sel = sel + 3
+            if match_count > 0 && sel >= match_count { sel = match_count - 1 }
+            dirty = 1
         } else if k == "__ENTER__" || k == "__TAB__" {
             print("\x1b[0m\x1b[?25h")
             if str_len(chosen) > 0 { return chosen }
@@ -768,7 +811,7 @@ fn bar_meter(pct: i64, width: i64) -> str {
 
 fn cmd_stats_modal() -> i64 {
     var scope_all: i64 = 0
-    print("\x1b[?1000l\x1b[?1006l")
+    print("\x1b[?25l\x1b[?1000l\x1b[?1006l")
     while 1 == 1 {
         var files_csv: str = ""
         var saved_tok: i64 = 0
@@ -932,11 +975,11 @@ fn cmd_stats_modal() -> i64 {
             if scope_all == 0 { scope_all = 1 } else { scope_all = 0 }
         }
     }
-    print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
     return 0
 }
 
-fn cmd_find_modal(init_q: str, cols: i64, rows: i64) -> str {
+fn cmd_find_modal(init_q: str, cols_in: i64, rows_in: i64) -> str {
     let sf: str = session_file(active_session_id())
     if !fs_exists(sf) {
         show_info_modal("Find in Session", "No messages in this session yet.", "Start chatting, then use /find <text>.")
@@ -947,8 +990,12 @@ fn cmd_find_modal(init_q: str, cols: i64, rows: i64) -> str {
     let yest: str = yesterday_ymd()
     var filt: str = init_q
     var sel: i64 = 0
-    print("\x1b[?1000l\x1b[?1006l")
+    print("\x1b[?25l\x1b[?1000l\x1b[?1006l")
     while 1 == 1 {
+        let cols: i64 = term_width()
+        if cols < 40 { cols = cols_in }
+        let rows: i64 = term_height()
+        if rows < 12 { rows = rows_in }
         let lfilt: str = str_lower(filt)
         var mw: i64 = cols - 6
         if mw > 84 { mw = 84 }
@@ -1038,15 +1085,21 @@ fn cmd_find_modal(init_q: str, cols: i64, rows: i64) -> str {
         print(frame + "\x1b[?2026l")
         let k: str = read_key()
         if k == "__ESC__" || k == "__CTRL_C__" {
-            print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
+            print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
             return ""
         }
         if k == "__UP__" {
             if sel > 0 { sel = sel - 1 }
         } else if k == "__DOWN__" {
             if sel + 1 < match_count { sel = sel + 1 }
+        } else if k == "__PGUP__" {
+            sel = sel - 3
+            if sel < 0 { sel = 0 }
+        } else if k == "__PGDN__" {
+            sel = sel + 3
+            if match_count > 0 && sel >= match_count { sel = match_count - 1 }
         } else if k == "__ENTER__" {
-            print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
+            print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
             return chosen_snip
         } else if k == "__BS__" {
             if str_len(filt) > 0 {
@@ -1117,15 +1170,15 @@ fn cmd_export_md(arg_path: str) -> i64 {
 
 fn cmd_diff_modal() -> i64 {
     var scroll: i64 = 0
-    print("\x1b[?1000l\x1b[?1006l")
+    var mode_lbl: str = "unstaged"
+    var raw: str = proc_capture("git diff --no-color 2>/dev/null")
+    if str_len(str_trim(raw)) == 0 {
+        raw = proc_capture("git diff --cached --no-color 2>/dev/null")
+        if str_len(str_trim(raw)) > 0 { mode_lbl = "staged" }
+        else { mode_lbl = "clean" }
+    }
+    print("\x1b[?25l\x1b[?1000l\x1b[?1006l")
     while 1 == 1 {
-        var mode_lbl: str = "unstaged"
-        var raw: str = proc_capture("git diff --no-color 2>/dev/null")
-        if str_len(str_trim(raw)) == 0 {
-            raw = proc_capture("git diff --cached --no-color 2>/dev/null")
-            if str_len(str_trim(raw)) > 0 { mode_lbl = "staged" }
-            else { mode_lbl = "clean" }
-        }
         let dlines: [str] = str_split(raw, "\n")
         let nlines: i64 = len(dlines)
         let cols: i64 = term_width()
@@ -1208,12 +1261,23 @@ fn cmd_diff_modal() -> i64 {
             scroll = scroll + 2
         } else if k == "k" || k == "__UP__" {
             scroll = scroll - 2
+        } else if k == "__PGDN__" {
+            scroll = scroll + 4
+        } else if k == "__PGUP__" {
+            scroll = scroll - 4
         } else if k == "r" {
             cmd_rewind()
             scroll = 0
+            mode_lbl = "unstaged"
+            raw = proc_capture("git diff --no-color 2>/dev/null")
+            if str_len(str_trim(raw)) == 0 {
+                raw = proc_capture("git diff --cached --no-color 2>/dev/null")
+                if str_len(str_trim(raw)) > 0 { mode_lbl = "staged" }
+                else { mode_lbl = "clean" }
+            }
         }
     }
-    print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
     return 0
 }
 

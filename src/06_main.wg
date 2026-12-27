@@ -193,9 +193,20 @@ fn cmd_repl(is_resume: i64) -> i64 {
             continue
         }
         var line: str = str_trim(raw_line)
-        if str_len(draft_prefix) > 0 && line != "__CTRL_C__" && line != "__RESIZE__" && line != "__SHIFT_TAB__" && line != "__HLEFT__" && line != "__HRIGHT__" && line != "__PGUP__" && line != "__PGDN__" && !str_starts_with(line, "__CLICK__:") {
+        if str_len(draft_prefix) > 0 && line != "__CTRL_C__" && line != "__CTRL_B__" && line != "__RESIZE__" && line != "__SHIFT_TAB__" && line != "__HLEFT__" && line != "__HRIGHT__" && line != "__PGUP__" && line != "__PGDN__" && !str_starts_with(line, "__CLICK__:") {
             line = str_trim(draft_prefix + raw_line)
             draft_prefix = ""
+        }
+        if line == "__CTRL_B__" {
+            let cur_sb_b: str = read_cfg("sidebar", "0")
+            var nsb_b: str = "1"
+            if cur_sb_b == "1" { nsb_b = "0" }
+            set_cfg("sidebar", nsb_b)
+            home_mode = 0
+            print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
+            replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            skip_chrome = 0
+            continue
         }
         if line == "__CTRL_C__" {
             if confirm_exit_modal() == 1 {
@@ -257,11 +268,12 @@ fn cmd_repl(is_resume: i64) -> i64 {
             if len(cparts) >= 3 && str_is_i64(cparts[1]) && str_is_i64(cparts[2]) {
                 let ccol: i64 = str_to_i64(cparts[1])
                 let crow: i64 = str_to_i64(cparts[2])
-                if home_mode == 0 && crow == 1 && ccol >= 1 && ccol <= 5 {
+                if crow == 1 && ccol >= 1 && ccol <= 5 {
                     let cur_sb: str = read_cfg("sidebar", "0")
                     var nsb: str = "1"
                     if cur_sb == "1" { nsb = "0" }
                     set_cfg("sidebar", nsb)
+                    home_mode = 0
                     print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                     replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
                     skip_chrome = 0
@@ -753,8 +765,8 @@ fn cmd_repl(is_resume: i64) -> i64 {
             }
             skip_chrome = 0
         } else if line == "/help" || line == "help" {
-            let h_info: str = "/stats     Token usage & savings dashboard\n/find      Search messages & jump to date\n/export    Export active session to Markdown\n/diff      Colored git diff modal (+ rewind)\n/setup     Configure provider (centered wizard)\n/apple     Apple Foundation Models (on-device)\n/copilot   GitHub Copilot OAuth login\n/profiles  Switch / edit / delete profiles\n/models    Pick active model\n/assist    Toggle local fm output distillation\n/refine    Sharpen prompt locally (pbcopy)\n/sessions  Switch / create / delete chats\n/memory    View / add / clear preferences\n/skills    Toggle SKILL.md skills\n/trace     Toggle tool trace details\n/rewind    Undo last file edit (20 deep)"
-            show_info_modal("Commands", h_info, "Tip: press / anywhere to filter all commands")
+            let h_info: str = "/sidebar   Toggle left sessions sidebar (≡ / Ctrl+B)\n/stats     Token usage & savings dashboard\n/find      Search messages & jump to date\n/export    Export active session to Markdown\n/diff      Colored git diff modal (+ rewind)\n/setup     Configure provider (centered wizard)\n/apple     Apple Foundation Models (on-device)\n/copilot   GitHub Copilot OAuth login\n/profiles  Switch / edit / delete profiles\n/models    Pick active model\n/assist    Toggle local fm output distillation\n/refine    Sharpen prompt locally (pbcopy)\n/sessions  Switch / create / delete chats\n/memory    View / add / clear preferences\n/skills    Toggle SKILL.md skills\n/trace     Toggle tool trace details\n/rewind    Undo last file edit (20 deep)"
+            show_info_modal("Commands", h_info, "Tip: press / anywhere (↑/↓ + Enter) · Ctrl+B sidebar")
             if home_mode == 0 {
                 print("\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
