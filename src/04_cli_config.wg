@@ -1111,6 +1111,49 @@ fn cmd_copilot_login() -> i64 {
     return 0
 }
 
+fn detect_local_assist(force: i64) -> str {
+    let cf: str = "/tmp/nw_local_assist.cache"
+    if force == 0 && fs_exists(cf) {
+        let cached: str = str_trim(fs_read(cf))
+        if cached == "fm" || cached == "ollama" || cached == "none" {
+            return cached
+        }
+    }
+    if fm_available() == 1 {
+        fs_write(cf, "fm")
+        return "fm"
+    }
+    let ojson: str = str_trim(proc_capture("curl -sf --max-time 1 http://127.0.0.1:11434/api/tags 2>/dev/null"))
+    if str_len(ojson) > 5 {
+        let omodel: str = json_extract_list(ojson, "name", 1)
+        if str_len(omodel) > 0 {
+            fs_write("/tmp/nw_ollama_assist.model", omodel)
+            fs_write(cf, "ollama")
+            return "ollama"
+        }
+    }
+    fs_write(cf, "none")
+    return "none"
+}
+
+fn save_pill_label() -> str {
+    if read_cfg("fm_assist", "off") != "on" {
+        return "save:off"
+    }
+    let bk: str = detect_local_assist(0)
+    return "save:" + bk
+}
+
+fn render_save_pill(lbl: str) -> str {
+    if lbl == "save:off" {
+        return "\x1b[48;2;24;30;36m\x1b[38;2;100;116;139m " + lbl + " \x1b[0m"
+    }
+    if lbl == "save:none" {
+        return "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + lbl + " \x1b[0m"
+    }
+    return "\x1b[48;2;14;40;36m\x1b[38;2;45;212;191m " + lbl + " \x1b[0m"
+}
+
 fn fm_available() -> i64 {
     if !fs_exists("/usr/bin/fm") { return 0 }
     let out: str = proc_capture("/usr/bin/fm models 2>&1")
@@ -1138,12 +1181,27 @@ fn ensure_fm_server() -> i64 {
 }
 
 fn fm_run_prompt(instr: str, text: str) -> str {
-    if !fs_exists("/usr/bin/fm") { return "" }
+    let bk: str = detect_local_assist(0)
     let clipped: str = cap_output(text, 3500)
-    let cmd: str = "/usr/bin/fm respond --no-stream -i " + shell_quote(instr) + " " + shell_quote(clipped) + " 2>/dev/null"
-    let res: str = str_trim(proc_capture(cmd))
-    if str_contains(res, "NOT AGREED") { return "" }
-    return res
+    if bk == "fm" {
+        let cmd: str = "/usr/bin/fm respond --no-stream -i " + shell_quote(instr) + " " + shell_quote(clipped) + " 2>/dev/null"
+        let res: str = str_trim(proc_capture(cmd))
+        if str_contains(res, "NOT AGREED") { return "" }
+        return res
+    }
+    if bk == "ollama" {
+        var omodel: str = ""
+        if fs_exists("/tmp/nw_ollama_assist.model") {
+            omodel = str_trim(fs_read("/tmp/nw_ollama_assist.model"))
+        }
+        if str_len(omodel) == 0 { return "" }
+        let body: str = "{\"model\":\"" + json_escape(omodel) + "\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\"" + json_escape(instr) + "\"},{\"role\":\"user\",\"content\":\"" + json_escape(clipped) + "\"}]}"
+        fs_write("/tmp/nw_ol_assist.json", body)
+        let resp: str = proc_capture("curl -sS --max-time 15 -X POST http://127.0.0.1:11434/api/chat -H 'Content-Type: application/json' --data-binary @/tmp/nw_ol_assist.json 2>/dev/null")
+        fs_remove("/tmp/nw_ol_assist.json")
+        return str_trim(json_get(resp, "content"))
+    }
+    return ""
 }
 
 fn fm_distill_tool(tool_out: str) -> str {

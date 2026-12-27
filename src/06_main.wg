@@ -23,6 +23,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
     var prov_str: str = read_cfg("provider", "none")
     var mode_str: str = read_cfg("mode", "ask")
     var effort_str: str = read_cfg("effort", "medium")
+    var save_str: str = save_pill_label()
     var cursor_row: i64 = 3
     if is_resume == 1 && fs_exists(session_file(active_session_id())) {
         home_mode = 0
@@ -55,6 +56,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             prov_str = read_cfg("provider", "none")
             mode_str = read_cfg("mode", "ask")
             effort_str = read_cfg("effort", "medium")
+            save_str = save_pill_label()
         }
         var r_in: i64 = rows - 3
         var in_col: i64 = 3
@@ -93,7 +95,8 @@ fn cmd_repl(is_resume: i64) -> i64 {
             r_in = rows - 3
             in_col = cpad + 3
             let r_ft: i64 = rows - 1
-            let pills: str = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[0m  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[0m"
+            let save_pill: str = render_save_pill(save_str)
+            let pills: str = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[0m  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[0m  " + save_pill
             print("\x1b[" + i64_to_str(r_in - 1) + ";1H\x1b[2K" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + bg_fill + "\x1b[0m")
             print("\x1b[" + i64_to_str(r_in) + ";1H\x1b[2K" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + bg_fill + "\x1b[0m")
             print("\x1b[" + i64_to_str(rows - 2) + ";1H\x1b[2K")
@@ -170,6 +173,8 @@ fn cmd_repl(is_resume: i64) -> i64 {
                     let x_mode_end: i64 = x_mode_start + str_len(mode_str) + 1
                     let x_eff_start: i64 = x_mode_end + 3
                     let x_eff_end: i64 = x_eff_start + str_len(effort_str) + 1
+                    let x_save_start: i64 = x_eff_end + 3
+                    let x_save_end: i64 = x_save_start + str_len(save_str) + 1
                     if ccol >= x_prov_start && ccol <= x_prov_end {
                         cycle_provider()
                         model = get_default_model()
@@ -180,6 +185,22 @@ fn cmd_repl(is_resume: i64) -> i64 {
                         cycle_mode()
                     } else if ccol >= x_eff_start && ccol <= x_eff_end {
                         cycle_effort()
+                    } else if ccol >= x_save_start && ccol <= x_save_end {
+                        let cur_sa: str = read_cfg("fm_assist", "off")
+                        if cur_sa == "on" {
+                            set_cfg("fm_assist", "off")
+                        } else {
+                            let bk: str = detect_local_assist(1)
+                            if bk == "none" {
+                                show_error_modal("No Local Saver Found", "No Apple FM (/usr/bin/fm) or Ollama (11434) detected.", "Accept 'sudo fm license' or start Ollama, then click save.")
+                                if home_mode == 0 {
+                                    print("\x1b[2;" + i64_to_str(rows - 6) + "r")
+                                    replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+                                }
+                            } else {
+                                set_cfg("fm_assist", "on")
+                            }
+                        }
                     }
                 }
             }
@@ -314,20 +335,27 @@ fn cmd_repl(is_resume: i64) -> i64 {
             let cur_a: str = read_cfg("fm_assist", "off")
             var na: str = "on"
             if cur_a == "on" { na = "off" }
-            if na == "on" && fm_available() == 0 {
-                print("  \x1b[38;2;251;191;36mApple FM unavailable\x1b[0m — requires macOS 26+ and 'sudo fm license'.")
+            if na == "on" {
+                let bk: str = detect_local_assist(1)
+                if bk == "none" {
+                    print("  \x1b[38;2;251;191;36mNo local saver found\x1b[0m — requires Apple FM ('sudo fm license') or running Ollama (11434).")
+                } else {
+                    set_cfg("fm_assist", "on")
+                    print("  \x1b[38;2;52;211;153msave:" + bk + "\x1b[0m enabled (auto local distillation & smart /compact)")
+                }
             } else {
-                set_cfg("fm_assist", na)
-                print("  \x1b[38;2;52;211;153mfm assist:\x1b[0m " + na + " (local tool-output distillation & smart /compact)")
+                set_cfg("fm_assist", "off")
+                print("  \x1b[38;2;148;163;184msave:off\x1b[0m (local token saver disabled)")
             }
         } else if str_starts_with(line, "/refine ") {
             let raw_p: str = str_trim(str_slice(line, 8, str_len(line)))
-            if fm_available() == 0 {
-                print("  \x1b[38;2;251;191;36mApple FM unavailable\x1b[0m — requires macOS 26+ and 'sudo fm license'.")
+            let rbk: str = detect_local_assist(0)
+            if rbk == "none" {
+                print("  \x1b[38;2;251;191;36mNo local saver found\x1b[0m — requires Apple FM or running Ollama (11434).")
             } else if str_len(raw_p) == 0 {
                 print("  \x1b[38;2;148;163;184mUsage: /refine <prompt>\x1b[0m")
             } else {
-                print("  \x1b[38;2;148;163;184m⋯ Refining with on-device Apple FM...\x1b[0m")
+                print("  \x1b[38;2;148;163;184m⋯ Refining with local " + rbk + "...\x1b[0m")
                 let ref_p: str = fm_refine_prompt(raw_p)
                 if str_len(ref_p) > 0 {
                     print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m refined \x1b[0m " + ref_p)
@@ -430,7 +458,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
         } else if line == "/compact" {
             let sess_p: str = session_file(active_session_id())
             if fs_exists(sess_p) {
-                if read_cfg("fm_assist", "off") == "on" && fm_available() == 1 {
+                if read_cfg("fm_assist", "off") == "on" && detect_local_assist(0) != "none" {
                     let full_s: str = fs_read(sess_p)
                     let flines: [str] = str_split(full_s, "\n")
                     let nlines: i64 = len(flines)

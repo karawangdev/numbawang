@@ -200,7 +200,9 @@ fn render_home_screen(cols: i64, rows: i64, sid: str, mode_str: str, model: str,
     print("\x1b[" + i64_to_str(r_in) + ";1H" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + str_repeat(" ", cwidth - 1) + "\x1b[0m")
     print("\x1b[" + i64_to_str(r_c3) + ";1H" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + str_repeat(" ", cwidth - 1) + "\x1b[0m")
 
-    let pills: str = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[0m  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[0m"
+    let save_lbl: str = save_pill_label()
+    let save_pill: str = render_save_pill(save_lbl)
+    let pills: str = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + prov_str + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + model + " \x1b[0m  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + mode_str + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + effort_str + " \x1b[0m  " + save_pill
     print("\x1b[" + i64_to_str(r_pills) + ";1H" + cp + pills)
 
     let starters: str = "jelaskan repo  ·  cek error  ·  review diff"
