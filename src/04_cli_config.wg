@@ -157,7 +157,7 @@ fn print_tui_header() -> i64 {
         let sp: str = str_repeat(" ", gap)
         print("  \x1b[38;2;45;212;191m     ██  ██      ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m  \x1b[38;2;251;191;36mv0.0.5\x1b[0m      " + sp + "\x1b[38;2;31;47;42m╭────────────────────────────╮\x1b[0m")
         print("  \x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m   \x1b[38;2;148;163;184mself-compiling harness\x1b[0m  " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;52;211;153m●\x1b[0m \x1b[1;38;2;226;232;240m" + model + "\x1b[0m" + str_repeat(" ", 24 - str_len(model)) + " \x1b[38;2;31;47;42m│\x1b[0m")
-        print("  \x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m   \x1b[38;2;100;116;139mpure Wang · ~197 KB\x1b[0m     " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;100;116;139mmode:\x1b[0m \x1b[38;2;251;191;36m" + mode_str + "\x1b[0m" + str_repeat(" ", 20 - str_len(mode_str)) + " \x1b[38;2;31;47;42m│\x1b[0m")
+        print("  \x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m   \x1b[38;2;100;116;139mpure Wang · ~250 KB\x1b[0m     " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;100;116;139mmode:\x1b[0m \x1b[38;2;251;191;36m" + mode_str + "\x1b[0m" + str_repeat(" ", 20 - str_len(mode_str)) + " \x1b[38;2;31;47;42m│\x1b[0m")
         print("  \x1b[38;2;5;150;105m ██████████    ██   \x1b[0m   \x1b[38;2;52;211;153m\"That's NumbaWang!\"\x1b[0m     " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;148;163;184m/setup  /models  /compact\x1b[0m  \x1b[38;2;31;47;42m│\x1b[0m")
         print("  \x1b[38;2;251;191;36m   ██  ██   ▄██████ \x1b[0m                           " + sp + "\x1b[38;2;31;47;42m╰────────────────────────────╯\x1b[0m")
     } else if cols >= 64 {
@@ -166,7 +166,7 @@ fn print_tui_header() -> i64 {
         let pad: str = str_repeat(" ", pad_n)
         print(pad + "\x1b[38;2;45;212;191m     ██  ██      ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m  \x1b[38;2;251;191;36mv0.0.5\x1b[0m")
         print(pad + "\x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m   \x1b[38;2;148;163;184mself-compiling harness · pure Wang\x1b[0m")
-        print(pad + "\x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m   \x1b[38;2;100;116;139mproof-first · ~197 KB native binary\x1b[0m")
+        print(pad + "\x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m   \x1b[38;2;100;116;139mproof-first · ~250 KB native binary\x1b[0m")
         print(pad + "\x1b[38;2;5;150;105m ██████████    ██   \x1b[0m   \x1b[38;2;52;211;153m\"That's NumbaWang!\"\x1b[0m")
         print(pad + "\x1b[38;2;251;191;36m   ██  ██   ▄██████ \x1b[0m")
     } else {
@@ -177,7 +177,7 @@ fn print_tui_header() -> i64 {
         print("  \x1b[38;2;5;150;105m ██████████    ██   \x1b[0m")
         print("  \x1b[38;2;251;191;36m   ██  ██   ▄██████ \x1b[0m")
         print("")
-        print("  \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m \x1b[38;2;251;191;36mv0.0.5\x1b[0m  \x1b[38;2;100;116;139m~197 KB\x1b[0m")
+        print("  \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m \x1b[38;2;251;191;36mv0.0.5\x1b[0m  \x1b[38;2;100;116;139m~250 KB\x1b[0m")
         print("  \x1b[38;2;52;211;153m\"That's NumbaWang!\"\x1b[0m")
     }
     print("")

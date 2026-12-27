@@ -468,15 +468,15 @@ fn cmd_repl(is_resume: i64) -> i64 {
             let s_info: str = "provider: " + read_cfg("provider", "none") + "\nmodel:    " + model + "\nmode:     " + read_cfg("mode", "ask") + "\neffort:   " + read_cfg("effort", "medium") + "\nassist:   " + read_cfg("fm_assist", "off") + " (local Apple FM)\nsession:  " + active_session_id() + " (~" + i64_to_str(tok_est) + " tok)\nskills:   " + read_cfg("skills", "krwg-tools") + "\nurl:      " + get_api_url()
             show_info_modal("Status", s_info, "NumbaWang v0.0.5 · pure Wang")
             if home_mode == 0 {
-                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
-                replay_session_viewport(active_session_id(), cols, rows, model, 0)
+                print("\x1b[2;" + i64_to_str(rows - 6) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
             }
         } else if line == "/help" || line == "help" {
-            let h_info: str = "/skills    Toggle SKILL.md skills\n/setup     Configure provider & API key\n/profiles  Manage saved provider profiles\n/sessions  Switch / create / delete chats\n/copy      Copy last code block (pbcopy)\n/model     Show or switch active model\n/mode      Cycle ask / auto-edit / yolo\n/effort    Cycle low / medium / high\n/prove     Run proof-first test command\n/tools     List compiled native tools"
-            show_info_modal("Commands", h_info, "Tip: press / anywhere to filter live")
+            let h_info: str = "/setup     Configure provider (centered wizard)\n/apple     Apple Foundation Models (on-device)\n/copilot   GitHub Copilot OAuth login\n/profiles  Switch / edit / delete profiles\n/models    Pick active model\n/assist    Toggle local fm output distillation\n/refine    Sharpen prompt locally (pbcopy)\n/sessions  Switch / create / delete chats\n/memory    View / add / clear preferences\n/skills    Toggle SKILL.md skills\n/trace     Toggle tool trace details\n/rewind    Undo last file edit (20 deep)"
+            show_info_modal("Commands", h_info, "Tip: press / anywhere to filter all commands")
             if home_mode == 0 {
-                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
-                replay_session_viewport(active_session_id(), cols, rows, model, 0)
+                print("\x1b[2;" + i64_to_str(rows - 6) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
             }
         } else if line == "/copy" {
             if fs_exists("/tmp/nw_last_code.txt") {
@@ -545,7 +545,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
     if q_idx == 0 { quote = "Hope we helped you become NumbaWang!" }
     else if q_idx == 1 { quote = "That's NumbaWang! See you on the next round." }
     else if q_idx == 2 { quote = "Stay sharp, stay #1 — ship it!" }
-    else if q_idx == 3 { quote = "~197 KB of pure Wang, signing off." }
+    else if q_idx == 3 { quote = "~250 KB of pure Wang, signing off." }
     else if q_idx == 4 { quote = "Rotate the board! Catch you next session." }
     else { quote = "Another round, another #1. Back soon!" }
     print("")

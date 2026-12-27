@@ -160,6 +160,14 @@ fn main() {
     let py_hits: str = str_trim(proc_capture("grep -rn python3 src/ || true"))
     fails = fails + check_ok("zero python3 calls in src/", str_len(py_hits) == 0, py_hits)
 
+    // 9. Zero raw linear input() prompts inside src/ (DESIGN.md modal hygiene)
+    let raw_in_hits: str = str_trim(proc_capture("grep -rn 'input(\"  ' src/ || true"))
+    fails = fails + check_ok("zero raw linear input() prompts in src/", str_len(raw_in_hits) == 0, raw_in_hits)
+
+    // 10. Zero stale ~51 KB / ~197 KB binary size labels in src/
+    let stale_sz: str = str_trim(proc_capture("grep -rnE '~51 KB|~197 KB' src/ || true"))
+    fails = fails + check_ok("zero stale binary size labels in src/", str_len(stale_sz) == 0, stale_sz)
+
     let rm_cmd: str = "rm -rf " + shell_quote(tmp)
     proc_system(rm_cmd)
 

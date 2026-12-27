@@ -73,13 +73,14 @@ fn cmd_profiles() -> i64 {
                 let pf: str = pdir + "/" + target
                 let cur_mode: str = read_cfg("mode", "ask")
                 let cur_eff: str = read_cfg("effort", "medium")
-                let new_body: str = "provider=" + read_cfg_file(pf, "provider", target) + "\napi_url=" + read_cfg_file(pf, "api_url", "") + "\nmodel=" + read_cfg_file(pf, "model", "") + "\nmodels=" + read_cfg_file(pf, "models", "") + "\napi_key=" + read_cfg_file(pf, "api_key", "") + "\nmode=" + cur_mode + "\neffort=" + cur_eff + "\nmax_steps=10\nsafe_mode=1\n"
+                let cur_assist: str = read_cfg("fm_assist", "off")
+                let new_body: str = "provider=" + read_cfg_file(pf, "provider", target) + "\napi_url=" + read_cfg_file(pf, "api_url", "") + "\nmodel=" + read_cfg_file(pf, "model", "") + "\nmodels=" + read_cfg_file(pf, "models", "") + "\napi_key=" + read_cfg_file(pf, "api_key", "") + "\nmode=" + cur_mode + "\neffort=" + cur_eff + "\nfm_assist=" + cur_assist + "\nmax_steps=10\nsafe_mode=1\n"
                 fs_write(config_path(), new_body)
-                print("  \x1b[38;2;52;211;153m✓ Switched to:\x1b[0m " + target)
                 done = 1
             }
-        } else if str_starts_with(act, "d ") && str_len(listing) > 0 {
-            let num: str = str_trim(str_slice(act, 2, str_len(act)))
+        } else if (str_starts_with(act, "d ") || (str_starts_with(act, "d") && str_len(act) >= 2 && str_is_i64(str_slice(act, 1, str_len(act))))) && str_len(listing) > 0 {
+            var num: str = str_trim(str_slice(act, 1, str_len(act)))
+            if str_starts_with(act, "d ") { num = str_trim(str_slice(act, 2, str_len(act))) }
             if str_is_i64(num) {
                 let parts: [str] = str_split(listing, "\n")
                 let idx: i64 = str_to_i64(num) - 1
@@ -87,12 +88,12 @@ fn cmd_profiles() -> i64 {
                     let target: str = str_trim(parts[idx])
                     if confirm_action("delete profile `" + target + "`") == 1 {
                         fs_remove(pdir + "/" + target)
-                        print("  \x1b[38;2;248;113;113mDeleted:\x1b[0m " + target)
                     }
                 }
             }
-        } else if str_starts_with(act, "e ") && str_len(listing) > 0 {
-            let num: str = str_trim(str_slice(act, 2, str_len(act)))
+        } else if (str_starts_with(act, "e ") || (str_starts_with(act, "e") && str_len(act) >= 2 && str_is_i64(str_slice(act, 1, str_len(act))))) && str_len(listing) > 0 {
+            var num: str = str_trim(str_slice(act, 1, str_len(act)))
+            if str_starts_with(act, "e ") { num = str_trim(str_slice(act, 2, str_len(act))) }
             if str_is_i64(num) {
                 let parts: [str] = str_split(listing, "\n")
                 let idx: i64 = str_to_i64(num) - 1
@@ -102,20 +103,23 @@ fn cmd_profiles() -> i64 {
                     let cur_url: str = read_cfg_file(pf, "api_url", "")
                     let cur_key: str = read_cfg_file(pf, "api_key", "")
                     let cur_models: str = read_cfg_file(pf, "models", read_cfg_file(pf, "model", ""))
-                    print("  \x1b[38;2;148;163;184m(Enter = keep current value)\x1b[0m")
-                    let in_name: str = str_trim(input("  Name [" + target + "]: "))
+                    let in_name: str = modal_prompt_line("Edit Profile · Name", "Current: " + target + "\nLeave blank to keep current name.", "Enter to continue · Ctrl+C to cancel")
+                    if in_name == "__CTRL_C__" { continue }
                     var new_name: str = target
                     if str_len(in_name) > 0 { new_name = str_replace(str_lower(in_name), " ", "-") }
-                    let in_url: str = str_trim(input("  API URL [" + cur_url + "]: "))
+                    let in_url: str = modal_prompt_line("Edit Profile · API URL", "Profile: " + new_name + "\nCurrent: " + cur_url, "Leave blank to keep current URL")
+                    if in_url == "__CTRL_C__" { continue }
                     var new_url: str = cur_url
                     if str_len(in_url) > 0 {
                         let nu: str = normalize_api_url(in_url)
                         if str_len(nu) > 0 { new_url = nu }
                     }
-                    let in_key: str = str_trim(input("  API Key [leave blank to keep]: "))
+                    let in_key: str = modal_prompt_line("Edit Profile · API Key", "Profile: " + new_name + "\nLeave blank to keep existing key.", "Enter to continue · Ctrl+C to cancel")
+                    if in_key == "__CTRL_C__" { continue }
                     var new_key: str = cur_key
                     if str_len(in_key) > 0 { new_key = in_key }
-                    let in_m: str = str_trim(input("  Model(s) [" + cur_models + "]: "))
+                    let in_m: str = modal_prompt_line("Edit Profile · Model(s)", "Current: " + cur_models + "\nComma-separated or single model name.", "Leave blank to keep current models")
+                    if in_m == "__CTRL_C__" { continue }
                     var new_m: str = cur_models
                     if str_len(in_m) > 0 { new_m = in_m }
                     var first_m: str = new_m
@@ -123,11 +127,12 @@ fn cmd_profiles() -> i64 {
                         let mp: [str] = str_split(new_m, ",")
                         first_m = str_trim(mp[0])
                     }
-                    let nb: str = "provider=" + new_name + "\napi_url=" + new_url + "\nmodel=" + first_m + "\nmodels=" + new_m + "\napi_key=" + new_key + "\nmode=" + read_cfg("mode", "ask") + "\neffort=" + read_cfg("effort", "medium") + "\nmax_steps=10\nsafe_mode=1\n"
+                    let cur_assist: str = read_cfg("fm_assist", "off")
+                    let nb: str = "provider=" + new_name + "\napi_url=" + new_url + "\nmodel=" + first_m + "\nmodels=" + new_m + "\napi_key=" + new_key + "\nmode=" + read_cfg("mode", "ask") + "\neffort=" + read_cfg("effort", "medium") + "\nfm_assist=" + cur_assist + "\nmax_steps=10\nsafe_mode=1\n"
                     if new_name != target { fs_remove(pf) }
                     fs_write(pdir + "/" + new_name, nb)
                     if target == cur_p { fs_write(config_path(), nb) }
-                    print("  \x1b[38;2;52;211;153m✓ Updated:\x1b[0m " + new_name + " (" + first_m + ")")
+                    show_info_modal("Profile Updated", "provider: " + new_name + "\nmodel:    " + first_m + "\nmodels:   " + new_m, "Press Enter to return to Profiles")
                 }
             }
         }
@@ -219,18 +224,22 @@ fn show_error_modal(title: str, msg: str, hint: str) -> i64 {
     let bg: str = str_repeat(" ", mw)
     var r: i64 = (rows / 2) - 3
     if r < 3 { r = 3 }
-    print("\x1b[?1000l\x1b[?1006l")
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000l\x1b[?1006l")
+    var d_msg: str = msg
+    if str_len(d_msg) > mw - 6 { d_msg = str_slice(d_msg, 0, mw - 7) + "…" }
+    var d_hint: str = hint
+    if str_len(d_hint) > mw - 6 { d_hint = str_slice(d_hint, 0, mw - 7) + "…" }
     print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;46;20;22m" + bg + "\x1b[0m")
     print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;46;20;22m\x1b[1;38;2;248;113;113m" + title + "\x1b[0m")
-    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 8) + "H\x1b[48;2;46;20;22m\x1b[38;2;148;163;184mEnter ok\x1b[0m")
+    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 10) + "H\x1b[48;2;46;20;22m\x1b[38;2;148;163;184mEnter ok\x1b[0m")
     print("\x1b[" + i64_to_str(r + 1) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
     print("\x1b[" + i64_to_str(r + 2) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-    print("\x1b[" + i64_to_str(r + 2) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m" + msg + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r + 2) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m" + d_msg + "\x1b[0m")
     print("\x1b[" + i64_to_str(r + 3) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
     print("\x1b[" + i64_to_str(r + 4) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
-    print("\x1b[" + i64_to_str(r + 4) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184m" + hint + "\x1b[0m")
+    print("\x1b[" + i64_to_str(r + 4) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184m" + d_hint + "\x1b[0m")
     input("\x1b[" + i64_to_str(r + 4) + ";" + i64_to_str(mpad + mw - 2) + "H\x1b[48;2;16;26;23m")
-    print("\x1b[0m")
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
     return 0
 }
 
@@ -250,27 +259,31 @@ fn show_info_modal(title: str, lines_csv: str, hint: str) -> i64 {
     if bh > 12 { bh = 12 }
     var r: i64 = (rows / 2) - (bh / 2) - 2
     if r < 2 { r = 2 }
-    var frame: str = "\x1b[?2026h\x1b[?1000l\x1b[?1006l"
+    var frame: str = "\x1b[?2026h\x1b[0m\x1b[2J\x1b[H\x1b[?1000l\x1b[?1006l"
     frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
     frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153m" + title + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 9) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mEnter ok\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 10) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mEnter ok\x1b[0m"
     r = r + 1
     frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
     r = r + 1
     var bi: i64 = 0
     while bi < len(blist) && bi < 12 {
+        var dl: str = blist[bi]
+        if str_len(dl) > mw - 6 { dl = str_slice(dl, 0, mw - 7) + "…" }
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
-        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m" + blist[bi] + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m" + dl + "\x1b[0m"
         r = r + 1
         bi = bi + 1
     }
+    var dh: str = hint
+    if str_len(dh) > mw - 6 { dh = str_slice(dh, 0, mw - 7) + "…" }
     frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
     r = r + 1
     frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184m" + hint + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184m" + dh + "\x1b[0m"
     print(frame + "\x1b[?2026l")
     input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 2) + "H\x1b[48;2;16;26;23m")
-    print("\x1b[0m")
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
     return 0
 }
 
@@ -726,7 +739,7 @@ fn cmd_memory_modal() -> i64 {
     let mp_file: str = memory_path()
     var done: i64 = 0
     while done == 0 {
-        let raw: str = ""
+        var raw: str = ""
         if fs_exists(mp_file) { raw = str_trim(fs_read(mp_file)) }
         let cols: i64 = term_width()
         if cols < 40 { cols = 80 }
@@ -774,8 +787,8 @@ fn cmd_memory_modal() -> i64 {
         } else if act == "c" || act == "C" {
             fs_remove(mp_file)
         } else if act == "n" || act == "N" {
-            let nr: str = str_trim(input("  Rule: "))
-            if str_len(nr) > 0 { save_memory_rule(nr) }
+            let nr: str = modal_prompt_line("Memory · Add Rule", "Write a short preference or constraint.\nExample: Always reply concisely in Indonesian.", "Enter to save · Ctrl+C to cancel")
+            if str_len(nr) > 0 && nr != "__CTRL_C__" { save_memory_rule(nr) }
         }
     }
     print("\x1b[0m\x1b[2J\x1b[H")
@@ -898,8 +911,10 @@ fn cmd_models_modal(cur_model: str) -> str {
             if str_len(mname) > 0 {
                 var dot: str = "  "
                 if mname == selected { dot = "\x1b[38;2;52;211;153m● \x1b[0m\x1b[48;2;12;20;18m" }
+                var mdisp: str = mname
+                if str_len(mdisp) > mw - 10 { mdisp = str_slice(mdisp, 0, mw - 11) + "…" }
                 print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-                print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m" + dot + i64_to_str(shown + 1) + ") \x1b[1;38;2;230;242;236m" + mname + "\x1b[0m")
+                print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m" + dot + i64_to_str(shown + 1) + ") \x1b[1;38;2;230;242;236m" + mdisp + "\x1b[0m")
                 r = r + 1
                 shown = shown + 1
             }
