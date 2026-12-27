@@ -192,7 +192,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
                         } else {
                             let bk: str = detect_local_assist(1)
                             if bk == "none" {
-                                show_error_modal("No Local Saver Found", "No Apple FM (/usr/bin/fm) or Ollama (11434) detected.", "Accept 'sudo fm license' or start Ollama, then click save.")
+                                show_no_local_saver_modal()
                                 if home_mode == 0 {
                                     print("\x1b[2;" + i64_to_str(rows - 6) + "r")
                                     replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
@@ -338,7 +338,11 @@ fn cmd_repl(is_resume: i64) -> i64 {
             if na == "on" {
                 let bk: str = detect_local_assist(1)
                 if bk == "none" {
-                    print("  \x1b[38;2;251;191;36mNo local saver found\x1b[0m — requires Apple FM ('sudo fm license') or running Ollama (11434).")
+                    show_no_local_saver_modal()
+                    if home_mode == 0 {
+                        print("\x1b[2;" + i64_to_str(rows - 6) + "r")
+                        replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+                    }
                 } else {
                     set_cfg("fm_assist", "on")
                     print("  \x1b[38;2;52;211;153msave:" + bk + "\x1b[0m enabled (auto local distillation & smart /compact)")
@@ -351,7 +355,11 @@ fn cmd_repl(is_resume: i64) -> i64 {
             let raw_p: str = str_trim(str_slice(line, 8, str_len(line)))
             let rbk: str = detect_local_assist(0)
             if rbk == "none" {
-                print("  \x1b[38;2;251;191;36mNo local saver found\x1b[0m — requires Apple FM or running Ollama (11434).")
+                show_no_local_saver_modal()
+                if home_mode == 0 {
+                    print("\x1b[2;" + i64_to_str(rows - 6) + "r")
+                    replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+                }
             } else if str_len(raw_p) == 0 {
                 print("  \x1b[38;2;148;163;184mUsage: /refine <prompt>\x1b[0m")
             } else {

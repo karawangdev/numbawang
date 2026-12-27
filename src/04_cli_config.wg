@@ -1136,6 +1136,12 @@ fn detect_local_assist(force: i64) -> str {
     return "none"
 }
 
+fn show_no_local_saver_modal() -> i64 {
+    let body: str = "Butuh 1 model lokal untuk penghemat token, filter\noutput tool, dan perapih prompt (/refine, 0 cloud tok):\n\n  1) Apple FM (macOS 26+): sudo fm license\n  2) Ollama lokal: jalankan Ollama & pull model kecil"
+    show_info_modal("Local Token Saver Needed", body, "Setelah aktif, klik pill save atau jalankan /assist")
+    return 0
+}
+
 fn save_pill_label() -> str {
     if read_cfg("fm_assist", "off") != "on" {
         return "save:off"
