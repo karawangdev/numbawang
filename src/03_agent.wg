@@ -220,16 +220,15 @@ fn distill_for_history(prompt: str) -> str {
 }
 
 fn now_ts() -> str {
-    let s: str = str_trim(proc_capture("date '+%Y-%m-%d %H:%M' 2>/dev/null"))
-    return s
+    return time_now_ts()
 }
 
 fn today_ymd() -> str {
-    return str_trim(proc_capture("date '+%Y-%m-%d' 2>/dev/null"))
+    return time_today()
 }
 
 fn yesterday_ymd() -> str {
-    return str_trim(proc_capture("(date -v-1d '+%Y-%m-%d' 2>/dev/null || date -d 'yesterday' '+%Y-%m-%d' 2>/dev/null) | head -n 1"))
+    return time_yesterday()
 }
 
 fn month_short_id(m: str) -> str {
@@ -556,6 +555,51 @@ fn looks_like_tool_prefix(s: str) -> i64 {
     return 0
 }
 
+fn convert_tool_call_to_proto(tc_name: str, tc_args_raw: str) -> str {
+    let nm: str = str_lower(str_trim(tc_name))
+    if str_len(nm) == 0 { return "" }
+    let args: str = decode_json_text(tc_args_raw)
+    if nm == "list_dir" || nm == "ls" {
+        var d: str = json_get_path(args, "path")
+        if str_len(d) == 0 { d = json_get_path(args, "dir") }
+        if str_len(d) == 0 { d = "." }
+        return "LIST_DIR: " + d
+    }
+    if nm == "search" || nm == "grep" || nm == "wgrep" {
+        var pat: str = json_get_path(args, "pattern")
+        if str_len(pat) == 0 { pat = json_get_path(args, "query") }
+        if str_len(pat) > 0 { return "SEARCH: " + pat }
+    }
+    if nm == "read_file" || nm == "read" {
+        var p: str = json_get_path(args, "path")
+        if str_len(p) == 0 { p = json_get_path(args, "file") }
+        if str_len(p) > 0 { return "READ_FILE: " + p }
+    }
+    if nm == "outline" {
+        let p: str = json_get_path(args, "path")
+        if str_len(p) > 0 { return "OUTLINE: " + p }
+    }
+    if nm == "run_cmd" || nm == "bash" || nm == "shell" || nm == "exec" {
+        var c: str = json_get_path(args, "command")
+        if str_len(c) == 0 { c = json_get_path(args, "cmd") }
+        if str_len(c) > 0 { return "RUN_CMD: " + c }
+    }
+    if nm == "write_file" || nm == "write" {
+        let p: str = json_get_path(args, "path")
+        let body: str = decode_json_text(json_get_path(args, "content"))
+        if str_len(p) > 0 { return "WRITE_FILE: " + p + "\n" + body + "\nEND_FILE" }
+    }
+    if nm == "edit_file" || nm == "edit" {
+        let p: str = json_get_path(args, "path")
+        let old_s: str = decode_json_text(json_get_path(args, "old"))
+        let new_s: str = decode_json_text(json_get_path(args, "new"))
+        if str_len(p) > 0 && str_len(old_s) > 0 {
+            return "EDIT_FILE: " + p + "\nOLD:\n" + old_s + "\nNEW:\n" + new_s + "\nEND_EDIT"
+        }
+    }
+    return ""
+}
+
 fn stream_chat_post(url: str, body: str, api_key: str, model: str, label: str, is_copilot: i64, ctok: str) -> str {
     let body_p: str = "/tmp/nw_sse_body.json"
     let out_p: str = "/tmp/nw_sse_resp.txt"
@@ -581,6 +625,8 @@ fn stream_chat_post(url: str, body: str, api_key: str, model: str, label: str, i
     var seen_lines: i64 = 0
     var is_sse: i64 = 0
     var accum: str = ""
+    var tc_name: str = ""
+    var tc_args: str = ""
     var usage_raw: str = ""
     var header_printed: i64 = 0
     var suppress_echo: i64 = 0
@@ -598,11 +644,19 @@ fn stream_chat_post(url: str, body: str, api_key: str, model: str, label: str, i
                     is_sse = 1
                     let pl: str = str_trim(str_slice(ln, 5, str_len(ln)))
                     if pl == "[DONE]" || str_len(pl) == 0 { continue }
-                    let u_chk: str = json_get(pl, "usage")
+                    let u_chk: str = json_get_path(pl, "usage")
                     if str_len(u_chk) > 2 && u_chk != "null" { usage_raw = u_chk }
-                    let ch: str = json_get(pl, "choices")
-                    let dl: str = json_get(ch, "delta")
-                    let dc: str = json_get(dl, "content")
+                    let tcn: str = json_get_path(pl, "choices.0.delta.tool_calls.0.function.name")
+                    if str_len(tcn) > 0 && tcn != "null" {
+                        tc_name = tcn
+                        suppress_echo = 1
+                    }
+                    let tca: str = json_get_path(pl, "choices.0.delta.tool_calls.0.function.arguments")
+                    if str_len(tca) > 0 && tca != "null" {
+                        tc_args = tc_args + tca
+                        suppress_echo = 1
+                    }
+                    let dc: str = json_get_path(pl, "choices.0.delta.content")
                     if str_len(dc) > 0 && dc != "null" {
                         let dtxt: str = decode_json_text(dc)
                         accum = accum + dtxt
@@ -670,6 +724,10 @@ fn stream_chat_post(url: str, body: str, api_key: str, model: str, label: str, i
     }
     if is_sse == 1 {
         if str_len(usage_raw) > 0 { fs_write(usage_p, usage_raw) }
+        if str_len(accum) == 0 && str_len(tc_name) > 0 {
+            let conv: str = convert_tool_call_to_proto(tc_name, tc_args)
+            if str_len(conv) > 0 { return "__SSE_OK__:" + conv }
+        }
         return "__SSE_OK__:" + accum
     }
     return raw_full
@@ -779,19 +837,23 @@ fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
             fs_remove("/tmp/nw_sse_usage.txt")
         }
     } else {
-        content = json_get(resp, "content")
+        content = json_get_path(resp, "choices.0.message.content")
+        if str_len(content) == 0 || content == "null" {
+            let tc_n: str = json_get_path(resp, "choices.0.message.tool_calls.0.function.name")
+            let tc_a: str = json_get_path(resp, "choices.0.message.tool_calls.0.function.arguments")
+            if str_len(tc_n) > 0 && tc_n != "null" {
+                content = convert_tool_call_to_proto(tc_n, tc_a)
+            }
+        }
+        if str_len(content) == 0 || content == "null" {
+            content = json_get(resp, "content")
+        }
         if str_len(content) > 0 {
-            content = str_replace(content, "\\\\\"", "\"")
-            content = str_replace(content, "\\\"", "\"")
-            content = str_replace(content, "\\\\", "\\")
-            content = str_replace(content, "\\u0026", "&")
-            content = str_replace(content, "\\u0027", "'")
-            content = str_replace(content, "\\u003c", "<")
-            content = str_replace(content, "\\u003d", "=")
-            content = str_replace(content, "\\u003e", ">")
+            content = decode_json_text(content)
         }
         if str_len(content) == 0 {
-            let errmsg: str = json_get(resp, "message")
+            var errmsg: str = json_get_path(resp, "error.message")
+            if str_len(errmsg) == 0 { errmsg = json_get(resp, "message") }
             if str_len(errmsg) > 0 {
                 let err_out: str = "API error: " + errmsg
                 let ts_e: str = now_ts()
@@ -800,16 +862,16 @@ fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
             }
             content = resp
         }
-        usage_obj = json_get(resp, "usage")
+        usage_obj = json_get_path(resp, "usage")
     }
     var in_tok: i64 = 0
     var out_tok: i64 = 0
     var tok_est: i64 = 0
     if str_len(usage_obj) > 0 {
-        let p1: str = json_get(usage_obj, "prompt_tokens")
-        let c1: str = json_get(usage_obj, "completion_tokens")
-        let p2: str = json_get(usage_obj, "input_tokens")
-        let c2: str = json_get(usage_obj, "output_tokens")
+        let p1: str = json_get_path(usage_obj, "prompt_tokens")
+        let c1: str = json_get_path(usage_obj, "completion_tokens")
+        let p2: str = json_get_path(usage_obj, "input_tokens")
+        let c2: str = json_get_path(usage_obj, "output_tokens")
         if str_is_i64(p1) { in_tok = str_to_i64(p1) }
         else if str_is_i64(p2) { in_tok = str_to_i64(p2) }
         if str_is_i64(c1) { out_tok = str_to_i64(c1) }

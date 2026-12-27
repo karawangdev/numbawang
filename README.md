@@ -3,7 +3,7 @@
 ```text
     ██  ██     ▄██
   ██████████  ▄████    NumbaWang (nw)
-    ██  ██      ██     166 KB of pure Wang — zero Node, zero Python, zero bloat.
+    ██  ██      ██     ~312 KB of pure Wang — zero Node, zero Python, zero bloat.
   ██████████    ██     "That's NumbaWang!"
     ██  ██    ██████
 ```
@@ -20,29 +20,27 @@ Measured locally on **macOS ARM64** (single stripped binary, zero C shim, zero r
 
 | Metric | Value | How Measured |
 | :--- | :--- | :--- |
-| **Binary size** | **`166 KB`** | `ls -lh ~/.local/bin/nw` |
-| **Startup time** | **`4 ms`** (`0.004s`) | `time nw version` |
-| **Peak memory footprint** | **`~1.2 MB`** (`1,278,240` bytes) | `/usr/bin/time -l nw` |
-| **Max RSS** | **`~4.3 MB`** (`4,554,752` bytes) | `/usr/bin/time -l nw` |
+| **Binary size** | **`~312 KB`** | `ls -lh ~/.local/bin/nw` |
+| **E2E suite (`tests/e2e.wg`)** | **`6.55 MB` max RSS** | pure Wang (`−61%` vs Python harness) |
 | **Source code** | **100% pure Wang** (`.wg`, 6 modules) | `wangc build --strip` |
 
 ---
 
 ## Flagship Features
 
-- **Original GUI-grade TUI** — KarawangDev Sanggabuana palette (`Teal`, `Emerald`, `Jade`, `Gold`, `Obsidian`), centered `#1` landing screen, pinned `#1 NumbaWang` top bar with session ID & git branch, and synchronized flicker-free rendering.
-- **Flat Pop-up Modals** — `/setup`, `/profiles`, `/sessions`, `/skills`, `/memory`, `/status`, `/help`, confirmation dialogs, and error dialogs follow [docs/DESIGN.md](docs/DESIGN.md).
-- **Instant `/` Command Palette** — Press `/` to open a fixed-height pop-up anchored above the composer with live per-keystroke filtering (`read_key()`).
-- **Number Roulette → Progressive Streaming** — While waiting for the LLM, the `#` badge spins through numbers with a live timer (`http_post_spin()`), stops on `#1`, and streams the formatted response smoothly.
-- **Multi-language Syntax Highlighting & `/copy`** — Pure-Wang single-pass tokenizer (C/C++, Python, JS/TS, Rust, Go, Wang, Bash, YAML/TOML, SQL) inside solid rectangular code blocks with one-command clipboard copy (`/copy`).
-- **Cached Trackpad Scrolling** — Built-in alternate-screen viewport scrolling (`PageUp`/`PageDown` & trackpad wheel) backed by a render cache so scrolling stays smooth without re-parsing JSONL.
-- **Time-Travel `/rewind`** — Automatically saves a snapshot before every `EDIT_FILE` / `WRITE_FILE` in `~/.config/numbawang/undo/`. Type `/rewind` to restore the last modified file immediately.
-- **`nw duel` (2-Model Showdown)** — Pit two models against each other on the same prompt, compare latency (`ms`) and estimated tokens (`~tok`), and crown the fastest **`#1 NUMBAWANG!`**.
-- **Passive Auto-Learning Memory** — Naturally captures preference rules (`selalu ...`, `jangan ...`, `always ...`, `never ...`, `prefer ...`) into `~/.config/numbawang/memory.md` (≤ 600 bytes) with 0 extra API tokens. Manage via `/learn` and `/memory`.
-- **`SKILL.md` Compatible** — Automatically discovers skills from `~/.config/numbawang/skills/`, `~/.gemini/skills/`, and `./.numbawang/skills/`. `krwg-tools` is pinned at `#1` and active by default.
-- **Folder-based Multi-session Resume** — Sessions are saved in `~/.config/numbawang/sessions/` with memorable names (`<folder>`, `<folder>-2`, ...), so `nw resume <id>` works from any directory (including read-only paths).
-- **Self-compiling Ephemeral Tools (`nw tool new`)** — Compile native Wang micro-tools on the fly with `wangc` instead of spawning throwaway Python/Node scripts.
-- **One-Command Self-Update (`nw update`)** — Pull, build, run `make test`, install to `~/.local/bin/nw`, and re-sign on macOS ARM64.
+- **Original GUI-grade TUI** — KarawangDev Sanggabuana palette (`Teal`, `Emerald`, `Jade`, `Gold`, `Obsidian`), centered `#1` landing screen, pinned `#1 NumbaWang` top bar with session ID & git branch, responsive live resize, and synchronized flicker-free rendering.
+- **Full Markdown Renderer (`src/02_render.wg`)** — Headings (`H1–H6`), bold/italic/strikethrough/inline code, links & images, nested bullets, task lists, ordered lists, blockquotes, horizontal rules, aligned box-drawn tables, and multi-language syntax-highlighted code blocks with horizontal scroll & `/copy`.
+- **Real SSE Token Streaming** — Progressive token-by-token streaming (`curl -sSN`) with `Ctrl+C` interrupt (saves partial text), automatic plain-JSON fallback, structured `tool_calls` JSON adapter, and live `usage` extraction via native `json_get_path()`.
+- **Timestamps, Token Usage & WhatsApp-style Date Pill** — Native `time_now_ts()` / `time_today()` / `time_yesterday()` metadata (zero `date` subshells), inline day dividers (`Hari ini`, `Kemarin`, `25 Des 2026`), and a floating date pill centered at row 2 while scrolling multi-day sessions.
+- **3-Tier Token Saver + Local Apple FM / Ollama** — Clickable `save` footer pill (`save:off`, `save:fm`, `save:ollama`, `save:none`). Instant `0 tok` multi-word reflex → on-device casual chat routing (`0 cloud tok`) → adaptive compact cloud system prompt (`−88%` prompt size).
+- **Instant `/` & `@` Popups** — Press `/` for live-filtering commands, or `@` (at start / after space) for live-filtering `@file` and `@skill` context attachment with `↑`/`↓` + `Enter`/`Tab`.
+- **Colored `/diff` Modal & `/rewind`** — Review unstaged/staged `git diff` in a centered modal (`j`/`k` or `↑`/`↓` scroll, `r` rewind last edit via 20-deep undo stack).
+- **Flat Pop-up Modals** — `/setup`, `/apple`, `/copilot`, `/profiles`, `/models`, `/diff`, `/sessions`, `/skills`, `/memory`, `/status`, `/help`, confirmation dialogs, and error dialogs follow [docs/DESIGN.md](docs/DESIGN.md).
+- **Opt-in Icon Layer (`/icons`)** — Zero-bloat `unicode` (default) or `nerd` icon mode for code copy badges, tool badges, and the `save` pill.
+- **Pure-Wang E2E Test Suite (`tests/e2e.wg`)** — Automated PTY tests verifying modals, paste collapse, session replay, and hygiene guards (`0` `python3` calls, `0` raw linear prompts).
+- **Passive Auto-Learning Memory & `SKILL.md`** — Captures preference rules into `~/.config/numbawang/memory.md` (≤ 600 bytes) and lazy-loads `SKILL.md` skills (`krwg-tools` pinned at `#1`).
+- **Folder-based Multi-session Resume** — Memorable session IDs (`<folder>`, `<folder>-2`, ...) with auto-copied `nw resume <id>` on exit.
+- **Self-compiling Tools & Self-Update** — `nw tool new`, `nw prove`, `nw duel`, and `nw update` (pull, build, test, install, ad-hoc codesign).
 
 ---
 
@@ -111,8 +109,17 @@ nw prove [cmd]                        # Proof-first runner (default: make test)
 | Command | Description |
 | :--- | :--- |
 | `/` | Open live-filtering Command Palette |
+| `@` | Open live-filtering `@file` & `@skill` context popup |
+| `/diff` | Open colored `git diff` modal (`j`/`k` or `↑`/`↓` scroll, `r` rewind) |
 | `/setup` | Configure provider, URL, profile name, API key, and models |
+| `/apple` | Set up on-device Apple Foundation Models (`fm serve`) |
+| `/copilot` | GitHub Copilot OAuth login |
+| `/assist` | Toggle local token saver (`save:fm` / `save:ollama`) |
+| `/refine <prompt>` | Rewrite prompt concisely locally (`pbcopy`) |
+| `/icons` | Toggle `unicode` / `nerd` icon set |
+| `/trace` | Toggle expand/collapse tool call traces |
 | `/profiles` | View, switch, edit (name/URL/key/models), or delete profiles |
+| `/models` | Pick or switch active provider models |
 | `/sessions` | View, switch, create, or delete saved conversations |
 | `/skills` | Toggle `SKILL.md` skills (`krwg-tools` pinned at `#1`) |
 | `/memory` | View, add, or clear auto-learned preferences |
@@ -122,10 +129,10 @@ nw prove [cmd]                        # Proof-first runner (default: make test)
 | `/model [name]` | Show active/saved models or switch model |
 | `/mode [m]` | Cycle or set `ask` / `auto-edit` / `yolo` (`Shift+Tab` also cycles) |
 | `/effort [e]` | Cycle or set `low` / `medium` / `high` |
-| `/compact` | Trim active session to the last 12 messages |
-| `/status` | Open status modal (provider, model, mode, effort, session `~tok`, skills, URL) |
+| `/compact` | Compact session (AI summary when `save` is on) |
+| `/status` | Open status modal (usage, saved tok, icons, session, URL) |
 | `/help` | Open commands summary modal |
-| `/quit` | Exit cleanly and print the big `#1` resume card (`Ctrl+C` works too) |
+| `/quit` | Exit cleanly and copy `nw resume <id>` (double `Ctrl+C` confirm) |
 
 ---
 
