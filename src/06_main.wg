@@ -2,6 +2,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
     proc_system("stty -echo < /dev/tty 2>/dev/null")
     print("\x1b[?1049h\x1b[?1000h\x1b[?1006h\x1b[?2004h\x1b[2J\x1b[H")
     if confirm_folder_trust_modal() == 0 {
+        clear_proc_session()
         proc_system("stty echo < /dev/tty 2>/dev/null")
         print("\x1b[r\x1b[?2004l\x1b[?1000l\x1b[?1006l\x1b[?1049l")
         print("Exited: folder not trusted.")
@@ -806,9 +807,12 @@ fn cmd_repl(is_resume: i64) -> i64 {
     proc_system("stty echo < /dev/tty 2>/dev/null")
     print("\x1b[r\x1b[?2004l\x1b[?1000l\x1b[?1006l\x1b[?1049l")
     let end_sid: str = active_session_id()
+    clear_proc_session()
     let resume_cmd: str = "nw resume " + end_sid
+    let has_sess: i64 = 0
     var copied_note: str = ""
     if fs_exists(session_file(end_sid)) {
+        has_sess = 1
         proc_system("printf '%s' " + shell_quote(resume_cmd) + " | pbcopy 2>/dev/null || true")
         copied_note = "  \x1b[38;2;100;116;139m(copied — Cmd+V)\x1b[0m"
     }
@@ -824,7 +828,11 @@ fn cmd_repl(is_resume: i64) -> i64 {
     print("  \x1b[38;2;45;212;191m    ██  ██     ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m  \x1b[38;2;100;116;139mv0.0.5\x1b[0m")
     print("  \x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m   \x1b[38;2;148;163;184m" + quote + "\x1b[0m")
     print("  \x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m")
-    print("  \x1b[38;2;5;150;105m  ██████████    ██  \x1b[0m   \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m resume \x1b[0m \x1b[1;38;2;230;242;236m" + resume_cmd + "\x1b[0m" + copied_note)
+    if has_sess == 1 {
+        print("  \x1b[38;2;5;150;105m  ██████████    ██  \x1b[0m   \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m resume \x1b[0m \x1b[1;38;2;230;242;236m" + resume_cmd + "\x1b[0m" + copied_note)
+    } else {
+        print("  \x1b[38;2;5;150;105m  ██████████    ██  \x1b[0m   \x1b[38;2;100;116;139m(no messages saved this session)\x1b[0m")
+    }
     print("  \x1b[38;2;251;191;36m    ██  ██    ██████\x1b[0m")
     print("")
     return 0

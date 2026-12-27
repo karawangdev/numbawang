@@ -18,9 +18,28 @@ fn session_file(sid: str) -> str {
     return sessions_dir() + "/" + sid + ".jsonl"
 }
 
+fn proc_session_file() -> str {
+    let pid: str = str_trim(proc_capture("echo $PPID"))
+    if str_len(pid) == 0 { return "" }
+    return sess_base() + "/.proc/" + pid
+}
+
+fn clear_proc_session() -> i64 {
+    let pf: str = proc_session_file()
+    if str_len(pf) > 0 && fs_exists(pf) {
+        fs_remove(pf)
+    }
+    return 0
+}
+
 fn set_active_session(sid: str) -> i64 {
     fs_mkdir(sess_base())
     fs_mkdir(sessions_dir())
+    fs_mkdir(sess_base() + "/.proc")
+    let pf: str = proc_session_file()
+    if str_len(pf) > 0 {
+        fs_write(pf, sid)
+    }
     fs_write(sess_base() + "/current", sid)
     return 0
 }
@@ -34,6 +53,11 @@ fn folder_slug() -> str {
 }
 
 fn active_session_id() -> str {
+    let pf: str = proc_session_file()
+    if str_len(pf) > 0 && fs_exists(pf) {
+        let ps: str = str_trim(fs_read(pf))
+        if str_len(ps) > 0 { return ps }
+    }
     let cf: str = sess_base() + "/current"
     if fs_exists(cf) {
         let s: str = str_trim(fs_read(cf))
