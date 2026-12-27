@@ -3,7 +3,7 @@
 ```text
     ██  ██     ▄██
   ██████████  ▄████    NumbaWang (nw)
-    ██  ██      ██     ~312 KB of pure Wang — zero Node, zero Python, zero bloat.
+    ██  ██      ██     ~344 KB of pure Wang — zero Node, zero Python, zero bloat.
   ██████████    ██     "That's NumbaWang!"
     ██  ██    ██████
 ```
@@ -20,7 +20,7 @@ Measured locally on **macOS ARM64** (single stripped binary, zero C shim, zero r
 
 | Metric | Value | How Measured |
 | :--- | :--- | :--- |
-| **Binary size** | **`~312 KB`** | `ls -lh ~/.local/bin/nw` |
+| **Binary size** | **`~344 KB`** | `ls -lh ~/.local/bin/nw` |
 | **E2E suite (`tests/e2e.wg`)** | **`6.55 MB` max RSS** | pure Wang (`−61%` vs Python harness) |
 | **Source code** | **100% pure Wang** (`.wg`, 6 modules) | `wangc build --strip` |
 
@@ -110,6 +110,9 @@ nw prove [cmd]                        # Proof-first runner (default: make test)
 | :--- | :--- |
 | `/` | Open live-filtering Command Palette |
 | `@` | Open live-filtering `@file` & `@skill` context popup |
+| `/stats` | Token usage, savings & `0 tok` / local / cloud breakdown (`a` all sessions) |
+| `/find [query]` | Search messages & jump straight to date (activates floating date pill) |
+| `/export [file.md]` | Export active session to Markdown (copies path to clipboard) |
 | `/diff` | Open colored `git diff` modal (`j`/`k` or `↑`/`↓` scroll, `r` rewind) |
 | `/setup` | Configure provider, URL, profile name, API key, and models |
 | `/apple` | Set up on-device Apple Foundation Models (`fm serve`) |

@@ -348,7 +348,7 @@ fn confirm_action_modal(label: str) -> i64 {
 }
 
 fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
-    let items: str = "/diff|Review colored git diff (+ rewind)\n/trace|Toggle expand/collapse tool trace\n/icons|Toggle unicode / Nerd Font icons\n/apple|Use Apple Foundation Models (on-device)\n/assist|Toggle local token saver (fm / ollama)\n/refine|Refine prompt with local model\n/copilot|Login GitHub Copilot provider (OAuth)\n/rewind|Undo last file edit/write\n/memory|View/edit learned preferences\n/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|Pick or switch active provider models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
+    let items: str = "/stats|Token usage & savings dashboard\n/find|Search messages & jump to date\n/export|Export active session to Markdown\n/diff|Review colored git diff (+ rewind)\n/trace|Toggle expand/collapse tool trace\n/icons|Toggle unicode / Nerd Font icons\n/apple|Use Apple Foundation Models (on-device)\n/assist|Toggle local token saver (fm / ollama)\n/refine|Refine prompt with local model\n/copilot|Login GitHub Copilot provider (OAuth)\n/rewind|Undo last file edit/write\n/memory|View/edit learned preferences\n/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|Pick or switch active provider models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
     let rows_list: [str] = str_split(items, "\n")
     var filt: str = initial_filter
     print("\x1b[?1000l\x1b[?1006l")
@@ -566,6 +566,375 @@ fn cmd_at_palette(anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
         }
     }
     return ""
+}
+
+fn session_ctx_pct(sid: str) -> i64 {
+    let sf: str = session_file(sid)
+    if !fs_exists(sf) { return 0 }
+    let tok_est: i64 = fs_size(sf) / 4
+    var pct: i64 = (tok_est * 100) / 32000
+    if tok_est > 0 && pct == 0 { pct = 1 }
+    if pct > 100 { pct = 100 }
+    return pct
+}
+
+fn bar_meter(pct: i64, width: i64) -> str {
+    var p: i64 = pct
+    if p < 0 { p = 0 }
+    if p > 100 { p = 100 }
+    var filled: i64 = (p * width) / 100
+    if p > 0 && filled == 0 { filled = 1 }
+    let empty: i64 = width - filled
+    return str_repeat("█", filled) + str_repeat("░", empty)
+}
+
+fn cmd_stats_modal() -> i64 {
+    var scope_all: i64 = 0
+    print("\x1b[?1000l\x1b[?1006l")
+    while 1 == 1 {
+        var files_csv: str = ""
+        var saved_tok: i64 = 0
+        if scope_all == 0 {
+            let sf0: str = session_file(active_session_id())
+            if fs_exists(sf0) { files_csv = sf0 }
+            saved_tok = session_saved_tok()
+        } else {
+            let sdir: str = sessions_dir()
+            let fl: str = proc_capture("ls -1 " + shell_quote(sdir) + "/*.jsonl 2>/dev/null")
+            files_csv = fl
+            let sv_raw: str = proc_capture("cat " + shell_quote(sess_base()) + "/saved_*.txt 2>/dev/null")
+            let svlines: [str] = str_split(sv_raw, "\n")
+            for svl in svlines {
+                let svt: str = str_trim(svl)
+                if str_is_i64(svt) { saved_tok = saved_tok + (str_to_i64(svt) / 4) }
+            }
+        }
+        var t_user: i64 = 0
+        var t_zero: i64 = 0
+        var t_local: i64 = 0
+        var t_cloud: i64 = 0
+        var tot_in: i64 = 0
+        var tot_out: i64 = 0
+        var day_keys: str = ""
+        var day_toks: str = ""
+        let today: str = today_ymd()
+        let yest: str = yesterday_ymd()
+        let flist: [str] = str_split(files_csv, "\n")
+        for fp in flist {
+            let fpt: str = str_trim(fp)
+            if str_len(fpt) == 0 || !fs_exists(fpt) { continue }
+            let lines: [str] = str_split(fs_read(fpt), "\n")
+            for ln in lines {
+                let t: str = str_trim(ln)
+                if str_len(t) == 0 { continue }
+                let role: str = json_get(t, "role")
+                let content: str = json_get(t, "content")
+                let ts: str = json_get(t, "ts")
+                let ymd: str = extract_ymd(ts)
+                if role == "user" {
+                    if !str_starts_with(content, "Tool ") && !str_starts_with(content, "LIST_DIR ") && !str_starts_with(content, "SEARCH ") && !str_starts_with(content, "Content of ") {
+                        t_user = t_user + 1
+                    }
+                } else if role == "assistant" {
+                    let via_s: str = json_get(t, "via")
+                    let in_s: str = json_get(t, "in_tok")
+                    let out_s: str = json_get(t, "out_tok")
+                    var in_n: i64 = 0
+                    var out_n: i64 = 0
+                    if str_len(in_s) > 0 && str_is_i64(in_s) { in_n = str_to_i64(in_s) }
+                    if str_len(out_s) > 0 && str_is_i64(out_s) { out_n = str_to_i64(out_s) }
+                    tot_in = tot_in + in_n
+                    tot_out = tot_out + out_n
+                    if str_len(via_s) > 0 {
+                        t_local = t_local + 1
+                    } else if str_starts_with(content, "[0 tok] ") {
+                        t_zero = t_zero + 1
+                    } else if content != "[interrupted]" {
+                        t_cloud = t_cloud + 1
+                    }
+                    if str_len(ymd) == 10 && (in_n + out_n > 0) {
+                        if !str_contains(day_keys, ymd + ",") {
+                            day_keys = day_keys + ymd + ","
+                            day_toks = day_toks + i64_to_str(in_n + out_n) + ","
+                        } else {
+                            let dks: [str] = str_split(day_keys, ",")
+                            let dts: [str] = str_split(day_toks, ",")
+                            var ntoks: str = ""
+                            var di: i64 = 0
+                            while di < len(dks) {
+                                if str_len(dks[di]) == 0 { di = di + 1; continue }
+                                var cur_v: i64 = 0
+                                if di < len(dts) && str_is_i64(dts[di]) { cur_v = str_to_i64(dts[di]) }
+                                if dks[di] == ymd { cur_v = cur_v + in_n + out_n }
+                                ntoks = ntoks + i64_to_str(cur_v) + ","
+                                di = di + 1
+                            }
+                            day_toks = ntoks
+                        }
+                    }
+                }
+            }
+        }
+        var tot_turns: i64 = t_zero + t_local + t_cloud
+        var p_zero: i64 = 0
+        var p_local: i64 = 0
+        var p_cloud: i64 = 0
+        if tot_turns > 0 {
+            p_zero = (t_zero * 100) / tot_turns
+            p_local = (t_local * 100) / tot_turns
+            p_cloud = (t_cloud * 100) / tot_turns
+        }
+        let cols: i64 = term_width()
+        if cols < 44 { cols = 80 }
+        let rows: i64 = term_height()
+        var mw: i64 = 64
+        if cols - 6 < mw { mw = cols - 6 }
+        if mw < 38 { mw = 38 }
+        var mpad: i64 = (cols - mw) / 2
+        if mpad < 2 { mpad = 2 }
+        let mp: str = str_repeat(" ", mpad)
+        let bg: str = str_repeat(" ", mw)
+        var r: i64 = (rows / 2) - 7
+        if r < 2 { r = 2 }
+        var scope_lbl: str = "session: " + active_session_id()
+        if scope_all == 1 { scope_lbl = "all sessions" }
+        var frame: str = "\x1b[?2026h\x1b[0m\x1b[2J\x1b[H"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mStats · " + scope_lbl + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m"
+        r = r + 1
+        let l1: str = "turns:    " + i64_to_str(tot_turns) + " replies (" + i64_to_str(t_user) + " prompts)"
+        let l2: str = "usage:    ↑" + i64_to_str(tot_in) + " ↓" + i64_to_str(tot_out) + " tok (" + i64_to_str(tot_in + tot_out) + " total)"
+        let l3: str = "saved:    ~" + i64_to_str(saved_tok) + " tok (3-tier saver + distill)"
+        let l4: str = "ctx:      " + i64_to_str(session_ctx_pct(active_session_id())) + "% of 32k compact target"
+        let b1: str = "0 tok     " + bar_meter(p_zero, 16) + " " + i64_to_str(t_zero) + " (" + i64_to_str(p_zero) + "%)"
+        let b2: str = "local     " + bar_meter(p_local, 16) + " " + i64_to_str(t_local) + " (" + i64_to_str(p_local) + "%)"
+        let b3: str = "cloud     " + bar_meter(p_cloud, 16) + " " + i64_to_str(t_cloud) + " (" + i64_to_str(p_cloud) + "%)"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m" + l1 + "\x1b[0m"; r = r + 1
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;251;191;36m" + l2 + "\x1b[0m"; r = r + 1
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m" + l3 + "\x1b[0m"; r = r + 1
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;148;163;184m" + l4 + "\x1b[0m"; r = r + 1
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"; r = r + 1
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m" + b1 + "\x1b[0m"; r = r + 1
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;45;212;191m" + b2 + "\x1b[0m"; r = r + 1
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;251;191;36m" + b3 + "\x1b[0m"; r = r + 1
+        if str_len(day_keys) > 0 {
+            frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"; r = r + 1
+            let dk_arr: [str] = str_split(day_keys, ",")
+            let dt_arr: [str] = str_split(day_toks, ",")
+            var shown_d: i64 = 0
+            var idx: i64 = len(dk_arr) - 1
+            while idx >= 0 && shown_d < 4 {
+                if str_len(dk_arr[idx]) == 10 {
+                    let dlbl: str = format_day_label(dk_arr[idx], today, yest)
+                    var dtok: str = "0"
+                    if idx < len(dt_arr) && str_len(dt_arr[idx]) > 0 { dtok = dt_arr[idx] }
+                    let dline: str = dlbl + ": " + dtok + " tok"
+                    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+                    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;148;163;184m" + dline + "\x1b[0m"
+                    r = r + 1
+                    shown_d = shown_d + 1
+                }
+                idx = idx - 1
+            }
+        }
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139ma toggle session/all · q close\x1b[0m"
+        print(frame + "\x1b[?2026l")
+        let k: str = read_key()
+        if k == "q" || k == "__ESC__" || k == "__CTRL_C__" { break }
+        if k == "a" || k == "A" {
+            if scope_all == 0 { scope_all = 1 } else { scope_all = 0 }
+        }
+    }
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
+    return 0
+}
+
+fn cmd_find_modal(init_q: str, cols: i64, rows: i64) -> str {
+    let sf: str = session_file(active_session_id())
+    if !fs_exists(sf) {
+        show_info_modal("Find in Session", "No messages in this session yet.", "Start chatting, then use /find <text>.")
+        return ""
+    }
+    let lines: [str] = str_split(fs_read(sf), "\n")
+    let today: str = today_ymd()
+    let yest: str = yesterday_ymd()
+    var filt: str = init_q
+    var sel: i64 = 0
+    print("\x1b[?1000l\x1b[?1006l")
+    while 1 == 1 {
+        let lfilt: str = str_lower(filt)
+        var mw: i64 = cols - 6
+        if mw > 84 { mw = 84 }
+        if mw < 38 { mw = 38 }
+        var mpad: i64 = (cols - mw) / 2
+        if mpad < 2 { mpad = 2 }
+        let mp: str = str_repeat(" ", mpad)
+        let bg: str = str_repeat(" ", mw)
+        var max_vis: i64 = 8
+        var match_count: i64 = 0
+        var chosen_snip: str = ""
+        for ln0 in lines {
+            let t0: str = str_trim(ln0)
+            if str_len(t0) == 0 { continue }
+            let c0: str = unescape_json_str(json_get(t0, "content"))
+            if str_len(c0) == 0 || is_tool_feedback(c0) == 1 { continue }
+            if str_len(lfilt) == 0 || str_contains(str_lower(c0), lfilt) {
+                match_count = match_count + 1
+            }
+        }
+        if sel < 0 { sel = 0 }
+        if match_count > 0 && sel >= match_count { sel = match_count - 1 }
+        if match_count == 0 { sel = 0 }
+        var scroll_st: i64 = 0
+        if sel >= max_vis { scroll_st = sel - max_vis + 1 }
+        var r: i64 = (rows / 2) - 6
+        if r < 2 { r = 2 }
+        var frame: str = "\x1b[?2026h\x1b[0m\x1b[2J\x1b[H"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;45;212;191mFind in Session (" + i64_to_str(match_count) + ")\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mesc\x1b[0m"
+        r = r + 1
+        var mi: i64 = 0
+        var shown: i64 = 0
+        for ln in lines {
+            let t: str = str_trim(ln)
+            if str_len(t) == 0 { continue }
+            let role: str = json_get(t, "role")
+            let content: str = unescape_json_str(json_get(t, "content"))
+            if str_len(content) == 0 || is_tool_feedback(content) == 1 { continue }
+            if str_len(lfilt) == 0 || str_contains(str_lower(content), lfilt) {
+                var one: str = str_trim(str_replace(str_replace(content, "\n", " "), "\r", ""))
+                if str_starts_with(one, "[0 tok] ") { one = str_slice(one, 8, str_len(one)) }
+                if mi == sel {
+                    chosen_snip = one
+                    if str_len(chosen_snip) > 36 { chosen_snip = str_slice(chosen_snip, 0, 36) }
+                }
+                if mi >= scroll_st && shown < max_vis {
+                    let ts: str = json_get(t, "ts")
+                    let ymd: str = extract_ymd(ts)
+                    var dtag: str = ""
+                    if str_len(ymd) == 10 { dtag = format_day_label(ymd, today, yest) + " " + format_ts_hhmm(ts) }
+                    var who: str = "ai"
+                    if role == "user" { who = "you" }
+                    let via_s: str = json_get(t, "via")
+                    if str_len(via_s) > 0 { who = "fm" }
+                    var row_bg: str = "\x1b[48;2;12;20;18m"
+                    var marker: str = "  "
+                    if mi == sel {
+                        row_bg = "\x1b[48;2;20;44;36m"
+                        marker = "▸ "
+                    }
+                    var max_sn: i64 = mw - 24
+                    if max_sn < 12 { max_sn = 12 }
+                    if str_len(one) > max_sn { one = str_slice(one, 0, max_sn - 1) + "…" }
+                    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + row_bg + bg + "\x1b[0m"
+                    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 2) + "H" + row_bg + "\x1b[38;2;52;211;153m" + marker + "\x1b[38;2;251;191;36m" + who + " \x1b[38;2;100;116;139m" + dtag + " \x1b[38;2;230;242;236m" + one + "\x1b[0m"
+                    r = r + 1
+                    shown = shown + 1
+                }
+                mi = mi + 1
+            }
+        }
+        if shown == 0 {
+            frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+            frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;248;113;113mNo matching messages\x1b[0m"
+            r = r + 1
+            shown = 1
+        }
+        while shown < max_vis {
+            frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+            r = r + 1
+            shown = shown + 1
+        }
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;45;212;191m/\x1b[38;2;230;242;236m" + filt + "\x1b[38;2;100;116;139m  (↑/↓ move · Enter jump · Esc close)\x1b[0m"
+        print(frame + "\x1b[?2026l")
+        let k: str = read_key()
+        if k == "__ESC__" || k == "__CTRL_C__" {
+            print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
+            return ""
+        }
+        if k == "__UP__" {
+            if sel > 0 { sel = sel - 1 }
+        } else if k == "__DOWN__" {
+            if sel + 1 < match_count { sel = sel + 1 }
+        } else if k == "__ENTER__" {
+            print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
+            return chosen_snip
+        } else if k == "__BS__" {
+            if str_len(filt) > 0 {
+                filt = str_slice(filt, 0, str_len(filt) - 1)
+                sel = 0
+            }
+        } else if str_len(k) == 1 {
+            filt = filt + k
+            sel = 0
+        }
+    }
+    return ""
+}
+
+fn cmd_export_md(arg_path: str) -> i64 {
+    let sid: str = active_session_id()
+    let sf: str = session_file(sid)
+    if !fs_exists(sf) {
+        show_error_modal("Export Failed", "No saved messages in active session.", "Send a message first, then run /export.")
+        return 1
+    }
+    var out_p: str = str_trim(arg_path)
+    if str_len(out_p) == 0 { out_p = sid + ".md" }
+    let today: str = today_ymd()
+    let yest: str = yesterday_ymd()
+    var last_ymd: str = ""
+    var md: str = "# NumbaWang Session: " + sid + "\n\n"
+    let tot_s: str = session_total_tok()
+    var meta: str = "Exported: " + now_ts()
+    if str_len(tot_s) > 0 { meta = meta + " · Usage: " + tot_s }
+    meta = meta + " · Saved: ~" + i64_to_str(session_saved_tok()) + " tok\n\n"
+    md = md + meta
+    let lines: [str] = str_split(fs_read(sf), "\n")
+    for ln in lines {
+        let t: str = str_trim(ln)
+        if str_len(t) == 0 { continue }
+        let role: str = json_get(t, "role")
+        let content: str = unescape_json_str(json_get(t, "content"))
+        if str_len(content) == 0 || is_tool_feedback(content) == 1 { continue }
+        let ts: str = json_get(t, "ts")
+        let ymd: str = extract_ymd(ts)
+        let hhmm: str = format_ts_hhmm(ts)
+        if str_len(ymd) == 10 && ymd != last_ymd {
+            md = md + "---\n\n## " + format_day_label(ymd, today, yest) + " (" + ymd + ")\n\n"
+            last_ymd = ymd
+        }
+        if role == "user" {
+            var uh: str = "### You"
+            if str_len(hhmm) > 0 { uh = uh + " · " + hhmm }
+            md = md + uh + "\n\n" + content + "\n\n"
+        } else if role == "assistant" {
+            let via_s: str = json_get(t, "via")
+            var ah: str = "### #1 Assistant"
+            if str_len(via_s) > 0 { ah = "### save:" + via_s + " (local)" }
+            if str_len(hhmm) > 0 { ah = ah + " · " + hhmm }
+            let tlbl: str = format_tok_label(json_get(t, "in_tok"), json_get(t, "out_tok"), json_get(t, "tok_est"))
+            if str_len(tlbl) > 0 { ah = ah + " · " + tlbl }
+            var body: str = content
+            if str_starts_with(body, "[0 tok] ") { body = str_slice(body, 8, str_len(body)) }
+            md = md + ah + "\n\n" + body + "\n\n"
+        }
+    }
+    fs_write(out_p, md)
+    proc_system("printf '%s' " + shell_quote(out_p) + " | pbcopy 2>/dev/null || true")
+    show_info_modal("Session Exported", "file:   " + out_p + "\nbytes:  " + i64_to_str(str_len(md)) + "\nusage:  " + tot_s, "Path copied to clipboard (if pbcopy available)")
+    return 0
 }
 
 fn cmd_diff_modal() -> i64 {

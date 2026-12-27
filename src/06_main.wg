@@ -82,6 +82,10 @@ fn cmd_repl(is_resume: i64) -> i64 {
             if prov_str == "none" || str_len(prov_str) == 0 { p_dot = "\x1b[38;2;248;113;113m●\x1b[0m" }
             var top_r: str = prov_str + " · " + sid_str
             if str_len(branch) > 0 { top_r = top_r + " · " + branch }
+            let ctx_p: i64 = session_ctx_pct(sid_str)
+            if ctx_p >= 15 {
+                top_r = top_r + " · ctx " + i64_to_str(ctx_p) + "%"
+            }
             top_r = top_r + "  v0.0.5"
             var tgap: i64 = cols - 19 - str_len(top_r)
             if tgap < 2 { tgap = 2 }
@@ -563,12 +567,62 @@ fn cmd_repl(is_resume: i64) -> i64 {
             let usage_str: str = session_total_tok()
             var usage_line: str = ""
             if str_len(usage_str) > 0 { usage_line = "\nusage:    " + usage_str }
-            let s_info: str = "provider: " + read_cfg("provider", "none") + "\nmodel:    " + model + "\nmode:     " + read_cfg("mode", "ask") + "\neffort:   " + read_cfg("effort", "medium") + "\nassist:   " + read_cfg("fm_assist", "off") + " (" + detect_local_assist(0) + ")" + usage_line + "\nsaved:    ~" + i64_to_str(session_saved_tok()) + " tok this session\nicons:    " + read_cfg("icons", "unicode") + " (/icons to toggle nerd)\nsession:  " + active_session_id() + " (~" + i64_to_str(tok_est) + " tok)\nskills:   " + read_cfg("skills", "krwg-tools") + "\nurl:      " + get_api_url()
+            let ctx_p_s: i64 = session_ctx_pct(active_session_id())
+            let s_info: str = "provider: " + read_cfg("provider", "none") + "\nmodel:    " + model + "\nmode:     " + read_cfg("mode", "ask") + "\neffort:   " + read_cfg("effort", "medium") + "\nassist:   " + read_cfg("fm_assist", "off") + " (" + detect_local_assist(0) + ")" + usage_line + "\nsaved:    ~" + i64_to_str(session_saved_tok()) + " tok this session\nctx:      ~" + i64_to_str(tok_est) + " / 32k tok (" + i64_to_str(ctx_p_s) + "%)\nicons:    " + read_cfg("icons", "unicode") + " (/icons to toggle nerd)\nsession:  " + active_session_id() + "\nskills:   " + read_cfg("skills", "krwg-tools") + "\nurl:      " + get_api_url()
             show_info_modal("Status", s_info, "NumbaWang v0.0.5 · pure Wang")
             if home_mode == 0 {
                 print("\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
             }
+        } else if line == "/stats" {
+            cmd_stats_modal()
+            if home_mode == 0 {
+                print("\x1b[2;" + i64_to_str(rows - 6) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            }
+            skip_chrome = 0
+        } else if line == "/find" || str_starts_with(line, "/find ") {
+            var fq: str = ""
+            if str_len(line) > 6 { fq = str_trim(str_slice(line, 6, str_len(line))) }
+            let target_snip: str = cmd_find_modal(fq, cols, rows)
+            if home_mode == 0 {
+                print("\x1b[2;" + i64_to_str(rows - 6) + "r")
+                let tot_f: i64 = replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+                if str_len(target_snip) > 0 && fs_exists("/tmp/nw_vp.txt") {
+                    let vls: [str] = str_split(fs_read("/tmp/nw_vp.txt"), "\n")
+                    let lsn: str = str_lower(target_snip)
+                    var fi: i64 = 0
+                    var found_i: i64 = -1
+                    while fi < len(vls) {
+                        if str_contains(str_lower(strip_ansi(vls[fi])), lsn) {
+                            found_i = fi
+                            break
+                        }
+                        fi = fi + 1
+                    }
+                    if found_i >= 0 {
+                        var vh_f: i64 = rows - 7
+                        if vh_f < 4 { vh_f = 4 }
+                        var off_f: i64 = tot_f - (found_i + (vh_f / 2))
+                        var max_off_f: i64 = tot_f - vh_f
+                        if max_off_f < 0 { max_off_f = 0 }
+                        if off_f < 0 { off_f = 0 }
+                        if off_f > max_off_f { off_f = max_off_f }
+                        scroll_off = off_f
+                        replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+                    }
+                }
+            }
+            skip_chrome = 0
+        } else if line == "/export" || str_starts_with(line, "/export ") {
+            var ep: str = ""
+            if str_len(line) > 8 { ep = str_trim(str_slice(line, 8, str_len(line))) }
+            cmd_export_md(ep)
+            if home_mode == 0 {
+                print("\x1b[2;" + i64_to_str(rows - 6) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            }
+            skip_chrome = 0
         } else if line == "/diff" {
             cmd_diff_modal()
             if home_mode == 0 {
@@ -577,7 +631,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             }
             skip_chrome = 0
         } else if line == "/help" || line == "help" {
-            let h_info: str = "/setup     Configure provider (centered wizard)\n/apple     Apple Foundation Models (on-device)\n/copilot   GitHub Copilot OAuth login\n/profiles  Switch / edit / delete profiles\n/models    Pick active model\n/diff      Colored git diff modal (+ rewind)\n/assist    Toggle local fm output distillation\n/refine    Sharpen prompt locally (pbcopy)\n/sessions  Switch / create / delete chats\n/memory    View / add / clear preferences\n/skills    Toggle SKILL.md skills\n/trace     Toggle tool trace details\n/rewind    Undo last file edit (20 deep)"
+            let h_info: str = "/stats     Token usage & savings dashboard\n/find      Search messages & jump to date\n/export    Export active session to Markdown\n/diff      Colored git diff modal (+ rewind)\n/setup     Configure provider (centered wizard)\n/apple     Apple Foundation Models (on-device)\n/copilot   GitHub Copilot OAuth login\n/profiles  Switch / edit / delete profiles\n/models    Pick active model\n/assist    Toggle local fm output distillation\n/refine    Sharpen prompt locally (pbcopy)\n/sessions  Switch / create / delete chats\n/memory    View / add / clear preferences\n/skills    Toggle SKILL.md skills\n/trace     Toggle tool trace details\n/rewind    Undo last file edit (20 deep)"
             show_info_modal("Commands", h_info, "Tip: press / anywhere to filter all commands")
             if home_mode == 0 {
                 print("\x1b[2;" + i64_to_str(rows - 6) + "r")

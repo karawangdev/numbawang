@@ -1,0 +1,73 @@
+// Fast pure-Wang unit tests for NumbaWang core logic (no PTY, <1s).
+// Compiled together with src/01..05_modals.wg (excluding src/06_main.wg).
+
+fn assert_eq_str(name: str, got: str, want: str) -> i64 {
+    if got == want {
+        print("[PASS] " + name)
+        return 0
+    }
+    print("[FAIL] " + name + " | got=" + got + " want=" + want)
+    return 1
+}
+
+fn assert_eq_i64(name: str, got: i64, want: i64) -> i64 {
+    if got == want {
+        print("[PASS] " + name)
+        return 0
+    }
+    print("[FAIL] " + name + " | got=" + i64_to_str(got) + " want=" + i64_to_str(want))
+    return 1
+}
+
+fn main() -> i64 {
+    var fails: i64 = 0
+
+    // 1. Casual chat & 3-tier token saver classifier
+    fails = fails + assert_eq_i64("casual: greeting", is_casual_chat("haloooo ges wkb to ma channel"), 1)
+    fails = fails + assert_eq_i64("casual: praise", is_casual_chat("mantap keren lu"), 1)
+    fails = fails + assert_eq_i64("coding: file path", is_casual_chat("cek bug di src/03_agent.wg"), 0)
+    fails = fails + assert_eq_i64("coding: verb fix", is_casual_chat("fix this crash"), 0)
+    fails = fails + assert_eq_i64("coding: @mention", is_casual_chat("halo @Makefile"), 0)
+    fails = fails + assert_eq_i64("coding: question", is_casual_chat("kenapa error?"), 0)
+    fails = fails + assert_eq_i64("praise exact multi-word", is_pure_praise_or_greet("mantap keren lu"), 1)
+    fails = fails + assert_eq_i64("chatter not canned praise", is_pure_praise_or_greet("haloooo ges wkb to ma channel"), 0)
+
+    // 2. Timestamps, day labels, and token formatting
+    fails = fails + assert_eq_str("day label today", format_day_label("2026-12-27", "2026-12-27", "2026-12-26"), "Hari ini")
+    fails = fails + assert_eq_str("day label yesterday", format_day_label("2026-12-26", "2026-12-27", "2026-12-26"), "Kemarin")
+    fails = fails + assert_eq_str("day label older", format_day_label("2026-12-05", "2026-12-27", "2026-12-26"), "5 Des 2026")
+    fails = fails + assert_eq_str("extract ymd", extract_ymd("2026-12-27 14:05"), "2026-12-27")
+    fails = fails + assert_eq_str("format hhmm", format_ts_hhmm("2026-12-27 14:05"), "14:05")
+    fails = fails + assert_eq_str("tok label real", format_tok_label("412", "186", ""), "↑412 ↓186 tok")
+    fails = fails + assert_eq_str("tok label est", format_tok_label("200", "110", "1"), "~310 tok")
+    fails = fails + assert_eq_str("tok label zero", format_tok_label("0", "0", ""), "0 tok")
+    fails = fails + assert_eq_str("tok label missing", format_tok_label("", "", ""), "")
+
+    // 3. Structured tool_calls JSON adapter
+    fails = fails + assert_eq_str("tc read_file", convert_tool_call_to_proto("read_file", "{\"path\":\"Makefile\"}"), "READ_FILE: Makefile")
+    fails = fails + assert_eq_str("tc list_dir", convert_tool_call_to_proto("list_dir", "{\"path\":\"src\"}"), "LIST_DIR: src")
+    fails = fails + assert_eq_str("tc bash", convert_tool_call_to_proto("bash", "{\"command\":\"make test\"}"), "RUN_CMD: make test")
+    fails = fails + assert_eq_str("tc search", convert_tool_call_to_proto("search", "{\"pattern\":\"foo\"}"), "SEARCH: foo")
+
+    // 4. JSON decode & Markdown helpers
+    fails = fails + assert_eq_str("decode_json_text", decode_json_text("a\\nb\\u0026c\\\"d"), "a\nb&c\"d")
+    fails = fails + assert_eq_i64("vis_len ignores ANSI", vis_len("\x1b[38;2;52;211;153mhalo\x1b[0m"), 4)
+    fails = fails + assert_eq_i64("ordered_list_end 1.", ordered_list_end("1. item"), 3)
+    fails = fails + assert_eq_i64("ordered_list_end 12.", ordered_list_end("12. item"), 4)
+    fails = fails + assert_eq_i64("ordered_list_end plain", ordered_list_end("hello"), 0)
+    fails = fails + assert_eq_str("compact image paste", compact_user_display("/tmp/shot.png"), "[pasted image: shot.png]")
+    fails = fails + assert_eq_str("bar_meter 50%", bar_meter(50, 10), "█████░░░░░")
+
+    // 5. Native Wang time_* & json_get_path sanity
+    let ts: str = time_now_ts()
+    fails = fails + assert_eq_i64("native time_now_ts len", str_len(ts), 16)
+    let j: str = "{\"content\":\"outer\",\"choices\":[{\"delta\":{\"content\":\"inner\"}}]}"
+    fails = fails + assert_eq_str("json_get_path scoped", json_get_path(j, "choices.0.delta.content"), "inner")
+
+    if fails > 0 {
+        print("UNIT FAILURES: " + i64_to_str(fails))
+        return 1
+    }
+    print("ALL UNIT TESTS PASSED!")
+    return 0
+}
