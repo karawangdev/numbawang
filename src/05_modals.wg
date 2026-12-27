@@ -562,11 +562,56 @@ fn compact_user_display(content: str) -> str {
     return uclean
 }
 
+fn count_lf(s: str) -> i64 {
+    let n: i64 = str_len(s)
+    var i: i64 = 0
+    var c: i64 = 0
+    while i < n {
+        if str_byte(s, i) == 10 { c = c + 1 }
+        i = i + 1
+    }
+    return c
+}
+
+fn repeat_date_lines(ymd: str, n: i64) -> str {
+    var out: str = ""
+    var i: i64 = 0
+    while i < n {
+        out = out + ymd + "\n"
+        i = i + 1
+    }
+    return out
+}
+
+fn format_day_divider(ymd: str, cols: i64, today: str, yest: str) -> str {
+    let lbl: str = " " + format_day_label(ymd, today, yest) + " "
+    let lw: i64 = vis_len(lbl)
+    var side: i64 = (cols - lw - 4) / 2
+    if side < 4 { side = 4 }
+    if side > 18 { side = 18 }
+    var pad: i64 = (cols - (side * 2 + lw)) / 2
+    if pad < 1 { pad = 1 }
+    let bar: str = str_repeat("─", side)
+    return str_repeat(" ", pad) + "\x1b[38;2;45;68;61m" + bar + "\x1b[0m\x1b[48;2;16;34;28m\x1b[38;2;148;163;184m" + lbl + "\x1b[0m\x1b[38;2;45;68;61m" + bar + "\x1b[0m"
+}
+
+fn format_asst_meta(ts: str, in_s: str, out_s: str, est_s: str) -> str {
+    var m: str = ""
+    let hhmm: str = format_ts_hhmm(ts)
+    let tok_lbl: str = format_tok_label(in_s, out_s, est_s)
+    if str_len(hhmm) > 0 { m = m + " · " + hhmm }
+    if str_len(tok_lbl) > 0 { m = m + " · " + tok_lbl }
+    return m
+}
+
 fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
     let sf: str = session_file(sid)
     if !fs_exists(sf) { return 0 }
     let raw: str = fs_read(sf)
     let lines: [str] = str_split(raw, "\n")
+    let today: str = today_ymd()
+    let yest: str = yesterday_ymd()
+    var last_ymd: str = ""
     var prev_was_tool: i64 = 0
     for ln in lines {
         let t: str = str_trim(ln)
@@ -574,6 +619,14 @@ fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
         let role: str = json_get(t, "role")
         let content: str = unescape_json_str(json_get(t, "content"))
         if str_len(content) == 0 { continue }
+        let ts: str = json_get(t, "ts")
+        let msg_ymd: str = extract_ymd(ts)
+        let hhmm: str = format_ts_hhmm(ts)
+        if str_len(msg_ymd) == 10 && msg_ymd != last_ymd {
+            print("")
+            print(format_day_divider(msg_ymd, cols, today, yest))
+            last_ymd = msg_ymd
+        }
         if role == "user" {
             if is_tool_feedback(content) == 1 {
                 let sbadge: str = format_save_distill_badge(content)
@@ -588,7 +641,13 @@ fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
                 prev_was_tool = 0
             } else {
                 prev_was_tool = 0
-                var bp: i64 = cols - 7
+                var ts_pre: str = ""
+                var ts_w: i64 = 0
+                if str_len(hhmm) > 0 {
+                    ts_pre = "\x1b[38;2;100;116;139m" + hhmm + " \x1b[0m"
+                    ts_w = str_len(hhmm) + 1
+                }
+                var bp: i64 = cols - 7 - ts_w
                 if bp < 2 { bp = 2 }
                 var uclean: str = compact_user_display(content)
                 var umax: i64 = cols - 10
@@ -596,7 +655,7 @@ fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
                 if umax < 24 { umax = 24 }
                 let ulines: [str] = str_split(uclean, "\n")
                 print("")
-                print(str_repeat(" ", bp) + "\x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m")
+                print(str_repeat(" ", bp) + ts_pre + "\x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m")
                 for ul in ulines {
                     let wl_txt: str = wrap_words(ul, umax)
                     let wparts: [str] = str_split(wl_txt, "\n")
@@ -619,7 +678,8 @@ fn replay_session_history(sid: str, cols: i64, model: str) -> i64 {
                 prev_was_tool = 0
                 let p_r: str = read_cfg("provider", "none")
                 let e_r: str = read_cfg("effort", "medium")
-                print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + "\x1b[0m")
+                let ameta: str = format_asst_meta(ts, json_get(t, "in_tok"), json_get(t, "out_tok"), json_get(t, "tok_est"))
+                print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + ameta + "\x1b[0m")
                 print(format_response(content))
             }
         }
@@ -653,15 +713,25 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
     let sf: str = session_file(sid)
     if !fs_exists(sf) { return 0 }
     let trace_open: str = read_cfg("trace", "0")
-    let cache_key: str = "v14:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off) + ":" + read_cfg("icons", "unicode")
+    let today: str = today_ymd()
+    let yest: str = yesterday_ymd()
+    let cache_key: str = "v15:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off) + ":" + read_cfg("icons", "unicode") + ":" + today
     var buf: str = ""
-    if fs_exists("/tmp/nw_vp.key") && fs_exists("/tmp/nw_vp.txt") && str_trim(fs_read("/tmp/nw_vp.key")) == cache_key {
+    var dates_buf: str = ""
+    var day_count: i64 = 0
+    if fs_exists("/tmp/nw_vp.key") && fs_exists("/tmp/nw_vp.txt") && fs_exists("/tmp/nw_vp.dates") && fs_exists("/tmp/nw_vp.days") && str_trim(fs_read("/tmp/nw_vp.key")) == cache_key {
         buf = fs_read("/tmp/nw_vp.txt")
+        dates_buf = fs_read("/tmp/nw_vp.dates")
+        let dc_s: str = str_trim(fs_read("/tmp/nw_vp.days"))
+        if str_is_i64(dc_s) { day_count = str_to_i64(dc_s) }
     } else {
         let raw: str = fs_read(sf)
         let lines: [str] = str_split(raw, "\n")
         let p_r: str = read_cfg("provider", "none")
         let e_r: str = read_cfg("effort", "medium")
+        var last_ymd: str = ""
+        var trace_ymd: str = ""
+        var seen_days: str = ","
         var prev_was_tool: i64 = 0
         var trace_buf: str = ""
         var trace_n: i64 = 0
@@ -677,44 +747,75 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
             let role: str = json_get(t, "role")
             let content: str = unescape_json_str(json_get(t, "content"))
             if str_len(content) == 0 { continue }
+            let ts: str = json_get(t, "ts")
+            let msg_ymd: str = extract_ymd(ts)
+            var seg_ymd: str = msg_ymd
+            if str_len(seg_ymd) < 10 { seg_ymd = last_ymd }
+            let hhmm: str = format_ts_hhmm(ts)
+            var seg: str = ""
+            if str_len(msg_ymd) == 10 && msg_ymd != last_ymd {
+                if trace_n > 0 {
+                    let tblk_d: str = format_trace_block(trace_n, trace_buf, n_list, n_search, n_read, n_write, n_edit, n_run, trace_open)
+                    buf = buf + tblk_d
+                    dates_buf = dates_buf + repeat_date_lines(trace_ymd, count_lf(tblk_d))
+                    trace_buf = ""
+                    trace_n = 0
+                    n_list = 0; n_search = 0; n_read = 0; n_write = 0; n_edit = 0; n_run = 0
+                }
+                let dk: str = "," + msg_ymd + ","
+                if !str_contains(seen_days, dk) {
+                    seen_days = seen_days + msg_ymd + ","
+                    day_count = day_count + 1
+                }
+                seg = seg + "\n" + format_day_divider(msg_ymd, cols, today, yest) + "\n"
+                last_ymd = msg_ymd
+            }
             if role == "user" {
                 if is_tool_feedback(content) == 1 {
                     let sbadge: str = format_save_distill_badge(content)
                     if str_len(sbadge) > 0 {
-                        buf = buf + sbadge + "\n"
+                        seg = seg + sbadge + "\n"
                     }
                     if prev_was_tool == 0 && trace_open == "1" {
                         var tmax: i64 = cols - 12
                         if tmax < 24 { tmax = 24 }
-                        buf = buf + format_tool_summary(content, tmax) + "\n"
+                        seg = seg + format_tool_summary(content, tmax) + "\n"
                     }
                     prev_was_tool = 0
                 } else {
                     if trace_n > 0 {
-                        buf = buf + format_trace_block(trace_n, trace_buf, n_list, n_search, n_read, n_write, n_edit, n_run, trace_open)
+                        let tblk_u: str = format_trace_block(trace_n, trace_buf, n_list, n_search, n_read, n_write, n_edit, n_run, trace_open)
+                        buf = buf + tblk_u
+                        dates_buf = dates_buf + repeat_date_lines(trace_ymd, count_lf(tblk_u))
                         trace_buf = ""
                         trace_n = 0
                         n_list = 0; n_search = 0; n_read = 0; n_write = 0; n_edit = 0; n_run = 0
                     }
                     prev_was_tool = 0
-                    var bp: i64 = cols - 7
+                    var ts_pre: str = ""
+                    var ts_w: i64 = 0
+                    if str_len(hhmm) > 0 {
+                        ts_pre = "\x1b[38;2;100;116;139m" + hhmm + " \x1b[0m"
+                        ts_w = str_len(hhmm) + 1
+                    }
+                    var bp: i64 = cols - 7 - ts_w
                     if bp < 2 { bp = 2 }
                     var uclean: str = compact_user_display(content)
                     var umax: i64 = cols - 10
                     if umax > 68 { umax = 68 }
                     if umax < 24 { umax = 24 }
                     let ulines: [str] = str_split(uclean, "\n")
-                    buf = buf + "\n" + str_repeat(" ", bp) + "\x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m\n"
+                    seg = seg + "\n" + str_repeat(" ", bp) + ts_pre + "\x1b[48;2;20;44;36m\x1b[38;2;52;211;153m you \x1b[0m\n"
                     for ul in ulines {
                         let wl_txt: str = wrap_words(ul, umax)
                         let wparts: [str] = str_split(wl_txt, "\n")
                         for wp in wparts {
                             var up_pad: i64 = cols - str_len(wp) - 4
                             if up_pad < 2 { up_pad = 2 }
-                            buf = buf + str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + wp + " \x1b[0m\n"
+                            seg = seg + str_repeat(" ", up_pad) + "\x1b[48;2;16;34;28m\x1b[38;2;230;242;236m " + wp + " \x1b[0m\n"
                         }
                     }
-                    buf = buf + "\n"
+                    seg = seg + "\n"
                 }
             } else if role == "assistant" {
                 var tmax_a: i64 = cols - 16
@@ -724,6 +825,7 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
                 if str_len(tbadges) > 0 {
                     trace_buf = trace_buf + tbadges + "\n"
                     trace_n = trace_n + 1
+                    if str_len(seg_ymd) == 10 { trace_ymd = seg_ymd }
                     if str_contains(content, "LIST_DIR:") { n_list = n_list + 1 }
                     if str_contains(content, "SEARCH:") { n_search = n_search + 1 }
                     if str_contains(content, "READ_FILE:") || str_contains(content, "OUTLINE:") { n_read = n_read + 1 }
@@ -733,31 +835,48 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
                     prev_was_tool = 1
                 } else {
                     if trace_n > 0 {
-                        buf = buf + format_trace_block(trace_n, trace_buf, n_list, n_search, n_read, n_write, n_edit, n_run, trace_open)
+                        let tblk_a: str = format_trace_block(trace_n, trace_buf, n_list, n_search, n_read, n_write, n_edit, n_run, trace_open)
+                        buf = buf + tblk_a
+                        dates_buf = dates_buf + repeat_date_lines(trace_ymd, count_lf(tblk_a))
                         trace_buf = ""
                         trace_n = 0
                         n_list = 0; n_search = 0; n_read = 0; n_write = 0; n_edit = 0; n_run = 0
                     }
                     prev_was_tool = 0
                     if content == "[interrupted]" {
-                        buf = buf + "  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m interrupted \x1b[0m \x1b[38;2;148;163;184mstopped by user (Ctrl+C)\x1b[0m\n"
+                        var int_ts: str = ""
+                        if str_len(hhmm) > 0 { int_ts = " · " + hhmm }
+                        seg = seg + "  \x1b[48;2;38;30;14m\x1b[38;2;251;191;36m interrupted \x1b[0m \x1b[38;2;148;163;184mstopped by user (Ctrl+C)" + int_ts + "\x1b[0m\n"
                     } else if str_starts_with(content, "[0 tok] ") {
                         let zbody: str = str_slice(content, 8, str_len(content))
-                        buf = buf + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m \x1b[38;2;230;242;236m" + zbody + "\x1b[0m\n"
+                        var zts: str = ""
+                        if str_len(hhmm) > 0 { zts = "\x1b[38;2;100;116;139m" + hhmm + " \x1b[0m" }
+                        seg = seg + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m 0 tok \x1b[0m " + zts + "\x1b[38;2;230;242;236m" + zbody + "\x1b[0m\n"
                     } else {
-                        buf = buf + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + "\x1b[0m\n"
-                        buf = buf + format_response_h(content, h_off) + "\n"
+                        let ameta: str = format_asst_meta(ts, json_get(t, "in_tok"), json_get(t, "out_tok"), json_get(t, "tok_est"))
+                        seg = seg + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m #1 \x1b[0m \x1b[38;2;251;191;36m" + p_r + "\x1b[38;2;100;116;139m · \x1b[38;2;148;163;184m" + model + "\x1b[38;2;100;116;139m · " + e_r + ameta + "\x1b[0m\n"
+                        seg = seg + format_response_h(content, h_off) + "\n"
                     }
                 }
             }
+            if str_len(seg) > 0 {
+                buf = buf + seg
+                let nlf: i64 = count_lf(seg)
+                if nlf > 0 { dates_buf = dates_buf + repeat_date_lines(seg_ymd, nlf) }
+            }
         }
         if trace_n > 0 {
-            buf = buf + format_trace_block(trace_n, trace_buf, n_list, n_search, n_read, n_write, n_edit, n_run, trace_open)
+            let tblk_f: str = format_trace_block(trace_n, trace_buf, n_list, n_search, n_read, n_write, n_edit, n_run, trace_open)
+            buf = buf + tblk_f
+            dates_buf = dates_buf + repeat_date_lines(trace_ymd, count_lf(tblk_f))
         }
         fs_write("/tmp/nw_vp.key", cache_key)
         fs_write("/tmp/nw_vp.txt", buf)
+        fs_write("/tmp/nw_vp.dates", dates_buf)
+        fs_write("/tmp/nw_vp.days", i64_to_str(day_count))
     }
     let vlines: [str] = str_split(buf, "\n")
+    let dlines: [str] = str_split(dates_buf, "\n")
     let total: i64 = len(vlines)
     var vh: i64 = rows - 7
     if vh < 4 { vh = 4 }
@@ -777,6 +896,25 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
     while r <= rows - 5 {
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K"
         r = r + 1
+    }
+    if scroll_off > 0 {
+        var di: i64 = start_i
+        var top_ymd: str = ""
+        while di < end_i && di < len(dlines) {
+            let cand: str = str_trim(dlines[di])
+            if str_len(cand) == 10 {
+                top_ymd = cand
+                break
+            }
+            di = di + 1
+        }
+        if str_len(top_ymd) == 10 && (day_count >= 2 || top_ymd != today) {
+            let pill_txt: str = "  " + format_day_label(top_ymd, today, yest) + "  "
+            let pw: i64 = vis_len(pill_txt)
+            var pcol: i64 = (cols - pw) / 2 + 1
+            if pcol < 2 { pcol = 2 }
+            frame = frame + "\x1b[2;" + i64_to_str(pcol) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153m" + pill_txt + "\x1b[0m"
+        }
     }
     print(frame + "\x1b[?2026l")
     return total

@@ -760,7 +760,8 @@ fn ask_llm(model: str, prompt: str) -> i64 {
     let limit_msg: str = "Reached step limit (" + i64_to_str(max_steps) + " steps at effort=" + eff_lbl + "). Type `/effort medium` or reply `continue` to finish."
     let sf_lim: str = session_file(active_session_id())
     if fs_exists(sf_lim) {
-        fs_write(sf_lim, fs_read(sf_lim) + "{\"role\":\"assistant\",\"content\":\"" + json_escape(limit_msg) + "\"}\n")
+        let ts_lim: str = now_ts()
+        fs_write(sf_lim, fs_read(sf_lim) + "{\"role\":\"assistant\",\"content\":\"" + json_escape(limit_msg) + "\",\"ts\":\"" + ts_lim + "\"}\n")
     }
     print("  \x1b[38;2;251;191;36m" + limit_msg + "\x1b[0m")
     return 0

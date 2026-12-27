@@ -33,7 +33,8 @@ All UI and E2E tests stay **100% pure Wang** (zero C shim, zero Python runtime d
 - **Chat mode:**
   - Bottom-pinned elevated `#14201D` composer card spanning `cols - 4` with left teal accent bar `▌`.
   - 1-line breathing gap between scroll region (`2 .. rows-6`) and composer card.
-  - Right-aligned ` you ` bubbles for user prompts; flush-left `#1 <provider> · <model> · <effort>` header for assistant turns.
+  - Right-aligned ` you ` bubbles for user prompts (with muted `HH:MM` timestamp on the left when present); flush-left `#1 <provider> · <model> · <effort> · <HH:MM> · ↑<in> ↓<out> tok` header for assistant turns (fallback `~<n> tok` when provider omits `usage`).
+  - Inline centered day dividers (`────  Hari ini  ────`, `Kemarin`, `25 Des 2026`) whenever message date changes; WhatsApp-style floating date pill centered at row 2 when scrolling (`scroll_off > 0`) on multi-day or older sessions.
   - Inline flush-left thinking spinner with live timer and `Ctrl+C to interrupt`.
   - Collapsible tool traces (`▸ N steps (...) · /trace to expand`).
 

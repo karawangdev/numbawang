@@ -219,14 +219,121 @@ fn distill_for_history(prompt: str) -> str {
     return prompt
 }
 
+fn now_ts() -> str {
+    let s: str = str_trim(proc_capture("date '+%Y-%m-%d %H:%M' 2>/dev/null"))
+    return s
+}
+
+fn today_ymd() -> str {
+    return str_trim(proc_capture("date '+%Y-%m-%d' 2>/dev/null"))
+}
+
+fn yesterday_ymd() -> str {
+    return str_trim(proc_capture("(date -v-1d '+%Y-%m-%d' 2>/dev/null || date -d 'yesterday' '+%Y-%m-%d' 2>/dev/null) | head -n 1"))
+}
+
+fn month_short_id(m: str) -> str {
+    if m == "01" { return "Jan" }
+    if m == "02" { return "Feb" }
+    if m == "03" { return "Mar" }
+    if m == "04" { return "Apr" }
+    if m == "05" { return "Mei" }
+    if m == "06" { return "Jun" }
+    if m == "07" { return "Jul" }
+    if m == "08" { return "Agu" }
+    if m == "09" { return "Sep" }
+    if m == "10" { return "Okt" }
+    if m == "11" { return "Nov" }
+    if m == "12" { return "Des" }
+    return m
+}
+
+fn format_day_label(ymd: str, today: str, yest: str) -> str {
+    if str_len(ymd) < 10 { return ymd }
+    if ymd == today { return "Hari ini" }
+    if str_len(yest) == 10 && ymd == yest { return "Kemarin" }
+    let yr: str = str_slice(ymd, 0, 4)
+    let mo: str = str_slice(ymd, 5, 7)
+    var dy: str = str_slice(ymd, 8, 10)
+    if str_starts_with(dy, "0") { dy = str_slice(dy, 1, 2) }
+    return dy + " " + month_short_id(mo) + " " + yr
+}
+
+fn extract_ymd(ts: str) -> str {
+    if str_len(ts) >= 10 && str_byte(ts, 4) == 45 && str_byte(ts, 7) == 45 {
+        return str_slice(ts, 0, 10)
+    }
+    return ""
+}
+
+fn format_ts_hhmm(ts: str) -> str {
+    if str_len(ts) >= 16 && str_byte(ts, 13) == 58 {
+        return str_slice(ts, 11, 16)
+    }
+    if str_len(ts) == 5 && str_byte(ts, 2) == 58 {
+        return ts
+    }
+    return ""
+}
+
+fn format_tok_label(in_s: str, out_s: str, est_s: str) -> str {
+    var in_n: i64 = 0
+    var out_n: i64 = 0
+    var has_any: i64 = 0
+    if str_len(in_s) > 0 && str_is_i64(in_s) {
+        in_n = str_to_i64(in_s)
+        has_any = 1
+    }
+    if str_len(out_s) > 0 && str_is_i64(out_s) {
+        out_n = str_to_i64(out_s)
+        has_any = 1
+    }
+    if has_any == 0 { return "" }
+    if est_s == "1" {
+        return "~" + i64_to_str(in_n + out_n) + " tok"
+    }
+    if in_n == 0 && out_n == 0 { return "0 tok" }
+    return "↑" + i64_to_str(in_n) + " ↓" + i64_to_str(out_n) + " tok"
+}
+
+fn session_total_tok() -> str {
+    let sf: str = session_file(active_session_id())
+    if !fs_exists(sf) { return "" }
+    let lines: [str] = str_split(fs_read(sf), "\n")
+    var tot_in: i64 = 0
+    var tot_out: i64 = 0
+    var has_tok: i64 = 0
+    var any_est: i64 = 0
+    for ln in lines {
+        let t: str = str_trim(ln)
+        if str_len(t) == 0 { continue }
+        let in_s: str = json_get(t, "in_tok")
+        let out_s: str = json_get(t, "out_tok")
+        if str_len(in_s) > 0 && str_is_i64(in_s) {
+            tot_in = tot_in + str_to_i64(in_s)
+            has_tok = 1
+        }
+        if str_len(out_s) > 0 && str_is_i64(out_s) {
+            tot_out = tot_out + str_to_i64(out_s)
+            has_tok = 1
+        }
+        if json_get(t, "tok_est") == "1" { any_est = 1 }
+    }
+    if has_tok == 0 { return "" }
+    var prefix: str = ""
+    if any_est == 1 { prefix = "~" }
+    return prefix + "↑" + i64_to_str(tot_in) + " ↓" + i64_to_str(tot_out) + " tok (" + i64_to_str(tot_in + tot_out) + ")"
+}
+
 fn log_zero_tok(prompt: str, reply: str) -> i64 {
     fs_mkdir(sessions_dir())
     let sf: str = session_file(active_session_id())
     var prev: str = ""
     if fs_exists(sf) { prev = fs_read(sf) }
-    let uline: str = "{\"role\":\"user\",\"content\":\"" + json_escape(prompt) + "\"}\n"
+    let ts: str = now_ts()
+    let uline: str = "{\"role\":\"user\",\"content\":\"" + json_escape(prompt) + "\",\"ts\":\"" + ts + "\"}\n"
     let ztxt: str = "[0 tok] " + reply
-    let aline: str = "{\"role\":\"assistant\",\"content\":\"" + json_escape(ztxt) + "\"}\n"
+    let aline: str = "{\"role\":\"assistant\",\"content\":\"" + json_escape(ztxt) + "\",\"ts\":\"" + ts + "\",\"in_tok\":0,\"out_tok\":0}\n"
     fs_write(sf, prev + uline + aline)
     return 1
 }
@@ -307,7 +414,8 @@ fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
     let sid: str = active_session_id()
     let sess: str = session_file(sid)
     let saved_prompt: str = distill_for_history(prompt)
-    let user_line: str = "{\"role\":\"user\",\"content\":\"" + json_escape(saved_prompt) + "\"}\n"
+    let ts_u: str = now_ts()
+    let user_line: str = "{\"role\":\"user\",\"content\":\"" + json_escape(saved_prompt) + "\",\"ts\":\"" + ts_u + "\"}\n"
     let prev: str = ""
     if fs_exists(sess) { prev = fs_read(sess) }
     fs_write(sess, prev + user_line)
@@ -334,7 +442,11 @@ fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
         let t: str = str_trim(hl)
         if str_len(t) > 0 {
             if seen_n >= skip_n && seen_n < non_empty - 1 {
-                msgs = msgs + "," + t
+                let h_role: str = json_get(t, "role")
+                let h_cont_raw: str = json_get(t, "content")
+                if str_len(h_role) > 0 && str_len(h_cont_raw) > 0 {
+                    msgs = msgs + ",{\"role\":\"" + json_escape(h_role) + "\",\"content\":\"" + h_cont_raw + "\"}"
+                }
             }
             seen_n = seen_n + 1
         }
@@ -388,7 +500,8 @@ fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
             fs_remove(body_p)
             fs_remove(out_p)
             fs_remove(pid_p)
-            fs_write(sess, fs_read(sess) + "{\"role\":\"assistant\",\"content\":\"[interrupted]\"}\n")
+            let ts_i: str = now_ts()
+            fs_write(sess, fs_read(sess) + "{\"role\":\"assistant\",\"content\":\"[interrupted]\",\"ts\":\"" + ts_i + "\"}\n")
             return "__NW_INTERRUPTED__"
         }
         if fs_exists(out_p) { resp = fs_read(out_p) }
@@ -425,12 +538,43 @@ fn llm_chat_raw(url: str, api_key: str, model: str, prompt: str) -> str {
         let errmsg: str = json_get(resp, "message")
         if str_len(errmsg) > 0 {
             let err_out: str = "API error: " + errmsg
-            fs_write(sess, fs_read(sess) + "{\"role\":\"assistant\",\"content\":\"" + json_escape(err_out) + "\"}\n")
+            let ts_e: str = now_ts()
+            fs_write(sess, fs_read(sess) + "{\"role\":\"assistant\",\"content\":\"" + json_escape(err_out) + "\",\"ts\":\"" + ts_e + "\"}\n")
             return err_out
         }
         content = resp
     }
-    let asst_line: str = "{\"role\":\"assistant\",\"content\":\"" + json_escape(content) + "\"}\n"
+    let usage_obj: str = json_get(resp, "usage")
+    var in_tok: i64 = 0
+    var out_tok: i64 = 0
+    var tok_est: i64 = 0
+    if str_len(usage_obj) > 0 {
+        let p1: str = json_get(usage_obj, "prompt_tokens")
+        let c1: str = json_get(usage_obj, "completion_tokens")
+        let p2: str = json_get(usage_obj, "input_tokens")
+        let c2: str = json_get(usage_obj, "output_tokens")
+        if str_is_i64(p1) { in_tok = str_to_i64(p1) }
+        else if str_is_i64(p2) { in_tok = str_to_i64(p2) }
+        if str_is_i64(c1) { out_tok = str_to_i64(c1) }
+        else if str_is_i64(c2) { out_tok = str_to_i64(c2) }
+    }
+    if in_tok == 0 && out_tok == 0 {
+        let oe_in: str = json_get(resp, "prompt_eval_count")
+        let oe_out: str = json_get(resp, "eval_count")
+        if str_is_i64(oe_in) { in_tok = str_to_i64(oe_in) }
+        if str_is_i64(oe_out) { out_tok = str_to_i64(oe_out) }
+    }
+    if in_tok == 0 && out_tok == 0 {
+        in_tok = str_len(msgs) / 4
+        out_tok = str_len(content) / 4
+        if in_tok < 1 { in_tok = 1 }
+        if out_tok < 1 && str_len(content) > 0 { out_tok = 1 }
+        tok_est = 1
+    }
+    let ts_a: str = now_ts()
+    var tok_meta: str = ",\"in_tok\":" + i64_to_str(in_tok) + ",\"out_tok\":" + i64_to_str(out_tok)
+    if tok_est == 1 { tok_meta = tok_meta + ",\"tok_est\":1" }
+    let asst_line: str = "{\"role\":\"assistant\",\"content\":\"" + json_escape(content) + "\",\"ts\":\"" + ts_a + "\"" + tok_meta + "}\n"
     fs_write(sess, fs_read(sess) + asst_line)
     return content
 }
