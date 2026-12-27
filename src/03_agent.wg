@@ -121,7 +121,70 @@ fn session_saved_tok() -> i64 {
     return 0
 }
 
+fn expand_at_mentions(prompt: str) -> str {
+    if !str_contains(prompt, "@") { return prompt }
+    let n: i64 = str_len(prompt)
+    var i: i64 = 0
+    var extras: str = ""
+    var seen: str = ","
+    while i < n {
+        let b: i64 = str_byte(prompt, i)
+        if b == 64 {
+            var prev_ok: i64 = 1
+            if i > 0 {
+                let pb: i64 = str_byte(prompt, i - 1)
+                if pb != 32 && pb != 9 && pb != 10 { prev_ok = 0 }
+            }
+            if prev_ok == 1 {
+                var j: i64 = i + 1
+                while j < n {
+                    let cb: i64 = str_byte(prompt, j)
+                    if cb == 32 || cb == 9 || cb == 10 || cb == 44 || cb == 59 || cb == 41 || cb == 93 || cb == 34 || cb == 39 {
+                        break
+                    }
+                    j = j + 1
+                }
+                var tok: str = str_slice(prompt, i + 1, j)
+                while str_len(tok) > 0 && (str_ends_with(tok, ".") || str_ends_with(tok, ":") || str_ends_with(tok, "?")) {
+                    tok = str_slice(tok, 0, str_len(tok) - 1)
+                }
+                let s_key: str = "," + tok + ","
+                if str_len(tok) >= 2 && !str_contains(seen, s_key) {
+                    seen = seen + tok + ","
+                    if fs_exists(tok) && !fs_is_dir(tok) {
+                        let fraw: str = cap_output(fs_read(tok), 4000)
+                        extras = extras + "\n\n[Attached file @" + tok + "]\n" + fraw
+                        print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m " + icon_for("read") + " @" + tok + " \x1b[0m \x1b[38;2;100;116;139m(" + i64_to_str(str_len(fraw)) + "b attached)\x1b[0m")
+                    } else {
+                        let sp: str = find_skill_path(tok)
+                        if str_len(sp) > 0 {
+                            let sraw: str = cap_output(fs_read(sp), 3000)
+                            extras = extras + "\n\n[Activated skill @" + tok + "]\n" + sraw
+                            print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + icon_for("save") + " @" + tok + " \x1b[0m \x1b[38;2;100;116;139m(skill loaded)\x1b[0m")
+                        }
+                    }
+                }
+                i = j
+            } else {
+                i = i + 1
+            }
+        } else {
+            i = i + 1
+        }
+    }
+    if str_len(extras) > 0 {
+        return prompt + extras
+    }
+    return prompt
+}
+
 fn distill_for_history(prompt: str) -> str {
+    if str_len(prompt) > 300 && (str_contains(prompt, "\n\n[Attached file @") || str_contains(prompt, "\n\n[Activated skill @")) {
+        let ai: i64 = str_index_of(prompt, "\n\n[")
+        if ai > 0 {
+            return str_slice(prompt, 0, ai) + " (mentions distilled)"
+        }
+    }
     if str_len(prompt) > 300 && (str_starts_with(prompt, "Tool RUN_CMD") || str_starts_with(prompt, "Content of ") || str_starts_with(prompt, "LIST_DIR ") || str_starts_with(prompt, "SEARCH ") || str_starts_with(prompt, "OUTLINE ")) {
         if read_cfg("fm_assist", "off") == "on" && str_len(prompt) > 400 {
             let abk: str = detect_local_assist(0)

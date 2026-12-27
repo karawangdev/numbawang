@@ -529,7 +529,7 @@ fn ask_llm(model: str, prompt: str) -> i64 {
         print("  \x1b[38;2;251;191;36mmissing API key\x1b[0m — run \x1b[38;2;52;211;153m/setup\x1b[0m or export NW_API_KEY")
         return 0
     }
-    var cur_prompt: str = prompt
+    var cur_prompt: str = expand_at_mentions(prompt)
     var step: i64 = 0
     var nudged: i64 = 0
     var last_tool_sig: str = ""
