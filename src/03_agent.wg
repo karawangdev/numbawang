@@ -92,7 +92,7 @@ fn tool_allowed(kind: str, label: str) -> i64 {
     let mode: str = read_cfg("mode", "ask")
     if mode == "yolo" { return 1 }
     if mode == "auto-edit" && (kind == "edit" || kind == "write") { return 1 }
-    return confirm_action(label)
+    return confirm_action_inline(label)
 }
 
 fn saved_stats_file() -> str {
