@@ -1,5 +1,171 @@
+fn is_boundary_ch(b: i64) -> i64 {
+    if b == 32 || b == 9 || b == 40 || b == 41 || b == 91 || b == 93 || b == 44 || b == 46 || b == 58 || b == 59 || b == 33 || b == 63 || b == 34 || b == 39 {
+        return 1
+    }
+    return 0
+}
+
+fn vis_len(s: str) -> i64 {
+    let n: i64 = str_len(s)
+    var i: i64 = 0
+    var w: i64 = 0
+    while i < n {
+        let b: i64 = str_byte(s, i)
+        if b == 27 && i + 1 < n && str_byte(s, i + 1) == 91 {
+            i = i + 2
+            while i < n {
+                let c: i64 = str_byte(s, i)
+                i = i + 1
+                if c >= 64 && c <= 126 { break }
+            }
+        } else {
+            if b >= 128 && b < 192 {
+                // UTF-8 continuation byte
+            } else {
+                w = w + 1
+            }
+            i = i + 1
+        }
+    }
+    return w
+}
+
+fn apply_base_sgr(s: str, base_sgr: str) -> str {
+    if str_len(base_sgr) == 0 { return s }
+    let rst_base: str = "\x1b[0m" + base_sgr
+    return base_sgr + str_replace(s, "\x1b[0m", rst_base) + "\x1b[0m"
+}
+
+fn render_md_emphasis_under(s: str) -> str {
+    let n: i64 = str_len(s)
+    var out: str = ""
+    var i: i64 = 0
+    while i < n {
+        let b: i64 = str_byte(s, i)
+        if b == 27 && i + 1 < n && str_byte(s, i + 1) == 91 {
+            var j: i64 = i + 2
+            while j < n {
+                let c: i64 = str_byte(s, j)
+                j = j + 1
+                if c >= 64 && c <= 126 { break }
+            }
+            out = out + str_slice(s, i, j)
+            i = j
+        } else if b == 95 {
+            var prev_ok: i64 = 1
+            if i > 0 {
+                let pb: i64 = str_byte(s, i - 1)
+                if is_boundary_ch(pb) == 0 && pb != 109 {
+                    prev_ok = 0
+                }
+            }
+            if prev_ok == 1 && i + 2 < n && str_byte(s, i + 1) == 95 && str_byte(s, i + 2) != 32 {
+                var close_i: i64 = -1
+                var k: i64 = i + 2
+                while k + 1 < n {
+                    if str_byte(s, k) == 95 && str_byte(s, k + 1) == 95 && str_byte(s, k - 1) != 32 {
+                        var next_ok: i64 = 1
+                        if k + 2 < n && is_boundary_ch(str_byte(s, k + 2)) == 0 && str_byte(s, k + 2) != 27 {
+                            next_ok = 0
+                        }
+                        if next_ok == 1 {
+                            close_i = k
+                            break
+                        }
+                    }
+                    k = k + 1
+                }
+                if close_i > i + 2 {
+                    out = out + "\x1b[1;38;2;230;242;236m" + str_slice(s, i + 2, close_i) + "\x1b[0m"
+                    i = close_i + 2
+                } else {
+                    out = out + "_"
+                    i = i + 1
+                }
+            } else if prev_ok == 1 && i + 1 < n && str_byte(s, i + 1) != 32 && str_byte(s, i + 1) != 95 {
+                var close_u: i64 = -1
+                var k: i64 = i + 1
+                while k < n {
+                    if str_byte(s, k) == 95 && str_byte(s, k - 1) != 32 {
+                        var next_ok: i64 = 1
+                        if k + 1 < n && is_boundary_ch(str_byte(s, k + 1)) == 0 && str_byte(s, k + 1) != 27 {
+                            next_ok = 0
+                        }
+                        if next_ok == 1 {
+                            close_u = k
+                            break
+                        }
+                    }
+                    k = k + 1
+                }
+                if close_u > i + 1 {
+                    out = out + "\x1b[3;38;2;251;191;36m" + str_slice(s, i + 1, close_u) + "\x1b[0m"
+                    i = close_u + 1
+                } else {
+                    out = out + "_"
+                    i = i + 1
+                }
+            } else {
+                out = out + "_"
+                i = i + 1
+            }
+        } else {
+            out = out + str_slice(s, i, i + 1)
+            i = i + 1
+        }
+    }
+    return out
+}
+
+fn render_md_links(s: str) -> str {
+    let n: i64 = str_len(s)
+    var out: str = ""
+    var i: i64 = 0
+    while i < n {
+        let b: i64 = str_byte(s, i)
+        if b == 91 {
+            var is_img: i64 = 0
+            if i > 0 && str_byte(s, i - 1) == 33 { is_img = 1 }
+            let rest: str = str_slice(s, i + 1, n)
+            let mid: i64 = str_index_of(rest, "](")
+            if mid >= 0 {
+                let after_mid: str = str_slice(rest, mid + 2, str_len(rest))
+                let endp: i64 = str_index_of(after_mid, ")")
+                if endp >= 0 {
+                    let lbl: str = str_slice(rest, 0, mid)
+                    let url: str = str_slice(after_mid, 0, endp)
+                    if is_img == 1 && str_len(out) > 0 {
+                        out = str_slice(out, 0, str_len(out) - 1)
+                        var ilbl: str = lbl
+                        if str_len(ilbl) == 0 { ilbl = "image" }
+                        out = out + "\x1b[38;2;148;163;184m[img: " + ilbl + "]\x1b[0m"
+                    } else if str_len(lbl) > 0 && str_len(url) > 0 {
+                        out = out + "\x1b[4;38;2;45;212;191m" + lbl + "\x1b[0m"
+                        if url != lbl && str_len(url) <= 44 && !str_starts_with(url, "file://") {
+                            out = out + " \x1b[38;2;100;116;139m(" + url + ")\x1b[0m"
+                        }
+                    } else {
+                        out = out + "[" + lbl + "](" + url + ")"
+                    }
+                    i = i + 1 + mid + 2 + endp + 1
+                } else {
+                    out = out + "["
+                    i = i + 1
+                }
+            } else {
+                out = out + "["
+                i = i + 1
+            }
+        } else {
+            out = out + str_slice(s, i, i + 1)
+            i = i + 1
+        }
+    }
+    return out
+}
+
 fn render_md_emphasis(s: str) -> str {
-    var out: str = s
+    var out: str = render_md_links(s)
     var parts: [str] = str_split(out, "**")
     if len(parts) >= 3 {
         var rebuilt: str = ""
@@ -13,6 +179,24 @@ fn render_md_emphasis(s: str) -> str {
             i = i + 1
         }
         out = rebuilt
+    }
+    var sparts: [str] = str_split(out, "~~")
+    if len(sparts) >= 3 {
+        var srebuilt: str = ""
+        var si: i64 = 0
+        while si < len(sparts) {
+            if si % 2 == 1 && si < len(sparts) - 1 && str_len(sparts[si]) > 0 {
+                srebuilt = srebuilt + "\x1b[9;38;2;148;163;184m" + sparts[si] + "\x1b[0m"
+            } else {
+                if si % 2 == 1 && si < len(sparts) - 1 {
+                    srebuilt = srebuilt + "~~" + sparts[si] + "~~"
+                } else {
+                    srebuilt = srebuilt + sparts[si]
+                }
+            }
+            si = si + 1
+        }
+        out = srebuilt
     }
     var iparts: [str] = str_split(out, "*")
     if len(iparts) >= 3 {
@@ -33,7 +217,7 @@ fn render_md_emphasis(s: str) -> str {
         }
         out = irebuilt
     }
-    return out
+    return render_md_emphasis_under(out)
 }
 
 fn render_md_inline(s: str) -> str {
@@ -52,6 +236,104 @@ fn render_md_inline(s: str) -> str {
         return crebuilt
     }
     return render_md_emphasis(s)
+}
+
+fn update_sgr_state(s: str, cur_sgr: str) -> str {
+    let n: i64 = str_len(s)
+    var i: i64 = 0
+    var state: str = cur_sgr
+    while i < n {
+        let b: i64 = str_byte(s, i)
+        if b == 27 && i + 1 < n && str_byte(s, i + 1) == 91 {
+            var j: i64 = i + 2
+            while j < n {
+                let c: i64 = str_byte(s, j)
+                j = j + 1
+                if c >= 64 && c <= 126 { break }
+            }
+            let seq: str = str_slice(s, i, j)
+            if seq == "\x1b[0m" || seq == "\x1b[m" {
+                state = ""
+            } else if str_ends_with(seq, "m") {
+                state = state + seq
+            }
+            i = j
+        } else {
+            i = i + 1
+        }
+    }
+    return state
+}
+
+fn wrap_ansi(s: str, max_w: i64) -> str {
+    if vis_len(s) <= max_w { return s }
+    let words: [str] = str_split(s, " ")
+    var out: str = ""
+    var cur: str = ""
+    var cur_w: i64 = 0
+    var open_sgr: str = ""
+    var wi: i64 = 0
+    while wi < len(words) {
+        let w: str = words[wi]
+        let ww: i64 = vis_len(w)
+        if str_len(cur) == 0 {
+            cur = open_sgr + w
+            cur_w = ww
+            open_sgr = update_sgr_state(w, open_sgr)
+        } else if cur_w + 1 + ww <= max_w {
+            cur = cur + " " + w
+            cur_w = cur_w + 1 + ww
+            open_sgr = update_sgr_state(w, open_sgr)
+        } else {
+            var emit: str = cur
+            if str_len(open_sgr) > 0 { emit = emit + "\x1b[0m" }
+            if str_len(out) > 0 { out = out + "\n" }
+            out = out + emit
+            cur = open_sgr + w
+            cur_w = ww
+            open_sgr = update_sgr_state(w, open_sgr)
+        }
+        wi = wi + 1
+    }
+    if str_len(cur) > 0 {
+        if str_len(out) > 0 { out = out + "\n" }
+        out = out + cur
+    }
+    return out
+}
+
+fn truncate_ansi(s: str, max_w: i64) -> str {
+    if max_w <= 0 { return "" }
+    if vis_len(s) <= max_w { return s }
+    let n: i64 = str_len(s)
+    var out: str = ""
+    var i: i64 = 0
+    var w: i64 = 0
+    var has_sgr: i64 = 0
+    while i < n && w < max_w - 1 {
+        let b: i64 = str_byte(s, i)
+        if b == 27 && i + 1 < n && str_byte(s, i + 1) == 91 {
+            var j: i64 = i + 2
+            while j < n {
+                let c: i64 = str_byte(s, j)
+                j = j + 1
+                if c >= 64 && c <= 126 { break }
+            }
+            let seq: str = str_slice(s, i, j)
+            out = out + seq
+            if seq == "\x1b[0m" { has_sgr = 0 } else { has_sgr = 1 }
+            i = j
+        } else {
+            var clen: i64 = 1
+            if b >= 240 { clen = 4 } else if b >= 224 { clen = 3 } else if b >= 192 { clen = 2 }
+            if i + clen > n { clen = n - i }
+            out = out + str_slice(s, i, i + clen)
+            w = w + 1
+            i = i + clen
+        }
+    }
+    if has_sgr == 1 { out = out + "\x1b[0m" }
+    return out + "…"
 }
 
 fn wrap_words(s: str, max_w: i64) -> str {
@@ -200,6 +482,297 @@ fn ordered_list_end(ln: str) -> i64 {
     return 0
 }
 
+fn bullet_body_start(ln: str) -> i64 {
+    let n: i64 = str_len(ln)
+    var i: i64 = 0
+    while i < n && i < 8 && str_byte(ln, i) == 32 {
+        i = i + 1
+    }
+    if i + 1 < n {
+        let ch: i64 = str_byte(ln, i)
+        if (ch == 45 || ch == 42) && str_byte(ln, i + 1) == 32 {
+            return i + 2
+        }
+    }
+    return 0
+}
+
+fn heading_level(ln: str) -> i64 {
+    let n: i64 = str_len(ln)
+    var i: i64 = 0
+    while i < n && i < 6 && str_byte(ln, i) == 35 {
+        i = i + 1
+    }
+    if i > 0 && i < n && str_byte(ln, i) == 32 {
+        return i
+    }
+    return 0
+}
+
+fn is_hr_line(ln: str) -> i64 {
+    let t: str = str_trim(ln)
+    let n: i64 = str_len(t)
+    if n < 3 { return 0 }
+    var marker: i64 = 0
+    var count: i64 = 0
+    var i: i64 = 0
+    while i < n {
+        let b: i64 = str_byte(t, i)
+        if b == 32 {
+            // allow spacing inside rule
+        } else if b == 45 || b == 42 || b == 95 {
+            if marker == 0 {
+                marker = b
+            } else if marker != b {
+                return 0
+            }
+            count = count + 1
+        } else {
+            return 0
+        }
+        i = i + 1
+    }
+    if count >= 3 { return 1 }
+    return 0
+}
+
+fn blockquote_prefix_len(ln: str) -> i64 {
+    let n: i64 = str_len(ln)
+    var i: i64 = 0
+    while i < n && i < 4 && str_byte(ln, i) == 32 {
+        i = i + 1
+    }
+    if i >= n || str_byte(ln, i) != 62 { return 0 }
+    while i < n && str_byte(ln, i) == 62 {
+        i = i + 1
+        if i < n && str_byte(ln, i) == 32 {
+            i = i + 1
+        }
+    }
+    return i
+}
+
+fn blockquote_depth(ln: str) -> i64 {
+    let n: i64 = str_len(ln)
+    var i: i64 = 0
+    var depth: i64 = 0
+    while i < n && i < 4 && str_byte(ln, i) == 32 {
+        i = i + 1
+    }
+    while i < n && str_byte(ln, i) == 62 {
+        depth = depth + 1
+        i = i + 1
+        if i < n && str_byte(ln, i) == 32 {
+            i = i + 1
+        }
+    }
+    return depth
+}
+
+fn is_table_row(ln: str) -> i64 {
+    let t: str = str_trim(ln)
+    if str_len(t) < 3 { return 0 }
+    if !str_contains(t, "|") { return 0 }
+    let parts: [str] = str_split(t, "|")
+    if len(parts) < 2 { return 0 }
+    if str_starts_with(t, "|") || str_ends_with(t, "|") { return 1 }
+    return 0
+}
+
+fn is_table_sep(ln: str) -> i64 {
+    if is_table_row(ln) == 0 { return 0 }
+    let t: str = str_trim(ln)
+    let n: i64 = str_len(t)
+    var dashes: i64 = 0
+    var i: i64 = 0
+    while i < n {
+        let b: i64 = str_byte(t, i)
+        if b == 45 {
+            dashes = dashes + 1
+        } else if b == 124 || b == 58 || b == 32 {
+            // valid separator char
+        } else {
+            return 0
+        }
+        i = i + 1
+    }
+    if dashes >= 1 { return 1 }
+    return 0
+}
+
+fn table_row_cells(ln: str) -> [str] {
+    var t: str = str_trim(ln)
+    if str_starts_with(t, "|") {
+        t = str_slice(t, 1, str_len(t))
+    }
+    if str_ends_with(t, "|") {
+        t = str_slice(t, 0, str_len(t) - 1)
+    }
+    return str_split(t, "|")
+}
+
+fn csv_get_i64(csv: str, idx: i64) -> i64 {
+    if str_len(csv) == 0 { return 0 }
+    let parts: [str] = str_split(csv, ",")
+    if idx < 0 || idx >= len(parts) { return 0 }
+    let p: str = str_trim(parts[idx])
+    if str_is_i64(p) { return str_to_i64(p) }
+    return 0
+}
+
+fn csv_set_i64(csv: str, idx: i64, val: i64) -> str {
+    let parts: [str] = str_split(csv, ",")
+    var out: str = ""
+    var i: i64 = 0
+    while i < len(parts) {
+        if i > 0 { out = out + "," }
+        if i == idx {
+            out = out + i64_to_str(val)
+        } else {
+            out = out + parts[i]
+        }
+        i = i + 1
+    }
+    return out
+}
+
+fn render_table_block(rows_str: str, max_w: i64) -> str {
+    let rows: [str] = str_split(rows_str, "\n")
+    if len(rows) < 2 { return "" }
+    var aligns_csv: str = ""
+    var ncols: i64 = 0
+    var ri: i64 = 0
+    while ri < len(rows) {
+        let cells: [str] = table_row_cells(rows[ri])
+        if len(cells) > ncols { ncols = len(cells) }
+        if ri == 1 {
+            var ci: i64 = 0
+            while ci < len(cells) {
+                let sc: str = str_trim(cells[ci])
+                var al: i64 = 0
+                if str_starts_with(sc, ":") && str_ends_with(sc, ":") {
+                    al = 1
+                } else if str_ends_with(sc, ":") {
+                    al = 2
+                }
+                if ci > 0 { aligns_csv = aligns_csv + "," }
+                aligns_csv = aligns_csv + i64_to_str(al)
+                ci = ci + 1
+            }
+        }
+        ri = ri + 1
+    }
+    if ncols == 0 { return "" }
+    if ncols > 12 { ncols = 12 }
+    var widths_csv: str = ""
+    var c: i64 = 0
+    while c < ncols {
+        var mw: i64 = 3
+        var pr: i64 = 0
+        while pr < len(rows) {
+            if pr != 1 {
+                let prow: [str] = table_row_cells(rows[pr])
+                if c < len(prow) {
+                    let cell_t: str = str_trim(prow[c])
+                    let rl: i64 = vis_len(render_md_inline(cell_t))
+                    if rl > mw { mw = rl }
+                }
+            }
+            pr = pr + 1
+        }
+        if c > 0 { widths_csv = widths_csv + "," }
+        widths_csv = widths_csv + i64_to_str(mw)
+        c = c + 1
+    }
+    var total: i64 = 1
+    c = 0
+    while c < ncols {
+        total = total + csv_get_i64(widths_csv, c) + 3
+        c = c + 1
+    }
+    while total > max_w {
+        var max_i: i64 = 0
+        var max_v: i64 = csv_get_i64(widths_csv, 0)
+        c = 1
+        while c < ncols {
+            let wv: i64 = csv_get_i64(widths_csv, c)
+            if wv > max_v {
+                max_v = wv
+                max_i = c
+            }
+            c = c + 1
+        }
+        if max_v <= 6 { break }
+        widths_csv = csv_set_i64(widths_csv, max_i, max_v - 1)
+        total = total - 1
+    }
+    var border_col: str = "\x1b[38;2;51;65;85m"
+    var top: str = border_col + "┌"
+    var mid: str = border_col + "├"
+    var bot: str = border_col + "└"
+    c = 0
+    while c < ncols {
+        let cw0: i64 = csv_get_i64(widths_csv, c)
+        let seg: str = str_repeat("─", cw0 + 2)
+        top = top + seg
+        mid = mid + seg
+        bot = bot + seg
+        if c < ncols - 1 {
+            top = top + "┬"
+            mid = mid + "┼"
+            bot = bot + "┴"
+        }
+        c = c + 1
+    }
+    top = top + "┐\x1b[0m"
+    mid = mid + "┤\x1b[0m"
+    bot = bot + "┘\x1b[0m"
+    var out: str = "  " + top
+    var pr2: i64 = 0
+    while pr2 < len(rows) {
+        if pr2 != 1 {
+            let prow: [str] = table_row_cells(rows[pr2])
+            var line: str = border_col + "│\x1b[0m"
+            c = 0
+            while c < ncols {
+                var raw_cell: str = ""
+                if c < len(prow) { raw_cell = str_trim(prow[c]) }
+                var rend: str = render_md_inline(raw_cell)
+                if pr2 == 0 {
+                    rend = apply_base_sgr(rend, "\x1b[1;38;2;45;212;191m")
+                }
+                let cw: i64 = csv_get_i64(widths_csv, c)
+                let vl: i64 = vis_len(rend)
+                if vl > cw {
+                    rend = truncate_ansi(rend, cw)
+                }
+                let rem: i64 = cw - vis_len(rend)
+                var rem_c: i64 = rem
+                if rem_c < 0 { rem_c = 0 }
+                let al: i64 = csv_get_i64(aligns_csv, c)
+                var lpad: i64 = 0
+                var rpad: i64 = rem_c
+                if al == 1 {
+                    lpad = rem_c / 2
+                    rpad = rem_c - lpad
+                } else if al == 2 {
+                    lpad = rem_c
+                    rpad = 0
+                }
+                line = line + " " + str_repeat(" ", lpad) + rend + str_repeat(" ", rpad) + " " + border_col + "│\x1b[0m"
+                c = c + 1
+            }
+            out = out + "\n  " + line
+            if pr2 == 0 && len(rows) > 2 {
+                out = out + "\n  " + mid
+            }
+        }
+        pr2 = pr2 + 1
+    }
+    out = out + "\n  " + bot
+    return out
+}
+
 fn format_response(content: str) -> str {
     return format_response_h(content, 0)
 }
@@ -230,8 +803,9 @@ fn format_response_h(content: str, h_off: i64) -> str {
     var code_buf: str = ""
     var code_w: i64 = max_w - 2
     if code_w < 36 { code_w = 36 }
-    for ol in olines {
-        var ln: str = ol
+    var li: i64 = 0
+    while li < len(olines) {
+        var ln: str = olines[li]
         if in_code == 0 && str_ends_with(ln, "\\") {
             ln = str_slice(ln, 0, str_len(ln) - 1)
         }
@@ -254,6 +828,7 @@ fn format_response_h(content: str, h_off: i64) -> str {
                 if str_len(pretty) > 0 { pretty = pretty + "\n" }
                 pretty = pretty + "  \x1b[48;2;12;20;18m" + str_repeat(" ", code_w) + "\x1b[0m"
             }
+            li = li + 1
         } else if in_code == 1 {
             if str_len(code_buf) > 0 { code_buf = code_buf + "\n" }
             code_buf = code_buf + ln
@@ -283,19 +858,78 @@ fn format_response_h(content: str, h_off: i64) -> str {
             if r_trunc == 1 { right_g = "\x1b[38;2;251;191;36m›\x1b[0m\x1b[48;2;12;20;18m" }
             if str_len(pretty) > 0 { pretty = pretty + "\n" }
             pretty = pretty + "  \x1b[48;2;12;20;18m" + left_g + hl + right_g + "\x1b[48;2;12;20;18m" + str_repeat(" ", pad_n) + "\x1b[0m"
-        } else if str_starts_with(ln, "- ") || str_starts_with(ln, "* ") {
-            let wrapped: str = wrap_words(str_slice(ln, 2, str_len(ln)), max_w - 2)
+            li = li + 1
+        } else if is_table_row(ln) == 1 && li + 1 < len(olines) && is_table_sep(olines[li + 1]) == 1 {
+            var trows: str = ln + "\n" + olines[li + 1]
+            li = li + 2
+            while li < len(olines) && is_table_row(olines[li]) == 1 {
+                trows = trows + "\n" + olines[li]
+                li = li + 1
+            }
+            let tbl: str = render_table_block(trows, max_w)
+            if str_len(tbl) > 0 {
+                if str_len(pretty) > 0 { pretty = pretty + "\n" }
+                pretty = pretty + tbl
+            }
+        } else if is_hr_line(ln) == 1 {
+            if str_len(pretty) > 0 { pretty = pretty + "\n" }
+            pretty = pretty + "  \x1b[38;2;71;85;105m" + str_repeat("─", max_w) + "\x1b[0m"
+            li = li + 1
+        } else if blockquote_prefix_len(ln) > 0 {
+            let bqp: i64 = blockquote_prefix_len(ln)
+            let bqd: i64 = blockquote_depth(ln)
+            let bar: str = str_repeat("\x1b[38;2;52;211;153m▎\x1b[0m ", bqd)
+            let body: str = str_slice(ln, bqp, str_len(ln))
+            var wrap_w: i64 = max_w - bqd * 2
+            if wrap_w < 20 { wrap_w = 20 }
+            let rendered: str = apply_base_sgr(render_md_inline(body), "\x1b[38;2;148;163;184m")
+            let wrapped: str = wrap_ansi(rendered, wrap_w)
             let wlines: [str] = str_split(wrapped, "\n")
+            for wl in wlines {
+                if str_len(pretty) > 0 { pretty = pretty + "\n" }
+                pretty = pretty + "  " + bar + wl
+            }
+            li = li + 1
+        } else if bullet_body_start(ln) > 0 {
+            let b_start: i64 = bullet_body_start(ln)
+            let lead_n: i64 = b_start - 2
+            let lead_sp: str = str_slice(ln, 0, lead_n)
+            let raw_body: str = str_slice(ln, b_start, str_len(ln))
+            var marker: str = "\x1b[38;2;52;211;153m•\x1b[0m "
+            var hang_n: i64 = b_start
+            var body: str = raw_body
+            var base_sgr: str = ""
+            if str_starts_with(raw_body, "[ ] ") {
+                marker = "\x1b[38;2;100;116;139m[ ]\x1b[0m "
+                body = str_slice(raw_body, 4, str_len(raw_body))
+                hang_n = lead_n + 4
+            } else if str_starts_with(raw_body, "[x] ") || str_starts_with(raw_body, "[X] ") {
+                marker = "\x1b[1;38;2;52;211;153m[✓]\x1b[0m "
+                body = str_slice(raw_body, 4, str_len(raw_body))
+                hang_n = lead_n + 4
+                base_sgr = "\x1b[38;2;148;163;184m"
+            } else if lead_n >= 4 {
+                marker = "\x1b[38;2;148;163;184m▪\x1b[0m "
+            } else if lead_n >= 2 {
+                marker = "\x1b[38;2;45;212;191m◦\x1b[0m "
+            }
+            var wrap_w: i64 = max_w - hang_n
+            if wrap_w < 20 { wrap_w = 20 }
+            let rendered: str = apply_base_sgr(render_md_inline(body), base_sgr)
+            let wrapped: str = wrap_ansi(rendered, wrap_w)
+            let wlines: [str] = str_split(wrapped, "\n")
+            let hang: str = str_repeat(" ", hang_n)
             var wi: i64 = 0
             for wl in wlines {
                 if str_len(pretty) > 0 { pretty = pretty + "\n" }
                 if wi == 0 {
-                    pretty = pretty + "  \x1b[38;2;52;211;153m•\x1b[0m " + render_md_inline(wl)
+                    pretty = pretty + "  " + lead_sp + marker + wl
                 } else {
-                    pretty = pretty + "    " + render_md_inline(wl)
+                    pretty = pretty + "  " + hang + wl
                 }
                 wi = wi + 1
             }
+            li = li + 1
         } else if ordered_list_end(ln) > 0 {
             let ol_end: i64 = ordered_list_end(ln)
             var lead_n: i64 = 0
@@ -307,29 +941,49 @@ fn format_response_h(content: str, h_off: i64) -> str {
             let body: str = str_slice(ln, ol_end, str_len(ln))
             var wrap_w: i64 = max_w - ol_end
             if wrap_w < 20 { wrap_w = 20 }
-            let wrapped: str = wrap_words(body, wrap_w)
+            let rendered: str = render_md_inline(body)
+            let wrapped: str = wrap_ansi(rendered, wrap_w)
             let wlines: [str] = str_split(wrapped, "\n")
             let hang: str = str_repeat(" ", ol_end)
             var wi: i64 = 0
             for wl in wlines {
                 if str_len(pretty) > 0 { pretty = pretty + "\n" }
                 if wi == 0 {
-                    pretty = pretty + "  " + lead_sp + "\x1b[1;38;2;52;211;153m" + marker + "\x1b[0m " + render_md_inline(wl)
+                    pretty = pretty + "  " + lead_sp + "\x1b[1;38;2;52;211;153m" + marker + "\x1b[0m " + wl
                 } else {
-                    pretty = pretty + "  " + hang + render_md_inline(wl)
+                    pretty = pretty + "  " + hang + wl
                 }
                 wi = wi + 1
             }
-        } else if str_starts_with(ln, "### ") || str_starts_with(ln, "## ") || str_starts_with(ln, "# ") {
-            if str_len(pretty) > 0 { pretty = pretty + "\n" }
-            pretty = pretty + "  \x1b[1;38;2;45;212;191m" + render_md_inline(ln) + "\x1b[0m"
-        } else {
-            let wrapped: str = wrap_words(ln, max_w)
+            li = li + 1
+        } else if heading_level(ln) > 0 {
+            let hlvl: i64 = heading_level(ln)
+            let htext: str = str_slice(ln, hlvl + 1, str_len(ln))
+            var h_sgr: str = "\x1b[1;38;2;148;163;184m"
+            if hlvl == 1 {
+                h_sgr = "\x1b[1;4;38;2;45;212;191m"
+            } else if hlvl == 2 {
+                h_sgr = "\x1b[1;38;2;52;211;153m"
+            } else if hlvl == 3 {
+                h_sgr = "\x1b[1;38;2;230;242;236m"
+            }
+            let rendered: str = apply_base_sgr(render_md_inline(htext), h_sgr)
+            let wrapped: str = wrap_ansi(rendered, max_w)
             let wlines: [str] = str_split(wrapped, "\n")
             for wl in wlines {
                 if str_len(pretty) > 0 { pretty = pretty + "\n" }
-                pretty = pretty + "  " + render_md_inline(wl)
+                pretty = pretty + "  " + wl
             }
+            li = li + 1
+        } else {
+            let rendered: str = render_md_inline(ln)
+            let wrapped: str = wrap_ansi(rendered, max_w)
+            let wlines: [str] = str_split(wrapped, "\n")
+            for wl in wlines {
+                if str_len(pretty) > 0 { pretty = pretty + "\n" }
+                pretty = pretty + "  " + wl
+            }
+            li = li + 1
         }
     }
     return pretty
