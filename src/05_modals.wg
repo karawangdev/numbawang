@@ -299,15 +299,29 @@ fn confirm_exit_modal() -> i64 {
     var mpad: i64 = (cols - mw) / 2
     if mpad < 2 { mpad = 2 }
     let mp: str = "\x1b[" + i64_to_str(mpad + 1) + "G"
-    var r: i64 = (rows / 2) - 2
-    if r < 3 { r = 3 }
+    var r: i64 = (rows - 5) / 2
+    if r < 2 { r = 2 }
     var frame: str = "\x1b[?2026h" + dim_backdrop_frame(cols, rows) + "\x1b[?25l\x1b[?1000l\x1b[?1006l"
-    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;38;30;14m" + str_repeat(" ", mw - 1) + "\x1b[0m"
+    let sh_col: i64 = mpad + mw + 1
+    let inner_sp: str = str_repeat(" ", mw - 1)
+    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;38;30;14m" + inner_sp + "\x1b[0m"
     frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;38;30;14m\x1b[1;38;2;251;191;36mExit NumbaWang?\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 1) + ";1H" + mp + "\x1b[48;2;12;20;18m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;12;20;18m" + str_repeat(" ", mw - 1) + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 1) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236mPress Ctrl+C again to exit.\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";1H" + mp + "\x1b[48;2;16;26;23m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;16;26;23m" + str_repeat(" ", mw - 1) + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184mCtrl+C / y exit  ·  Esc / n cancel\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 1) + ";1H" + mp + "\x1b[48;2;12;20;18m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;12;20;18m" + inner_sp + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";1H" + mp + "\x1b[48;2;12;20;18m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;12;20;18m" + inner_sp + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236mPress Ctrl+C again to exit.\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 3) + ";1H" + mp + "\x1b[48;2;12;20;18m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;12;20;18m" + inner_sp + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 4) + ";1H" + mp + "\x1b[48;2;16;26;23m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;16;26;23m" + inner_sp + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 4) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184mCtrl+C / y exit  ·  Esc / n cancel\x1b[0m"
+    if sh_col <= cols {
+        var sr: i64 = r + 1
+        while sr <= r + 4 {
+            frame = frame + "\x1b[" + i64_to_str(sr) + ";" + i64_to_str(sh_col) + "H\x1b[48;2;2;4;3m \x1b[0m"
+            sr = sr + 1
+        }
+    }
+    if r + 5 <= rows {
+        frame = frame + "\x1b[" + i64_to_str(r + 5) + ";" + i64_to_str(mpad + 2) + "H\x1b[48;2;2;4;3m" + str_repeat(" ", mw) + "\x1b[0m"
+    }
     print(frame + "\x1b[?2026l")
     let k: str = read_key()
     print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
@@ -353,15 +367,29 @@ fn confirm_action_modal(label: str) -> i64 {
     if str_len(d_lbl) > mw - 12 {
         d_lbl = str_slice(d_lbl, 0, mw - 13) + "…"
     }
-    var r: i64 = (rows / 2) - 2
-    if r < 3 { r = 3 }
+    var r: i64 = (rows - 5) / 2
+    if r < 2 { r = 2 }
     var frame: str = "\x1b[?2026h" + dim_backdrop_frame(cols, rows) + "\x1b[?25l\x1b[?1000l\x1b[?1006l"
-    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;38;30;14m" + str_repeat(" ", mw - 1) + "\x1b[0m"
+    let sh_col: i64 = mpad + mw + 1
+    let inner_sp: str = str_repeat(" ", mw - 1)
+    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;38;30;14m" + inner_sp + "\x1b[0m"
     frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;38;30;14m\x1b[1;38;2;251;191;36mConfirm Action\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 1) + ";1H" + mp + "\x1b[48;2;12;20;18m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;12;20;18m" + str_repeat(" ", mw - 1) + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 1) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236mAllow " + d_lbl + "?\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";1H" + mp + "\x1b[48;2;16;26;23m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;16;26;23m" + str_repeat(" ", mw - 1) + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184my allow  ·  n / Esc cancel\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 1) + ";1H" + mp + "\x1b[48;2;12;20;18m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;12;20;18m" + inner_sp + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";1H" + mp + "\x1b[48;2;12;20;18m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;12;20;18m" + inner_sp + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236mAllow " + d_lbl + "?\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 3) + ";1H" + mp + "\x1b[48;2;12;20;18m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;12;20;18m" + inner_sp + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 4) + ";1H" + mp + "\x1b[48;2;16;26;23m\x1b[38;2;251;191;36m▌\x1b[0m\x1b[48;2;16;26;23m" + inner_sp + "\x1b[0m"
+    frame = frame + "\x1b[" + i64_to_str(r + 4) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184my allow  ·  n / Esc cancel\x1b[0m"
+    if sh_col <= cols {
+        var sr: i64 = r + 1
+        while sr <= r + 4 {
+            frame = frame + "\x1b[" + i64_to_str(sr) + ";" + i64_to_str(sh_col) + "H\x1b[48;2;2;4;3m \x1b[0m"
+            sr = sr + 1
+        }
+    }
+    if r + 5 <= rows {
+        frame = frame + "\x1b[" + i64_to_str(r + 5) + ";" + i64_to_str(mpad + 2) + "H\x1b[48;2;2;4;3m" + str_repeat(" ", mw) + "\x1b[0m"
+    }
     print(frame + "\x1b[?2026l")
     let k: str = read_key()
     print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
