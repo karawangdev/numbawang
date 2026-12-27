@@ -20,7 +20,7 @@ fn cmd_profiles() -> i64 {
         print("\x1b[0m\x1b[2J\x1b[H")
         print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m")
         print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mProfiles\x1b[0m")
-        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 6) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m")
+        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m")
         r = r + 1
         print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
         r = r + 1
@@ -43,7 +43,12 @@ fn cmd_profiles() -> i64 {
                     print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m" + dot + i64_to_str(i + 1) + ") \x1b[1;38;2;230;242;236m" + name + "\x1b[0m\x1b[48;2;12;20;18m  \x1b[38;2;251;191;36m" + pm + "\x1b[0m")
                     r = r + 1
                     print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-                    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 7) + "H\x1b[48;2;12;20;18m\x1b[38;2;100;116;139m" + pms + "\x1b[0m")
+                    var pms_disp: str = pms
+                    let max_pms: i64 = mw - 10
+                    if str_len(pms_disp) > max_pms && max_pms > 8 {
+                        pms_disp = str_slice(pms_disp, 0, max_pms - 1) + "…"
+                    }
+                    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 7) + "H\x1b[48;2;12;20;18m\x1b[38;2;100;116;139m" + pms_disp + "\x1b[0m")
                     r = r + 1
                 }
                 i = i + 1

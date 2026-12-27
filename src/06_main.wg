@@ -293,9 +293,13 @@ fn cmd_repl(is_resume: i64) -> i64 {
         } else if line == "/profiles" {
             print("\x1b[?1000l\x1b[?1006l")
             cmd_profiles()
-            print("\x1b[0m")
+            print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
             model = get_default_model()
             if str_len(model) == 0 { model = "unconfigured" }
+            if home_mode == 0 {
+                print("\x1b[2;" + i64_to_str(rows - 6) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            }
         } else if line == "/apple" || line == "/login apple" {
             print("\x1b[?1000l\x1b[?1006l")
             cmd_apple_setup()
@@ -348,9 +352,13 @@ fn cmd_repl(is_resume: i64) -> i64 {
         } else if line == "/setup" {
             print("\x1b[?1000l\x1b[?1006l")
             cmd_setup()
-            print("\x1b[0m")
+            print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
             model = get_default_model()
             if str_len(model) == 0 { model = "unconfigured" }
+            if home_mode == 0 {
+                print("\x1b[2;" + i64_to_str(rows - 6) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            }
         } else if line == "/models" {
             print("\x1b[?1000l\x1b[?1006l")
             model = cmd_models_modal(model)
