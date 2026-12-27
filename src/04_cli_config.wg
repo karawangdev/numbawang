@@ -270,7 +270,7 @@ fn modal_status_card(title: str, body: str, hint: str) -> i64 {
     let lines: [str] = str_split(body, "\n")
     var r: i64 = (rows / 2) - (len(lines) / 2) - 2
     if r < 3 { r = 3 }
-    print("\x1b[0m\x1b[2J\x1b[H")
+    print(dim_backdrop_frame(cols, rows))
     print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m")
     print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153m" + title + "\x1b[0m")
     r = r + 1
@@ -306,7 +306,7 @@ fn modal_prompt_line(title: str, body: str, hint: str) -> str {
     let lines: [str] = str_split(body, "\n")
     var r: i64 = (rows / 2) - (len(lines) / 2) - 3
     if r < 3 { r = 3 }
-    print("\x1b[0m\x1b[2J\x1b[H")
+    print(dim_backdrop_frame(cols, rows))
     print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m")
     print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153m" + title + "\x1b[0m")
     print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 10) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mEsc cancel\x1b[0m")
@@ -332,10 +332,10 @@ fn modal_prompt_line(title: str, body: str, hint: str) -> str {
 }
 
 fn cmd_setup() -> i64 {
-    print("\x1b[0m\x1b[2J\x1b[H")
     let cols: i64 = term_width()
     if cols < 40 { cols = 80 }
     let rows: i64 = term_height()
+    print(dim_backdrop_frame(cols, rows))
     var mw: i64 = 58
     if cols - 6 < mw { mw = cols - 6 }
     if mw < 34 { mw = 34 }

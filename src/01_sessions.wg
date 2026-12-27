@@ -80,3 +80,59 @@ fn new_session_id() -> str {
     return sid
 }
 
+fn clip_utf8_plain(s: str, max_chars: i64) -> str {
+    let n: i64 = str_len(s)
+    var i: i64 = 0
+    var c: i64 = 0
+    while i < n && c < max_chars {
+        let b: i64 = str_byte(s, i)
+        if b < 128 { i = i + 1 }
+        else if b >= 240 { i = i + 4 }
+        else if b >= 224 { i = i + 3 }
+        else if b >= 192 { i = i + 2 }
+        else { i = i + 1 }
+        c = c + 1
+    }
+    if i > n { i = n }
+    return str_slice(s, 0, i)
+}
+
+fn dim_backdrop_frame(cols_in: i64, rows_in: i64) -> str {
+    var cols: i64 = cols_in
+    var rows: i64 = rows_in
+    if cols < 40 { cols = 80 }
+    if rows < 10 { rows = 24 }
+    var out: str = "\x1b[0m\x1b[2J\x1b[H\x1b[48;2;5;9;8m"
+    let blank: str = str_repeat(" ", cols)
+    var br: i64 = 1
+    while br <= rows {
+        out = out + "\x1b[" + i64_to_str(br) + ";1H" + blank
+        br = br + 1
+    }
+    let key_p: str = "/tmp/nw_vp.key"
+    let txt_p: str = "/tmp/nw_vp.txt"
+    let sid_pref: str = "v19:" + active_session_id() + ":"
+    if fs_exists(key_p) && fs_exists(txt_p) && str_starts_with(str_trim(fs_read(key_p)), sid_pref) {
+        let raw_vp: str = fs_read(txt_p)
+        if str_len(raw_vp) > 0 {
+            let vlines: [str] = str_split(raw_vp, "\n")
+            var vh: i64 = rows - 4
+            if vh < 4 { vh = 4 }
+            var st: i64 = len(vlines) - vh
+            if st < 0 { st = 0 }
+            var r: i64 = 2
+            var i: i64 = st
+            while i < len(vlines) && r <= rows - 2 {
+                var plain: str = strip_ansi(vlines[i])
+                if str_len(plain) > 0 {
+                    plain = clip_utf8_plain(plain, cols - 4)
+                    out = out + "\x1b[" + i64_to_str(r) + ";1H\x1b[48;2;5;9;8m\x1b[2;38;2;64;82;76m" + plain + "\x1b[0m"
+                }
+                r = r + 1
+                i = i + 1
+            }
+        }
+    }
+    return out + "\x1b[0m"
+}
+
