@@ -152,6 +152,12 @@ fn cmd_repl(is_resume: i64) -> i64 {
             print("\x1b[" + i64_to_str(r_ft) + ";" + i64_to_str(chat_x) + "H\x1b[K" + cp + pills)
             print("\x1b[" + i64_to_str(rows) + ";" + i64_to_str(chat_x) + "H\x1b[K")
         }
+        if home_mode == 0 && skip_chrome == 1 {
+            let cw_clr: i64 = cols - sidebar_w(cols) - 8
+            if cw_clr > 10 {
+                print("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[48;2;20;32;29m" + str_repeat(" ", cw_clr) + "\x1b[0m")
+            }
+        }
         var prompt_s: str = "\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[48;2;20;32;29m\x1b[38;2;230;242;236m"
         if str_len(draft_prefix) > 0 {
             var dshow: str = draft_prefix
