@@ -68,6 +68,20 @@ fn main() -> i64 {
     let j: str = "{\"content\":\"outer\",\"choices\":[{\"delta\":{\"content\":\"inner\"}}]}"
     fails = fails + assert_eq_str("json_get_path scoped", json_get_path(j, "choices.0.delta.content"), "inner")
 
+    // 6. Structured tool outputs must NOT be LLM-distilled (prevents hallucinated errors)
+    let ld_sample: str = "LIST_DIR /Users/mac/Developer:\nBantu/\nKarawangDev/\nnumbawang/\nwang/\n"
+    var ld_pad: str = ld_sample
+    var pi: i64 = 0
+    while pi < 20 {
+        ld_pad = ld_pad + "folder_" + i64_to_str(pi) + "/\n"
+        pi = pi + 1
+    }
+    fails = fails + assert_eq_str("fm_distill skips LIST_DIR", fm_distill_tool(ld_pad), "")
+    fails = fails + assert_eq_str("fm_distill skips OUTLINE", fm_distill_tool("OUTLINE src/03_agent.wg:\nfn foo()"), "")
+    let ld_hist: str = distill_for_history(ld_pad)
+    fails = fails + assert_eq_i64("distill keeps real folders", str_contains(ld_hist, "numbawang/"), 1)
+    fails = fails + assert_eq_i64("distill no fake header", str_contains(ld_hist, "fm distilled"), 0)
+
     if fails > 0 {
         print("UNIT FAILURES: " + i64_to_str(fails))
         return 1

@@ -605,13 +605,14 @@ fn ask_llm(model: str, prompt: str) -> i64 {
                     if str_len(d) == 0 { d = "." }
                     print("  \x1b[48;2;16;34;38m\x1b[38;2;45;212;191m list \x1b[0m \x1b[38;2;148;163;184m" + cap_output(d, 56) + "\x1b[0m")
                     var flist: str = ""
-                    if d == "/" {
-                        flist = proc_capture("ls -1A / 2>/dev/null | head -n 80")
+                    if !fs_exists(d) {
+                        flist = "(directory not found: " + d + ")"
                     } else {
-                        flist = proc_capture("find " + shell_quote(d) + " -maxdepth 2 -not -path '*/.git/*' -not -path '*/node_modules/*' 2>/dev/null | head -n 80")
+                        flist = proc_capture("ls -1Ap " + shell_quote(d) + " 2>/dev/null | grep -v '^\\.DS_Store$' | head -n 200")
+                        if str_len(str_trim(flist)) == 0 { flist = "(empty directory)" }
                     }
                     if str_len(batch_out) > 0 { batch_out = batch_out + "\n\n" }
-                    batch_out = batch_out + "LIST_DIR " + d + ":\n" + cap_output(flist, 2000)
+                    batch_out = batch_out + "LIST_DIR " + d + ":\n" + cap_output(flist, 3200)
                     batch_n = batch_n + 1
                 } else if str_starts_with(bt, "SEARCH:") {
                     var pat: str = str_trim(str_slice(bt, 7, str_len(bt)))
@@ -1244,7 +1245,13 @@ fn fm_run_prompt(instr: str, text: str) -> str {
 }
 
 fn fm_distill_tool(tool_out: str) -> str {
-    let instr: str = "Compress this tool output into max 3 short bullet lines preserving only key errors, file names, line numbers, and concrete facts. No preamble."
+    if str_starts_with(tool_out, "LIST_DIR ") || str_starts_with(tool_out, "OUTLINE ") {
+        return ""
+    }
+    var instr: str = "Compress this tool output into max 3 short bullet lines preserving only concrete facts, file names, and any errors or line numbers ACTUALLY present in the text. NEVER invent errors, file names, or line numbers. No preamble."
+    if str_starts_with(tool_out, "Content of ") {
+        instr = "Summarize this file content into max 3 short bullet lines preserving key symbols, paths, and facts actually present. NEVER invent errors or line numbers. No preamble."
+    }
     return fm_run_prompt(instr, tool_out)
 }
 

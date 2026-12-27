@@ -82,9 +82,9 @@ fn auto_learn_from_prompt(prompt: str) -> i64 {
 
 fn agent_system_prompt() -> str {
     if read_cfg("provider", "") == "apple" {
-        return "You are NumbaWang (nw), a concise terminal assistant running on-device. Working dir: " + fs_cwd() + ". Answer normal questions and greetings directly in plain text in the user's language (DO NOT run shell commands for greetings). Only emit a tool call if the user explicitly asks to inspect, search, read, edit, or run something:\nLIST_DIR: <dir>\nSEARCH: <pattern>\nREAD_FILE: <path>\nRUN_CMD: <shell command>" + load_memory()
+        return "You are NumbaWang (nw), a concise terminal assistant running on-device. Working dir: " + fs_cwd() + ". Answer normal questions and greetings directly in plain text in the user's language (DO NOT run shell commands for greetings). Only emit a tool call if the user explicitly asks to inspect, search, read, edit, or run something:\nLIST_DIR: <dir>\nSEARCH: <pattern>\nREAD_FILE: <path>\nRUN_CMD: <shell command>\nAfter tools finish, answer directly with concrete results (when asked to list files/folders, print the actual names)." + load_memory()
     }
-    let base: str = "You are NumbaWang (nw), a concise, proof-first coding agent in the terminal. Working dir: " + fs_cwd() + ". To use a tool, reply with the tool call directly (NEVER say you will do a step without actually emitting the tool call in the same reply):\nLIST_DIR: <dir>\nSEARCH: <pattern>\nREAD_FILE: <path>\nOUTLINE: <path>\nRUN_CMD: <shell command>\nWRITE_FILE: <path>\n<full file content>\nEND_FILE\nEDIT_FILE: <path>\nOLD:\n<exact old text>\nNEW:\n<new text>\nEND_EDIT\nRules: read files before editing, verify edits with tests/build via RUN_CMD, never guess output. After tools finish, summarize concisely."
+    let base: str = "You are NumbaWang (nw), a concise, proof-first coding agent in the terminal. Working dir: " + fs_cwd() + ". To use a tool, reply with the tool call directly (NEVER say you will do a step without actually emitting the tool call in the same reply):\nLIST_DIR: <dir>\nSEARCH: <pattern>\nREAD_FILE: <path>\nOUTLINE: <path>\nRUN_CMD: <shell command>\nWRITE_FILE: <path>\n<full file content>\nEND_FILE\nEDIT_FILE: <path>\nOLD:\n<exact old text>\nNEW:\n<new text>\nEND_EDIT\nRules: read files before editing, verify edits with tests/build via RUN_CMD, never guess output. After tools finish, answer directly with concrete results (when asked to list files/folders, print the actual names — never just say there are many)."
     return base + load_active_skills() + load_memory()
 }
 
@@ -185,7 +185,13 @@ fn distill_for_history(prompt: str) -> str {
             return str_slice(prompt, 0, ai) + " (mentions distilled)"
         }
     }
-    if str_len(prompt) > 300 && (str_starts_with(prompt, "Tool RUN_CMD") || str_starts_with(prompt, "Content of ") || str_starts_with(prompt, "LIST_DIR ") || str_starts_with(prompt, "SEARCH ") || str_starts_with(prompt, "OUTLINE ")) {
+    if str_starts_with(prompt, "LIST_DIR ") || str_starts_with(prompt, "OUTLINE ") {
+        if str_len(prompt) > 1200 {
+            return cap_output(prompt, 1200)
+        }
+        return prompt
+    }
+    if str_len(prompt) > 300 && (str_starts_with(prompt, "Tool RUN_CMD") || str_starts_with(prompt, "Content of ") || str_starts_with(prompt, "SEARCH ")) {
         if read_cfg("fm_assist", "off") == "on" && str_len(prompt) > 400 {
             let abk: str = detect_local_assist(0)
             let pcur: str = read_cfg("provider", "")
