@@ -741,8 +741,16 @@ fn ask_llm(model: str, prompt: str) -> i64 {
             }
         } else {
             let lr: str = str_lower(str_trim(raw_reply))
-            if nudged < 2 && step < max_steps && (str_ends_with(lr, ":") || str_contains(lr, "berikut prosesnya") || str_contains(lr, "berikut langkah") || str_contains(lr, "akan saya buat") || str_contains(lr, "let me check") || str_contains(lr, "i will now")) {
+            var is_stall: i64 = 0
+            if str_ends_with(lr, ":") || str_contains(lr, "berikut prosesnya") || str_contains(lr, "berikut langkah") || str_contains(lr, "akan saya buat") || str_contains(lr, "let me check") || str_contains(lr, "i will now") {
+                is_stall = 1
+            } else if str_len(lr) < 220 && (str_contains(lr, "saya akan memeriksa") || str_contains(lr, "saya akan cek") || str_contains(lr, "saya akan lihat") || str_contains(lr, "saya akan mencari") || str_contains(lr, "saya akan baca") || str_contains(lr, "saya akan jalankan") || str_contains(lr, "aku akan cek") || str_contains(lr, "aku akan lihat") || str_contains(lr, "aku cek dulu") || str_contains(lr, "tunggu sebentar") || str_contains(lr, "satu momen") || str_contains(lr, "sebentar ya") || str_contains(lr, "mari saya cek") || str_contains(lr, "mari kita cek") || str_contains(lr, "one moment") || str_contains(lr, "i'll check") || str_contains(lr, "i will check") || str_contains(lr, "let me inspect") || str_contains(lr, "let me look") || str_contains(lr, "let me read") || str_contains(lr, "let me run") || str_contains(lr, "let me search")) {
+                is_stall = 1
+            }
+            if nudged < 2 && step < max_steps && is_stall == 1 {
                 nudged = nudged + 1
+                let np_msg: str = "\r\x1b[2K  \x1b[38;2;251;191;36m⋯\x1b[0m \x1b[38;2;100;116;139mwaiting for tool call...\x1b[0m"
+                proc_system("printf '%s' " + shell_quote(np_msg) + " >/dev/tty 2>/dev/null")
                 cur_prompt = "Do not announce a step without acting. Emit the exact tool call (WRITE_FILE:, EDIT_FILE:, READ_FILE:, LIST_DIR:, SEARCH:, or RUN_CMD:) right now."
                 continue
             }
