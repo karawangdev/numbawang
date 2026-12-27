@@ -172,8 +172,9 @@ fn cmd_repl(is_resume: i64) -> i64 {
             draft_prefix = draft_prefix + typed_pre
             var aw: i64 = 64
             if home_mode == 0 {
-                aw = cols - 4
-                if aw > 88 { aw = 88 }
+                let sb_a: i64 = sidebar_w(cols)
+                aw = cols - sb_a - 5
+                if sb_a == 0 { aw = cols - 4 }
             }
             if cols - 6 < aw { aw = cols - 6 }
             if aw < 36 { aw = 36 }
@@ -357,8 +358,9 @@ fn cmd_repl(is_resume: i64) -> i64 {
         if line == "/" {
             var pw: i64 = 64
             if home_mode == 0 {
-                pw = cols - 4
-                if pw > 88 { pw = 88 }
+                let sb_p: i64 = sidebar_w(cols)
+                pw = cols - sb_p - 5
+                if sb_p == 0 { pw = cols - 4 }
             }
             if cols - 6 < pw { pw = cols - 6 }
             if pw < 32 { pw = 32 }
