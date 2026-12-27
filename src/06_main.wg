@@ -8,6 +8,10 @@ fn cmd_repl(is_resume: i64) -> i64 {
         return 0
     }
     let init_rows: i64 = term_height()
+    var last_cols: i64 = term_width()
+    if last_cols < 40 { last_cols = 80 }
+    var last_rows: i64 = init_rows
+    if last_rows < 12 { last_rows = 24 }
     let cached_branch: str = str_trim(proc_capture("git branch --show-current 2>/dev/null"))
     var model: str = get_default_model()
     if str_len(model) == 0 { model = "unconfigured" }
@@ -31,11 +35,21 @@ fn cmd_repl(is_resume: i64) -> i64 {
         replay_session_history(active_session_id(), init_cols, model)
     }
     while running == 1 {
-        let cols: i64 = term_width()
+        var cols: i64 = term_width()
         if cols < 40 { cols = 80 }
-        let rows: i64 = init_rows
-        if rows != init_rows && rows >= 10 && home_mode == 0 {
-            cursor_row = rows - 6
+        var rows: i64 = term_height()
+        if rows < 12 { rows = 24 }
+        if cols != last_cols || rows != last_rows {
+            last_cols = cols
+            last_rows = rows
+            skip_chrome = 0
+            print("\x1b[0m\x1b[2J\x1b[H")
+            if home_mode == 0 {
+                var rc_top_rs: i64 = rows - 6
+                if rc_top_rs < 4 { rc_top_rs = 4 }
+                print("\x1b[2;" + i64_to_str(rc_top_rs) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            }
         }
         if skip_chrome == 0 {
             prov_str = read_cfg("provider", "none")
@@ -94,6 +108,10 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
             }
+            continue
+        }
+        if line == "__RESIZE__" {
+            skip_chrome = 0
             continue
         }
         if line == "__SHIFT_TAB__" {
