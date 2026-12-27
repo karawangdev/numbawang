@@ -348,7 +348,7 @@ fn confirm_action_modal(label: str) -> i64 {
 }
 
 fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
-    let items: str = "/trace|Toggle expand/collapse tool trace\n/apple|Use Apple Foundation Models (on-device)\n/assist|Toggle local fm tool-output filtering\n/refine|Refine prompt with on-device Apple FM\n/copilot|Login GitHub Copilot provider (OAuth)\n/rewind|Undo last file edit/write\n/memory|View/edit learned preferences\n/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|Pick or switch active provider models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
+    let items: str = "/trace|Toggle expand/collapse tool trace\n/icons|Toggle unicode / Nerd Font icons\n/apple|Use Apple Foundation Models (on-device)\n/assist|Toggle local token saver (fm / ollama)\n/refine|Refine prompt with local model\n/copilot|Login GitHub Copilot provider (OAuth)\n/rewind|Undo last file edit/write\n/memory|View/edit learned preferences\n/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|Pick or switch active provider models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/clear|Clear screen\n/quit|Exit NumbaWang"
     let rows_list: [str] = str_split(items, "\n")
     var filt: str = initial_filter
     print("\x1b[?1000l\x1b[?1006l")
@@ -447,27 +447,27 @@ fn format_tool_line_badge(raw_line: str, max_w: i64) -> str {
     var arg: str = ""
     var bg: str = "\x1b[48;2;16;34;38m\x1b[38;2;45;212;191m"
     if str_starts_with(t, "LIST_DIR:") {
-        lbl = " list "
+        lbl = " " + icon_for("list") + " list "
         arg = str_trim(str_slice(t, 9, str_len(t)))
     } else if str_starts_with(t, "SEARCH:") {
-        lbl = " search "
+        lbl = " " + icon_for("search") + " search "
         arg = str_trim(str_slice(t, 7, str_len(t)))
     } else if str_starts_with(t, "OUTLINE:") {
-        lbl = " outline "
+        lbl = " " + icon_for("outline") + " outline "
         arg = str_trim(str_slice(t, 8, str_len(t)))
     } else if str_starts_with(t, "READ_FILE:") {
-        lbl = " read "
+        lbl = " " + icon_for("read") + " read "
         arg = str_trim(str_slice(t, 10, str_len(t)))
     } else if str_starts_with(t, "WRITE_FILE:") {
-        lbl = " write "
+        lbl = " " + icon_for("write") + " write "
         arg = str_trim(str_slice(t, 11, str_len(t)))
         bg = "\x1b[48;2;20;36;31m\x1b[38;2;52;211;153m"
     } else if str_starts_with(t, "EDIT_FILE:") {
-        lbl = " edit "
+        lbl = " " + icon_for("edit") + " edit "
         arg = str_trim(str_slice(t, 10, str_len(t)))
         bg = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m"
     } else if str_starts_with(t, "RUN_CMD:") {
-        lbl = " run "
+        lbl = " " + icon_for("run") + " run "
         arg = str_trim(str_slice(t, 8, str_len(t)))
         bg = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m"
     } else {
@@ -612,7 +612,7 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
     let sf: str = session_file(sid)
     if !fs_exists(sf) { return 0 }
     let trace_open: str = read_cfg("trace", "0")
-    let cache_key: str = "v12:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off)
+    let cache_key: str = "v13:" + sid + ":" + i64_to_str(cols) + ":" + i64_to_str(fs_size(sf)) + ":" + model + ":" + trace_open + ":" + i64_to_str(h_off) + ":" + read_cfg("icons", "unicode")
     var buf: str = ""
     if fs_exists("/tmp/nw_vp.key") && fs_exists("/tmp/nw_vp.txt") && str_trim(fs_read("/tmp/nw_vp.key")) == cache_key {
         buf = fs_read("/tmp/nw_vp.txt")

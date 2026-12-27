@@ -814,10 +814,10 @@ fn format_response_h(content: str, h_off: i64) -> str {
                 in_code = 1
                 code_buf = ""
                 cur_lang = str_trim(str_slice(str_trim(ln), 3, str_len(str_trim(ln))))
-                var hdr: str = " code"
+                var hdr: str = " " + icon_for("code") + " code"
                 if str_len(cur_lang) > 0 { hdr = " " + cur_lang }
-                let copy_lbl: str = "/copy "
-                let hpad: i64 = code_w - str_len(hdr) - str_len(copy_lbl)
+                let copy_lbl: str = icon_for("copy") + " /copy "
+                let hpad: i64 = code_w - vis_len(hdr) - vis_len(copy_lbl)
                 if hpad < 1 { hpad = 1 }
                 if str_len(pretty) > 0 { pretty = pretty + "\n" }
                 pretty = pretty + "  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m" + hdr + str_repeat(" ", hpad) + "\x1b[38;2;148;163;184m" + copy_lbl + "\x1b[0m"

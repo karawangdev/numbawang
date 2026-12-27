@@ -174,7 +174,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
                     let x_eff_start: i64 = x_mode_end + 3
                     let x_eff_end: i64 = x_eff_start + str_len(effort_str) + 1
                     let x_save_start: i64 = x_eff_end + 3
-                    let x_save_end: i64 = x_save_start + str_len(save_str) + 1
+                    let x_save_end: i64 = x_save_start + vis_len(save_str) + 1
                     if ccol >= x_prov_start && ccol <= x_prov_end {
                         cycle_provider()
                         model = get_default_model()
@@ -331,6 +331,17 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport(active_session_id(), cols, rows, model, 0)
             }
+        } else if line == "/icons" {
+            let cur_ic: str = read_cfg("icons", "unicode")
+            var ni: str = "nerd"
+            if cur_ic == "nerd" { ni = "unicode" }
+            set_cfg("icons", ni)
+            save_str = save_pill_label()
+            if home_mode == 0 {
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            }
+            print("  \x1b[38;2;52;211;153m" + icon_for("save") + " icons:\x1b[0m " + ni + " (toggle with /icons)")
         } else if line == "/assist" {
             let cur_a: str = read_cfg("fm_assist", "off")
             var na: str = "on"
@@ -501,7 +512,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             let sf: str = session_file(active_session_id())
             var tok_est: i64 = 0
             if fs_exists(sf) { tok_est = str_len(fs_read(sf)) / 4 }
-            let s_info: str = "provider: " + read_cfg("provider", "none") + "\nmodel:    " + model + "\nmode:     " + read_cfg("mode", "ask") + "\neffort:   " + read_cfg("effort", "medium") + "\nassist:   " + read_cfg("fm_assist", "off") + " (local Apple FM)\nsession:  " + active_session_id() + " (~" + i64_to_str(tok_est) + " tok)\nskills:   " + read_cfg("skills", "krwg-tools") + "\nurl:      " + get_api_url()
+            let s_info: str = "provider: " + read_cfg("provider", "none") + "\nmodel:    " + model + "\nmode:     " + read_cfg("mode", "ask") + "\neffort:   " + read_cfg("effort", "medium") + "\nassist:   " + read_cfg("fm_assist", "off") + " (local Apple FM / Ollama)\nicons:    " + read_cfg("icons", "unicode") + " (/icons to toggle nerd)\nsession:  " + active_session_id() + " (~" + i64_to_str(tok_est) + " tok)\nskills:   " + read_cfg("skills", "krwg-tools") + "\nurl:      " + get_api_url()
             show_info_modal("Status", s_info, "NumbaWang v0.0.5 · pure Wang")
             if home_mode == 0 {
                 print("\x1b[2;" + i64_to_str(rows - 6) + "r")
@@ -517,7 +528,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
         } else if line == "/copy" {
             if fs_exists("/tmp/nw_last_code.txt") {
                 proc_system("pbcopy < /tmp/nw_last_code.txt")
-                print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m copied \x1b[0m \x1b[38;2;148;163;184mlast code block copied to clipboard.\x1b[0m")
+                print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + icon_for("copied") + " copied \x1b[0m \x1b[38;2;148;163;184mlast code block copied to clipboard.\x1b[0m")
             } else {
                 print("  \x1b[38;2;148;163;184m(no code block yet)\x1b[0m")
             }

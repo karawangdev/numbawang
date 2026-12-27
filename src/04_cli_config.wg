@@ -1142,19 +1142,40 @@ fn show_no_local_saver_modal() -> i64 {
     return 0
 }
 
+fn icon_for(kind: str) -> str {
+    let nerd: i64 = 0
+    if read_cfg("icons", "unicode") == "nerd" { nerd = 1 }
+    if kind == "copy" { if nerd == 1 { return "󰆏" } return "⧉" }
+    if kind == "copied" { if nerd == 1 { return "" } return "✓" }
+    if kind == "list" { if nerd == 1 { return "" } return "◫" }
+    if kind == "search" { if nerd == 1 { return "" } return "⌕" }
+    if kind == "outline" { if nerd == 1 { return "" } return "≡" }
+    if kind == "read" { if nerd == 1 { return "󰈙" } return "▤" }
+    if kind == "write" { if nerd == 1 { return "󰈔" } return "+" }
+    if kind == "edit" { if nerd == 1 { return "" } return "✎" }
+    if kind == "run" { if nerd == 1 { return "" } return "$" }
+    if kind == "code" { if nerd == 1 { return "" } return "<>" }
+    if kind == "save" { if nerd == 1 { return "󰓅" } return "✦" }
+    if kind == "off" { if nerd == 1 { return "󰔡" } return "○" }
+    if kind == "apple" { if nerd == 1 { return "" } return "◆" }
+    if kind == "copilot" { if nerd == 1 { return "" } return "◈" }
+    if kind == "ollama" { if nerd == 1 { return "󰚩" } return "◉" }
+    return "•"
+}
+
 fn save_pill_label() -> str {
     if read_cfg("fm_assist", "off") != "on" {
-        return "save:off"
+        return icon_for("off") + " save:off"
     }
     let bk: str = detect_local_assist(0)
-    return "save:" + bk
+    return icon_for("save") + " save:" + bk
 }
 
 fn render_save_pill(lbl: str) -> str {
-    if lbl == "save:off" {
+    if str_contains(lbl, "save:off") {
         return "\x1b[48;2;24;30;36m\x1b[38;2;100;116;139m " + lbl + " \x1b[0m"
     }
-    if lbl == "save:none" {
+    if str_contains(lbl, "save:none") {
         return "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + lbl + " \x1b[0m"
     }
     return "\x1b[48;2;14;40;36m\x1b[38;2;45;212;191m " + lbl + " \x1b[0m"
