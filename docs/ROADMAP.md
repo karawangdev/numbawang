@@ -1,66 +1,39 @@
 # NumbaWang (`nw`) Roadmap
 
 Ultra-light **self-compiling** AI coding agent harness in pure **Wang** (`.wg`).
-Target budget: **`< 60 KB`** stripped binary, instant startup (`< 5 ms`), zero heavy runtimes.
+Current build: **`v0.0.5`** (`~392 KB` stripped ARM64 Mach-O, **100% pure Wang**, zero C shim, zero runtime dependencies).
+Related: [AGENTS.md](../AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [DESIGN.md](DESIGN.md) · [KEYBOARD.md](KEYBOARD.md) · [STANDARDS.md](STANDARDS.md)
 
-## Current Status (`v0.0.5`, `34 KB` stripped, `79.9%` Wang)
-- [x] Interactive TUI/REPL with alternate screen buffer (`CSI ?1049h/l`), centered `#1` Sanggabuana logo, full-width framed input box, and status bar.
-- [x] Ephemeral native tools (`nw tool new <name>`, `nw tool list`) compiled via `wangc build` into `~/.config/numbawang/tools/`.
-- [x] Proof-first runner (`nw prove [cmd]`) printing `NUMBAWANG!` on exit 0.
-- [x] Token-stingy symbol outline (`/outline <file.wg>` via `wangc outline --json`).
-- [x] Basic OpenAI-compatible HTTP client via `curl` (`NW_API_URL`, `NW_API_KEY`, `NW_MODEL`).
-- [x] Single-step tool dispatch (`RUN_CMD:`, `READ_FILE:`) with `[y/N]` safety gate.
+## Shipped in `v0.0.5`
+### Core Harness & Provider Management
+- [x] Persistent config (`~/.config/numbawang/config`) & named profiles (`/profiles`).
+- [x] Interactive `/setup` wizard (Ollama, OpenAI, OpenRouter, Groq, GitHub Copilot OAuth, GitHub Models, Apple FM, Custom URL) with arrow/enter/click selection & fetched model filter.
+- [x] On-device Apple Foundation Models (`/apple`), local token saver (`/assist` → `save:fm` / `save:ollama`), and local prompt refiner (`/refine`).
+- [x] Ephemeral native `.wg` tools (`nw tool new`, `nw tool list`), `nw duel`, `nw update`, and `nw prove` (`★ THAT'S NUMBAWANG!` / `NOT NUMBAWANG`).
 
----
+### Multi-Turn Agent & Sessions
+- [x] Full `messages[]` history persisted in `~/.config/numbawang/sessions/<sid>.jsonl` with `nw resume <id>` & auto-copy on exit.
+- [x] Per-PID session isolation (`~/.config/numbawang/.proc/<pid>`) with dead-PID pruning & hiding dead resume links.
+- [x] 7-tool loop (`LIST_DIR`, `SEARCH`, `READ_FILE`, `OUTLINE`, `WRITE_FILE`, `EDIT_FILE`, `RUN_CMD`) with `wgrep`, `ls -1Ap`, undo snapshots (`/rewind`), inline `ask`-mode confirm, and `ask | auto-edit | yolo` modes (`Shift+Tab`).
+- [x] 3-tier token saver, passive `memory.md` (`<= 600` bytes), lazy-loaded `SKILL.md`, smart `/compact`, `/stats`, `/find`, `/export`.
 
-## Phase 1 — Proper Provider & Model Management (Priority #1)
-Remove hardcoded `gpt-4o-mini` fallback and make switching providers effortless.
-- [x] Persistent config file (`~/.config/numbawang/config`) storing `provider`, `api_url`, `model`, `max_steps`, `safe_mode`.
-- [x] Interactive **`/setup`** wizard (OpenAI, OpenRouter, Groq, Ollama local, Custom URL).
-- [x] Honest unconfigured state: show `unconfigured — run /setup` instead of guessing `gpt-4o-mini`.
-- [x] Auto-detect running local **Ollama** (`http://localhost:11434/api/tags`) and list installed models.
-- [x] **`/models`** command to fetch & list installed models from local Ollama.
+### TUI, Rendering & Interaction
+- [x] Alternate screen buffer (`?1049h/l`), responsive live resize, Sanggabuana palette, full Markdown renderer (`H1–H6`, emphasis, lists, tables, blockquotes, syntax-highlighted code blocks).
+- [x] Real SSE streaming (`curl -sSN`), `Ctrl+C` interrupt saving partial replies, timestamps, usage metadata, day dividers, and floating date pill.
+- [x] Collapsible sessions sidebar (`≡`, `Ctrl+B`, `/sidebar`, active down to `62` cols) with focused `↑`/`↓`+`Enter`, direct click switch, `+` new, and `d` delete.
+- [x] Dimmed chat backdrop (`#050908`) behind every centered modal, column-jump rendering (`\x1b[<col>G`), `Esc`-first closing, unified `↑`/`↓`+`Enter`+click list modals, name-first `/` palette ranking, and guaranteed cursor/mouse restoration.
+- [x] Contextual Numberwang quit quotes (live binary KB), `/rotate`, `/numberwang`, rotating thinking labels, milestone pills, and special-date home badges.
+- [x] Pure-Wang tests (`tests/unit.wg` 38/38, `tests/smoke.sh`, `tests/e2e.wg`).
+- [x] Registered in `karawangdev/krwg-tap`.
 
-## Phase 2 — Real Multi-Turn Conversation & Resumable Sessions
-- [x] Send full `messages[]` array (`system` from `AGENTS.md`, `user`, `assistant`) to the LLM instead of single-shot prompts.
-- [x] Store full structured conversation history in `.numbawang/session.jsonl` (auto-resumed across runs).
-- [ ] **`nw --resume`** / **`/resume`** to continue previous conversations.
-- [x] **`/sessions`** command to inspect saved session message count.
-- [x] **`/compact`** command to trim session to the last 12 messages.
-
-## Phase 3 — Autonomous Multi-Step Agent Loop
-- [ ] Proper tool schema (`read_file`, `write_file`, `edit_file`, `run_cmd`, `search_files`, `compile_wg_tool`).
-- [x] Multi-step `while step < max_steps` loop: LLM calls `RUN_CMD:` / `READ_FILE:` → `nw` executes → feeds output back to LLM → repeats until done.
-- [ ] **Auto-prove loop:** automatically run `nw prove` (`make test`) after file edits; if it fails, feed error output back to the LLM.
-- [ ] Unified diff preview (`+` emerald / `-` coral) before applying `write_file` / `edit_file`.
-- [x] Granular permission modes: `/mode ask | auto-edit | yolo`.
-
-## Phase 4 — Context Engineering & Token Efficiency
-- [ ] Project instruction file (`AGENTS.md` / `.numbawang/rules.md`) auto-loaded into system prompt.
-- [ ] Repo map / outline injection using `wangc outline --json` + file tree summary.
-- [ ] Token usage & estimated cost tracker in the bottom status bar.
-- [ ] `.gitignore`-aware file search so the agent never reads `node_modules` or build artifacts.
-
-## Critical ROI Matrix (Highest Return → Lowest Return)
-
-| Priority | Item | Why it matters (Honest Critique) | Effort |
-| :--- | :--- | :--- | :--- |
-| **P0 (Critical)** | Real multi-turn `messages[]` + JSONL session resume | Without this, `nw` forgets everything after 1 prompt — not a real harness yet. | Medium |
-| **P0 (Critical)** | Autonomous `max_steps` tool loop (`read_file`, `write_file`, `edit_file`, `run_cmd`) | Core value of a harness: read → edit → test → self-heal without human copy-paste. | High |
-| **P1 (High)** | Auto-detect local Ollama & `/models` picker | Zero-cost daily dogfooding with local models, zero manual URL typing. | Low |
-| **P1 (High)** | Auto-load `AGENTS.md` + `wangc outline --json` repo map | Cuts token usage and stops the LLM from hallucinating repo structure. | Low |
-| **P1 (High)** | Auto-prove loop (`make test` after edits) | What makes `NumbaWang` genuinely distinct (*proof-first harness*). | Low |
-| **P2 (Medium)** | Unified diff preview (`+`/`-`) before writes | Builds trust so users actually approve edits instead of blindly hitting `y`. | Medium |
-| **P2 (Medium)** | Permission modes (`ask` / `auto-edit` / `yolo`) | Reduces prompt fatigue during multi-step runs. | Low |
-| **P2 (Medium)** | `/compact` context summarizer | Keeps long sessions cheap and inside small local-LLM context windows. | Medium |
-| **P3 (Low)** | Arrow-key REPL history & line editing | Nice UX comfort, but doesn't unlock new agent capabilities. | Medium |
-| **P3 (Low)** | SSE streaming + spinner animation | Makes waiting feel faster, but non-blocking correctness comes first. | Medium |
-| **P3 (Low)** | Slash-command autocomplete & `SIGWINCH` redraw | Polish for power users once core loop works reliably. | Low |
-| **P4 (Last)** | Register `nw` in `karawangdev/krwg-tap` | Only worth shipping publicly once P0 + P1 are battle-tested. | Low |
-
-## Phase 5 — TUI & REPL Polish (Dogfooding in `wterm`)
-- [ ] Arrow-key (`↑`/`↓`) input history & line editing (cursor left/right, backspace, Home/End).
-- [ ] Streaming token output (`SSE` / `curl -N`) with live spinner animation.
-- [ ] Slash-command autocomplete preview (`/h` → `/help`, `/m` → `/models`).
-- [ ] Proper terminal resize redraw (`SIGWINCH` handling).
-- [x] Register `nw` in `karawangdev/krwg-tap` (`kw install numbawang`).
+## Open Backlog (Next)
+| Priority | Item | Notes |
+|---|---|---|
+| **P1** | Multi-line auto-expanding composer (`1 → 4` rows) | Needs careful resize/scroll-region visual QA. |
+| **P1** | Headless one-shot & stdin pipe (`cat err.log \| nw "jelasin"`) | Currently stubbed; useful for shell pipelines. |
+| **P1** | Auto-prove option after `EDIT_FILE` / `WRITE_FILE` | Optional toggle to run `nw prove` automatically and self-heal on failure. |
+| **P2** | Auto-compact trigger when `ctx %` crosses threshold | Prompt or compact automatically before hitting context ceiling. |
+| **P2** | Sidebar session rename action | Delete & create already work; inline rename still pending. |
+| **P2** | Re-run & expand `tests/e2e.wg` | Fold the 35 live PTY assertions (backdrop, `Esc` mouse restore, sidebar focus, narrow `80×26`) into the repo test suite. |
+| **P3** | Unified diff preview inside inline edit confirm | Show compact `+`/`-` snippet before approving edits in `ask` mode. |
+| **P3** | Resize handling inside `/stats` & `/diff` loops | Match live `last_c`/`last_r` refresh used by `/` and `@` palettes. |

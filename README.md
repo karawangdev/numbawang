@@ -3,7 +3,7 @@
 ```text
     ██  ██     ▄██
   ██████████  ▄████    NumbaWang (nw)
-    ██  ██      ██     ~360 KB of pure Wang — zero Node, zero Python, zero bloat.
+    ██  ██      ██     ~392 KB of pure Wang — zero Node, zero Python, zero bloat.
   ██████████    ██     "That's NumbaWang!"
     ██  ██    ██████
 ```
@@ -20,7 +20,7 @@ Measured locally on **macOS ARM64** (single stripped binary, zero C shim, zero r
 
 | Metric | Value | How Measured |
 | :--- | :--- | :--- |
-| **Binary size** | **`~360 KB`** | `ls -lh ~/.local/bin/nw` |
+| **Binary size** | **`~392 KB`** | `ls -lh ~/.local/bin/nw` |
 | **E2E suite (`tests/e2e.wg`)** | **`6.55 MB` max RSS** | pure Wang (`−61%` vs Python harness) |
 | **Source code** | **100% pure Wang** (`.wg`, 6 modules) | `wangc build --strip` |
 
@@ -33,9 +33,10 @@ Measured locally on **macOS ARM64** (single stripped binary, zero C shim, zero r
 - **Real SSE Token Streaming** — Progressive token-by-token streaming (`curl -sSN`) with `Ctrl+C` interrupt (saves partial text), automatic plain-JSON fallback, structured `tool_calls` JSON adapter, and live `usage` extraction via native `json_get_path()`.
 - **Timestamps, Token Usage & WhatsApp-style Date Pill** — Native `time_now_ts()` / `time_today()` / `time_yesterday()` metadata (zero `date` subshells), inline day dividers (`Hari ini`, `Kemarin`, `25 Des 2026`), and a floating date pill centered at row 2 while scrolling multi-day sessions.
 - **3-Tier Token Saver + Local Apple FM / Ollama** — Clickable `save` footer pill (`save:off`, `save:fm`, `save:ollama`, `save:none`). Instant `0 tok` multi-word reflex → on-device casual chat routing (`0 cloud tok`) → adaptive compact cloud system prompt (`−88%` prompt size).
-- **Instant `/` & `@` Popups** — Press `/` for live-filtering commands (`↑`/`↓` + mouse wheel + `Enter`/`Tab`, auto-clamps on zoom/resize), or `@` (at start / after space) for live-filtering `@file` and `@skill` context attachment.
-- **Collapsible Sessions Sidebar (`≡` / `Ctrl+B` / `/sidebar`)** — Click the top-left `≡` hamburger or press `Ctrl+B` to switch sessions instantly, start a `+` new chat, or auto-hide below `90` cols; each running `nw` instance stays isolated via `.proc/<pid>`.
-- **Dimmed Modal Backdrops & Inline Tool Confirm** — All centered modals (`/setup`, `/profiles`, `/models`, `/sessions`, `/stats`, `/find`, `/diff`, `/memory`, `/skills`, `Ctrl+C` exit confirm, errors) float over your softly dimmed chat history, while tool permissions prompt inline right beneath the tool badge.
+- **Instant `/` & `@` Popups** — Press `/` for live-filtering commands (name matches ranked ahead of descriptions, `↑`/`↓` + mouse wheel + `Enter`/`Tab`, auto-clamps on zoom/resize, restores mouse tracking on exit), or `@` (at start / after space) for live-filtering `@file` and `@skill` context attachment.
+- **Collapsible Sessions Sidebar (`≡` / `Ctrl+B` / `/sidebar`)** — Click the top-left `≡` hamburger or press `Ctrl+B` to open focused (`↑`/`↓`+`Enter`, `n` new, `d` delete, click to switch, `Esc`/`Tab` back to composer). Works down to `62` cols (`20` col narrow, `24` col wide); each running `nw` instance stays isolated via `.proc/<pid>`.
+- **Dimmed Modal Backdrops & Unified `Esc`-First UX** — All centered modals (`/setup`, `/profiles`, `/models`, `/sessions`, `/stats`, `/find`, `/diff`, `/memory`, `/skills`, `Ctrl+C` exit confirm, folder trust, errors) float over softly dimmed chat history with zero left-side artifacts, `↑`/`↓`+`Enter`+click selection, hidden cursor, and instant single-key `Esc` close. Tool permissions prompt inline right beneath the tool badge.
+- **Playful Numberwang Touches (0 tok)** — Contextual quit quotes (live binary KB, saved tokens, late-night check), `/rotate` board-spin animation, `/numberwang` (`/spin`) verdict, `nw prove` quiz badges (`★ THAT'S NUMBAWANG!` / `NOT NUMBAWANG`), rotating thinking labels, milestone pills, and special-date home badges.
 - **Opt-in Icon Layer (`/icons`)** — Zero-bloat `unicode` (default) or `nerd` icon mode for code copy badges, tool badges, and the `save` pill.
 - **Pure-Wang E2E Test Suite (`tests/e2e.wg`)** — Automated PTY tests verifying modals, paste collapse, session replay, and hygiene guards (`0` `python3` calls, `0` raw linear prompts).
 - **Passive Auto-Learning Memory & `SKILL.md`** — Captures preference rules into `~/.config/numbawang/memory.md` (≤ 600 bytes) and lazy-loads `SKILL.md` skills (`krwg-tools` pinned at `#1`).
@@ -135,6 +136,8 @@ nw prove [cmd]                        # Proof-first runner (default: make test)
 | `/effort [e]` | Cycle or set `low` / `medium` / `high` |
 | `/compact` | Compact session (AI summary when `save` is on) |
 | `/status` | Open status modal (usage, saved tok, icons, session, URL) |
+| `/rotate` | Rotate the board animation & clear viewport cache (`0 tok`) |
+| `/numberwang` | Spin a random Numberwang verdict (`0 tok`, alias `/spin`) |
 | `/help` | Open commands summary modal |
 | `/quit` | Exit cleanly and copy `nw resume <id>` (double `Ctrl+C` confirm) |
 
@@ -151,10 +154,14 @@ Source is cleanly split into 6 focused `.wg` modules assembled at build time by 
 - `src/05_modals.wg` — Home screen, `/profiles`, `/sessions`, `/skills`, `/memory`, `/palette`, viewport cache
 - `src/06_main.wg` — REPL loop & CLI `main()` (`nw update`, `nw resume`, `nw duel`)
 
-## Design System & Roadmap
+## Documentation & Standards
 
-- UI and modal standards: [docs/DESIGN.md](docs/DESIGN.md)
-- Roadmap & architecture plan: [docs/ROADMAP.md](docs/ROADMAP.md)
+- Agent entry point (read first): [AGENTS.md](AGENTS.md)
+- Architecture, module & state map: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Visual design & colors: [docs/DESIGN.md](docs/DESIGN.md)
+- Keyboard & mouse standards (`Esc`-first): [docs/KEYBOARD.md](docs/KEYBOARD.md)
+- Engineering, backdrop & QA standards: [docs/STANDARDS.md](docs/STANDARDS.md)
+- Roadmap & open backlog: [docs/ROADMAP.md](docs/ROADMAP.md)
 
 ## License
 
