@@ -83,7 +83,7 @@ NumbaWang applies **10 layers** of token discipline to keep costs flat across lo
 ### Build from source (requires `wangc`)
 
 ```bash
-git clone https://github.com/madnaen/numbawang.git
+git clone https://github.com/karawangdev/numbawang.git
 cd numbawang
 make test
 cp -f nw ~/.local/bin/nw

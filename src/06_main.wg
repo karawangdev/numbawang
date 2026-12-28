@@ -1047,7 +1047,7 @@ fn main() {
     }
     if cmd == "update" || cmd == "upgrade" {
         print("Updating NumbaWang (nw)...")
-        let repo: str = env_get("HOME") + "/Developer/numbawang"
+        let repo: str = env_get("HOME") + "/Developer/karawangdev/numbawang"
         let rc: i64 = proc_system("cd '" + repo + "' && git pull && make test && cp -f nw \"$HOME/.local/bin/nw\" && (command -v codesign >/dev/null 2>&1 && codesign --force --sign - \"$HOME/.local/bin/nw\" || true)")
         if rc == 0 {
             print("NUMBAWANG! Updated nw successfully.")
