@@ -707,7 +707,7 @@ fn stream_chat_post(url: str, body: str, api_key: str, model: str, label: str, i
             var st_lbl: str = "thinking"
             if suppress_echo == 1 {
                 st_lbl = "calling tool"
-            } else {
+            } else if read_cfg("fun_mode", "on") != "off" {
                 let s_phase: i64 = (tick / 12) % 4
                 if s_phase == 1 { st_lbl = "checking the board" }
                 else if s_phase == 2 { st_lbl = "consulting Colosson" }

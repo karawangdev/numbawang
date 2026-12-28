@@ -135,7 +135,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             }
             var tgap: i64 = cols - 22 - vis_len(top_r)
             if tgap < 2 { tgap = 2 }
-            print("\x1b[1;1H\x1b[2K\x1b[48;2;10;16;14m  " + ham_col + "≡\x1b[0m\x1b[48;2;10;16;14m  \x1b[1;38;2;45;212;191m#\x1b[38;2;251;191;36m1\x1b[0m\x1b[48;2;10;16;14m \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m\x1b[48;2;10;16;14m" + str_repeat(" ", tgap) + p_dot + "\x1b[48;2;10;16;14m\x1b[38;2;148;163;184m " + top_r + "  \x1b[0m")
+            print(th_recolor("\x1b[1;1H\x1b[2K\x1b[48;2;10;16;14m  " + ham_col + "≡\x1b[0m\x1b[48;2;10;16;14m  \x1b[1;38;2;45;212;191m#\x1b[38;2;251;191;36m1\x1b[0m\x1b[48;2;10;16;14m \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m\x1b[48;2;10;16;14m" + str_repeat(" ", tgap) + p_dot + "\x1b[48;2;10;16;14m\x1b[38;2;148;163;184m " + top_r + "  \x1b[0m"))
             if sb_w > 0 { draw_sidebar(cols, rows) }
 
             var cwidth: i64 = chat_w - 4
@@ -149,19 +149,19 @@ fn cmd_repl(is_resume: i64) -> i64 {
             let r_ft: i64 = rows - 1
             let save_pill: str = render_save_pill(sv_disp)
             let pills: str = "\x1b[48;2;38;30;14m\x1b[38;2;251;191;36m " + p_disp + " \x1b[0m  \x1b[48;2;22;30;38m\x1b[38;2;230;242;236m " + m_disp + " \x1b[0m  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m " + md_disp + " \x1b[0m  \x1b[48;2;24;30;36m\x1b[38;2;148;163;184m " + ef_disp + " \x1b[0m  " + save_pill
-            print("\x1b[" + i64_to_str(r_in - 1) + ";" + i64_to_str(chat_x) + "H\x1b[K" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + bg_fill + "\x1b[0m")
-            print("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(chat_x) + "H\x1b[K" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + bg_fill + "\x1b[0m")
+            print(th_recolor("\x1b[" + i64_to_str(r_in - 1) + ";" + i64_to_str(chat_x) + "H\x1b[K" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + bg_fill + "\x1b[0m"))
+            print(th_recolor("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(chat_x) + "H\x1b[K" + cp + "\x1b[48;2;20;32;29m\x1b[38;2;45;212;191m▌\x1b[48;2;20;32;29m" + bg_fill + "\x1b[0m"))
             print("\x1b[" + i64_to_str(rows - 2) + ";" + i64_to_str(chat_x) + "H\x1b[K")
-            print("\x1b[" + i64_to_str(r_ft) + ";" + i64_to_str(chat_x) + "H\x1b[K" + cp + pills)
+            print(th_recolor("\x1b[" + i64_to_str(r_ft) + ";" + i64_to_str(chat_x) + "H\x1b[K" + cp + pills))
             print("\x1b[" + i64_to_str(rows) + ";" + i64_to_str(chat_x) + "H\x1b[K")
         }
         if home_mode == 0 && skip_chrome == 1 {
             let cw_clr: i64 = cols - sidebar_w(cols) - 8
             if cw_clr > 10 {
-                print("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[48;2;20;32;29m" + str_repeat(" ", cw_clr) + "\x1b[0m")
+                print(th_recolor("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[48;2;20;32;29m" + str_repeat(" ", cw_clr) + "\x1b[0m"))
             }
         }
-        var prompt_s: str = "\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[48;2;20;32;29m\x1b[38;2;230;242;236m"
+        var prompt_s: str = th_recolor("\x1b[" + i64_to_str(r_in) + ";" + i64_to_str(in_col) + "H\x1b[48;2;20;32;29m\x1b[38;2;230;242;236m")
         if str_len(draft_prefix) > 0 {
             var dshow: str = draft_prefix
             var dmax: i64 = cols - 14
@@ -762,6 +762,13 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 print("\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
             }
+        } else if line == "/settings" {
+            cmd_settings_modal()
+            if home_mode == 0 {
+                print("\x1b[2;" + i64_to_str(rows - 6) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            }
+            skip_chrome = 0
         } else if line == "/sidebar" {
             let cur_sb2: str = read_cfg("sidebar", "0")
             var nsb2: str = "1"
@@ -847,7 +854,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             }
             skip_chrome = 0
         } else if line == "/help" || line == "help" {
-            let h_info: str = "/sidebar   Toggle left sessions sidebar (≡ / Ctrl+B)\n/stats     Token usage & savings dashboard\n/find      Search messages & jump to date\n/export    Export active session to Markdown\n/diff      Colored git diff modal (+ rewind)\n/setup     Configure provider (centered wizard)\n/apple     Apple Foundation Models (on-device)\n/copilot   GitHub Copilot OAuth login\n/profiles  Switch / edit / delete profiles\n/models    Pick active model\n/assist    Toggle local fm output distillation\n/refine    Sharpen prompt locally (pbcopy)\n/sessions  Switch / create / delete chats\n/memory    View / add / clear preferences\n/skills    Toggle SKILL.md skills\n/trace     Toggle tool trace details\n/rewind    Undo last file edit (20 deep)"
+            let h_info: str = "/settings  Theme (Sanggabuana/Pakisjaya/Industrial) & toggles\n/sidebar   Toggle left sessions sidebar (≡ / Ctrl+B)\n/stats     Token usage & savings dashboard\n/find      Search messages & jump to date\n/export    Export active session to Markdown\n/diff      Colored git diff modal (+ rewind)\n/setup     Configure provider (centered wizard)\n/apple     Apple Foundation Models (on-device)\n/copilot   GitHub Copilot OAuth login\n/profiles  Switch / edit / delete profiles\n/models    Pick active model\n/assist    Toggle local fm output distillation\n/refine    Sharpen prompt locally (pbcopy)\n/sessions  Switch / create / delete chats\n/memory    View / add / clear preferences\n/skills    Toggle SKILL.md skills\n/trace     Toggle tool trace details\n/rewind    Undo last file edit (20 deep)"
             show_info_modal("Commands", h_info, "Tip: press / anywhere (↑/↓ + Enter) · Ctrl+B sidebar")
             if home_mode == 0 {
                 print("\x1b[2;" + i64_to_str(rows - 6) + "r")
@@ -933,11 +940,11 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 scroll_off = 0
                 replay_session_viewport(active_session_id(), cols, rows, model, 0)
             }
-            if ms_tok_shown == 0 && session_saved_tok() >= 10000 {
+            if read_cfg("fun_mode", "on") != "off" && ms_tok_shown == 0 && session_saved_tok() >= 10000 {
                 ms_tok_shown = 1
                 print("  \x1b[48;2;38;30;14m\x1b[1;38;2;251;191;36m ★ Bonus Round \x1b[0m \x1b[38;2;52;211;153m10k+ tokens saved this session!\x1b[0m")
             }
-            if ms_msg_shown == 0 && fs_exists(session_file(active_session_id())) {
+            if read_cfg("fun_mode", "on") != "off" && ms_msg_shown == 0 && fs_exists(session_file(active_session_id())) {
                 let lc_s: str = str_trim(proc_capture("wc -l < " + shell_quote(session_file(active_session_id())) + " 2>/dev/null"))
                 if str_is_i64(lc_s) && str_to_i64(lc_s) >= 100 {
                     ms_msg_shown = 1
@@ -966,25 +973,27 @@ fn cmd_repl(is_resume: i64) -> i64 {
     let hr_s: str = str_trim(proc_capture("date +%H 2>/dev/null"))
     var hr_now: i64 = 12
     if str_is_i64(hr_s) { hr_now = str_to_i64(hr_s) }
-    var quote: str = "That's NumbaWang! See you on the next round."
-    if has_sess == 0 && elapsed_ms < 15000 {
-        quote = "Quick round! Wangernumb awaits."
-    } else if saved_exit >= 500 {
-        quote = "Colosson approves! ~" + i64_to_str(saved_exit) + " tok saved this session."
-    } else if hr_now >= 0 && hr_now < 5 {
-        quote = "Even Julie and Simon are asleep. Push & rest!"
-    } else {
-        let q_idx: i64 = time_ms() % 10
-        if q_idx == 0 { quote = "Hope we helped you become NumbaWang!" }
-        else if q_idx == 1 { quote = "That's NumbaWang! See you on the next round." }
-        else if q_idx == 2 { quote = "Stay sharp, stay #1 — ship it!" }
-        else if q_idx == 3 { quote = "~" + bin_kb + " KB of pure Wang, signing off." }
-        else if q_idx == 4 { quote = "Let's rotate the board! Catch you next session." }
-        else if q_idx == 5 { quote = "Another round, another #1. Back soon!" }
-        else if q_idx == 6 { quote = "Wait — that's Wangernumb! See you next round." }
-        else if q_idx == 7 { quote = "No, 42 is NOT Numberwang. Try 43." }
-        else if q_idx == 8 { quote = "That's Numberwang — and the tests agree." }
-        else { quote = "Pure Wang, zero bloat. Good game!" }
+    var quote: str = "See you next session."
+    if read_cfg("fun_mode", "on") != "off" {
+        if has_sess == 0 && elapsed_ms < 15000 {
+            quote = "Quick round! Wangernumb awaits."
+        } else if saved_exit >= 500 {
+            quote = "Colosson approves! ~" + i64_to_str(saved_exit) + " tok saved this session."
+        } else if hr_now >= 0 && hr_now < 5 {
+            quote = "Even Julie and Simon are asleep. Push & rest!"
+        } else {
+            let q_idx: i64 = time_ms() % 10
+            if q_idx == 0 { quote = "Hope we helped you become NumbaWang!" }
+            else if q_idx == 1 { quote = "That's NumbaWang! See you on the next round." }
+            else if q_idx == 2 { quote = "Stay sharp, stay #1 — ship it!" }
+            else if q_idx == 3 { quote = "~" + bin_kb + " KB of pure Wang, signing off." }
+            else if q_idx == 4 { quote = "Let's rotate the board! Catch you next session." }
+            else if q_idx == 5 { quote = "Another round, another #1. Back soon!" }
+            else if q_idx == 6 { quote = "Wait — that's Wangernumb! See you next round." }
+            else if q_idx == 7 { quote = "No, 42 is NOT Numberwang. Try 43." }
+            else if q_idx == 8 { quote = "That's Numberwang — and the tests agree." }
+            else { quote = "Pure Wang, zero bloat. Good game!" }
+        }
     }
     print("")
     print("  \x1b[38;2;45;212;191m    ██  ██     ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m  \x1b[38;2;100;116;139mv0.0.5\x1b[0m")

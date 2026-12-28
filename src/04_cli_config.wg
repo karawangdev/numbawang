@@ -390,7 +390,7 @@ fn cmd_setup() -> i64 {
         if vis_len(ft) > mw - 4 { ft = "↑/↓ · Enter · 1-8 · Esc" }
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
         frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m" + ft + "\x1b[0m"
-        print(frame + "\x1b[?2026l")
+        print(th_recolor(frame + "\x1b[?2026l"))
         let k: str = read_key()
         if k == "__ESC__" || k == "__CTRL_C__" || k == "q" || k == "Q" {
             print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
@@ -581,7 +581,7 @@ fn cmd_setup() -> i64 {
             var mft: str = "type to filter/custom · ↑/↓ · Enter select"
             if vis_len(mft) > mmw - 6 { mft = "type filter · ↑/↓ · Enter" }
             fr = fr + "\x1b[" + i64_to_str(rr) + ";" + i64_to_str(mmpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;45;212;191m" + mfilt + "\x1b[38;2;100;116;139m  " + mft + "\x1b[0m"
-            print(fr + "\x1b[?2026l")
+            print(th_recolor(fr + "\x1b[?2026l"))
             let mk_in: str = read_key()
             if mk_in == "__ESC__" || mk_in == "__CTRL_C__" {
                 print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
@@ -844,7 +844,13 @@ fn ask_llm(model: str, prompt: str) -> i64 {
                     fs_write(p, body)
                     if fs_exists(p) {
                         print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m wrote " + p)
-                        cur_prompt = "Tool WRITE_FILE succeeded: " + p + ". Now verify with RUN_CMD if needed."
+                        var ap_note: str = ""
+                        if read_cfg("auto_prove", "off") == "on" && fs_exists("Makefile") {
+                            let ap_rc: i64 = cmd_prove("make test")
+                            if ap_rc == 0 { ap_note = " Auto-prove (make test) passed." }
+                            else { ap_note = " Auto-prove (make test) FAILED (exit " + i64_to_str(ap_rc) + "). Fix the failure." }
+                        }
+                        cur_prompt = "Tool WRITE_FILE succeeded: " + p + "." + ap_note + " Now verify with RUN_CMD if needed."
                     } else {
                         print("  \x1b[48;2;46;20;22m\x1b[38;2;248;113;113m fail \x1b[0m could not write " + p)
                         cur_prompt = "Tool WRITE_FILE failed (permission denied or invalid path): " + p
@@ -884,7 +890,13 @@ fn ask_llm(model: str, prompt: str) -> i64 {
                     let updated: str = str_replace(fs_read(p), old_s, new_s)
                     fs_write(p, updated)
                     print("  \x1b[48;2;20;36;31m\x1b[38;2;52;211;153m ok \x1b[0m edited " + p)
-                    cur_prompt = "Tool EDIT_FILE succeeded: " + p + ". Now verify with RUN_CMD if needed."
+                    var ap_note_e: str = ""
+                    if read_cfg("auto_prove", "off") == "on" && fs_exists("Makefile") {
+                        let ap_rc_e: i64 = cmd_prove("make test")
+                        if ap_rc_e == 0 { ap_note_e = " Auto-prove (make test) passed." }
+                        else { ap_note_e = " Auto-prove (make test) FAILED (exit " + i64_to_str(ap_rc_e) + "). Fix the failure." }
+                    }
+                    cur_prompt = "Tool EDIT_FILE succeeded: " + p + "." + ap_note_e + " Now verify with RUN_CMD if needed."
                 } else {
                     cur_prompt = "Tool EDIT_FILE cancelled by user."
                 }

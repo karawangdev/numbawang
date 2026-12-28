@@ -24,6 +24,12 @@ Dokumen standar lainnya dipisah agar ringkas dan mudah dicari:
 - **Modal header bg:** `#14241F` (`48;2;20;36;31`)
 - **Modal footer bg:** `#101A17` (`48;2;16;26;23`)
 
+### Preset Tema Resmi Karawang (`/settings` → `Theme`)
+Semua palet diambil langsung dari `karawangdev/karawang-theme` via helper `th_recolor()` di `src/01_sessions.wg` (preview instan saat di-toggle):
+- **`sanggabuana` (default · dark):** `#090E0C` bg, `#E4ECE7` fg, `#34D399` emerald, `#2DD4BF` teal, `#E5B567` gold.
+- **`pakisjaya` (light):** `#F7F5EE` bg, `#161B18` fg, `#047857` green, `#0F766E` teal, `#9A4809` amber, composer `#FFFFFF`, scrim `#E6E2D6`.
+- **`industrial` (slate-dark):** `#1E242B` bg, `#DCE3EA` fg, `#E5A952` amber, `#56B6C2` steel cyan, header `#29323C`, scrim `#12161B`.
+
 ## 2. Layout Architecture
 - **Alternate screen buffer:** Masuk dengan `CSI ?1049h`, keluar bersih dengan `CSI ?1049l`.
 - **Responsive terminal sizing:** Refresh `cols` (`TIOCGWINSZ`) dan `rows` (`stty size < /dev/tty`) secara live. `input_chat()` polling resize setiap 100ms dan memicu reflow otomatis tanpa perlu menekan tombol.

@@ -82,6 +82,13 @@ fn main() -> i64 {
     fails = fails + assert_eq_i64("distill keeps real folders", str_contains(ld_hist, "numbawang/"), 1)
     fails = fails + assert_eq_i64("distill no fake header", str_contains(ld_hist, "fm distilled"), 0)
 
+    // 7. Theme helper sanity (valid Karawang palette + safe passthrough)
+    let tn: str = theme_name()
+    var tn_ok: i64 = 0
+    if tn == "sanggabuana" || tn == "pakisjaya" || tn == "industrial" { tn_ok = 1 }
+    fails = fails + assert_eq_i64("theme_name valid palette", tn_ok, 1)
+    fails = fails + assert_eq_str("th_recolor preserves plain text", th_recolor("NumbaWang"), "NumbaWang")
+
     if fails > 0 {
         print("UNIT FAILURES: " + i64_to_str(fails))
         return 1

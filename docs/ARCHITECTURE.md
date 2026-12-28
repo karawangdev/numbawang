@@ -8,7 +8,7 @@ Related: [AGENTS.md](../AGENTS.md) · [DESIGN.md](DESIGN.md) · [KEYBOARD.md](KE
 
 | Module | Responsibility |
 |---|---|
-| `src/01_sessions.wg` | Config/session paths, per-PID `.proc/<pid>` isolation, dead-PID pruning, `clip_utf8_plain()`, `dim_backdrop_frame()` |
+| `src/01_sessions.wg` | Config/session paths, per-PID `.proc/<pid>` isolation, dead-PID pruning, `theme_name()` / `th_recolor()` (Sanggabuana, Pakisjaya, Industrial), `clip_utf8_plain()`, `dim_backdrop_frame()` |
 | `src/02_render.wg` | Inline Markdown, headings, lists, blockquotes, tables, syntax-highlighted code blocks, ANSI-safe word wrap |
 | `src/03_agent.wg` | System prompts, `memory.md` loader, `SKILL.md` lazy loader, 3-tier token saver, `is this numberwang?` reflex, SSE streaming `llm_chat_raw()`, thinking spinner |
 | `src/04_cli_config.wg` | `read_cfg`/`set_cfg`, `cmd_prove`, `cmd_doctor`, `cmd_init`, `cmd_setup` (arrow/enter/click + fetched model filter), `cmd_copilot_login`, `cmd_apple_setup`, `fm_*` local co-processor, 7-tool agent loop, `cmd_rewind`, `cmd_duel` |
@@ -34,7 +34,7 @@ Related: [AGENTS.md](../AGENTS.md) · [DESIGN.md](DESIGN.md) · [KEYBOARD.md](KE
 | `~/.config/numbawang/trusted_dirs` | Remembered trusted project folders |
 | `~/.config/numbawang/memory.md` | Compact auto-learned user preferences (`<= 600` bytes) |
 | `~/.config/numbawang/tools/` | Compiled ephemeral native `.wg` micro-tools |
-| `/tmp/nw_vp.{key,txt,dates,days}` | Viewport render cache keyed by `v19:<sid>:<chat_w>:<size>:<model>:<trace>:<h_off>:<icons>:<today>` |
+| `/tmp/nw_vp.{key,txt,dates,days}` | Viewport render cache keyed by `v20:<sid>:<chat_w>:<size>:<model>:<trace>:<h_off>:<icons>:<theme>:<timestamps>:<today>` |
 | `/tmp/nw_last_code.txt` | Last rendered code block (for `/copy`) |
 | `/tmp/nw_local_assist.cache` | Cached local saver backend (`fm` / `ollama` / `none`) |
 

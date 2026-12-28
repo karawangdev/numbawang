@@ -1,7 +1,7 @@
 # NumbaWang (`nw`) Roadmap
 
 Ultra-light **self-compiling** AI coding agent harness in pure **Wang** (`.wg`).
-Current build: **`v0.0.5`** (`~392 KB` stripped ARM64 Mach-O, **100% pure Wang**, zero C shim, zero runtime dependencies).
+Current build: **`v0.0.5`** (`~408 KB` stripped ARM64 Mach-O, **100% pure Wang**, zero C shim, zero runtime dependencies).
 Related: [AGENTS.md](../AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [DESIGN.md](DESIGN.md) · [KEYBOARD.md](KEYBOARD.md) · [STANDARDS.md](STANDARDS.md)
 
 ## Shipped in `v0.0.5`
@@ -23,7 +23,8 @@ Related: [AGENTS.md](../AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [DES
 - [x] Collapsible sessions sidebar (`≡`, `Ctrl+B`, `/sidebar`, active down to `62` cols) with focused `↑`/`↓`+`Enter`, direct click switch, `+` new, and `d` delete.
 - [x] Dimmed chat backdrop (`#050908`) behind every centered modal, column-jump rendering (`\x1b[<col>G`), `Esc`-first closing, unified `↑`/`↓`+`Enter`+click list modals, name-first `/` palette ranking, and guaranteed cursor/mouse restoration.
 - [x] Contextual Numberwang quit quotes (live binary KB), `/rotate`, `/numberwang`, rotating thinking labels, milestone pills, and special-date home badges.
-- [x] Pure-Wang tests (`tests/unit.wg` 38/38, `tests/smoke.sh`, `tests/e2e.wg`).
+- [x] `/settings` unified modal (3 official Karawang themes: `sanggabuana`, `pakisjaya`, `industrial` with live preview + `mode`, `effort`, `fm_assist`, `icons`, `sidebar`, `trace`, `timestamps`, `auto_prove`, `fun_mode`).
+- [x] Pure-Wang tests (`tests/unit.wg` 40/40, `tests/smoke.sh`, `tests/e2e.wg`).
 - [x] Registered in `karawangdev/krwg-tap`.
 
 ## Open Backlog (Next)
@@ -31,7 +32,6 @@ Related: [AGENTS.md](../AGENTS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [DES
 |---|---|---|
 | **P1** | Multi-line auto-expanding composer (`1 → 4` rows) | Needs careful resize/scroll-region visual QA. |
 | **P1** | Headless one-shot & stdin pipe (`cat err.log \| nw "jelasin"`) | Currently stubbed; useful for shell pipelines. |
-| **P1** | Auto-prove option after `EDIT_FILE` / `WRITE_FILE` | Optional toggle to run `nw prove` automatically and self-heal on failure. |
 | **P2** | Auto-compact trigger when `ctx %` crosses threshold | Prompt or compact automatically before hitting context ceiling. |
 | **P2** | Sidebar session rename action | Delete & create already work; inline rename still pending. |
 | **P2** | Re-run & expand `tests/e2e.wg` | Fold the 35 live PTY assertions (backdrop, `Esc` mouse restore, sidebar focus, narrow `80×26`) into the repo test suite. |

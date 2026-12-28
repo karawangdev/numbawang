@@ -56,6 +56,7 @@ Lihat juga [DESIGN.md](DESIGN.md) (warna & layout) dan [STANDARDS.md](STANDARDS.
 |---|---|---|---|
 | `/` Commands | `↑`/`↓`, Wheel, ketik filter | `Enter` / `Tab` | `Esc` (atau `Backspace` saat kosong) |
 | `@` Context | `↑`/`↓`, Wheel, ketik filter | `Enter` / `Tab` | `Esc` (atau `Backspace` saat kosong) |
+| `/settings` | `↑`/`↓`, `j`/`k` | `Enter` / `Space` / `←` / `→` / klik toggle langsung | `Esc` / `q` |
 | `/setup` (provider) | `↑`/`↓`, `j`/`k`, `1–8`, klik | `Enter` / klik | `Esc` / `q` |
 | `/setup` (model terdeteksi) | `↑`/`↓`, ketik filter/custom, klik | `Enter` / klik | `Esc` |
 | `/profiles` | `↑`/`↓`, `j`/`k`, `1–9`, klik | `Enter` switch, `n` new, `e` edit, `d` del | `Esc` / `q` |
