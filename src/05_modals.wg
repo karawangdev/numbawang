@@ -1,10 +1,31 @@
 fn cmd_profiles() -> i64 {
     let pdir: str = config_dir() + "/profiles"
     fs_mkdir(pdir)
+    var sel: i64 = 0
     var done: i64 = 0
+    print("\x1b[?25l\x1b[?1000h\x1b[?1006h")
     while done == 0 {
         let cur_p: str = read_cfg("provider", "")
         let listing: str = str_trim(proc_capture("ls -1 '" + pdir + "' 2>/dev/null"))
+        let parts_raw: [str] = str_split(listing, "\n")
+        var plist: str = ""
+        var pcnt: i64 = 0
+        if str_len(listing) > 0 {
+            for pr in parts_raw {
+                let pt: str = str_trim(pr)
+                if str_len(pt) > 0 {
+                    if str_len(plist) > 0 { plist = plist + "\n" }
+                    plist = plist + pt
+                    pcnt = pcnt + 1
+                }
+            }
+        }
+        let parts: [str] = str_split(plist, "\n")
+        if pcnt == 0 { sel = 0 }
+        else {
+            if sel < 0 { sel = 0 }
+            if sel >= pcnt { sel = pcnt - 1 }
+        }
         let cols: i64 = term_width()
         if cols < 40 { cols = 80 }
         let rows: i64 = term_height()
@@ -13,130 +34,170 @@ fn cmd_profiles() -> i64 {
         if mw < 34 { mw = 34 }
         var mpad: i64 = (cols - mw) / 2
         if mpad < 2 { mpad = 2 }
-        let mp: str = str_repeat(" ", mpad)
+        let mp: str = "\x1b[" + i64_to_str(mpad + 1) + "G"
         let bg: str = str_repeat(" ", mw)
-        var r: i64 = (rows / 2) - 6
-        if r < 3 { r = 3 }
-        print(dim_backdrop_frame(cols, rows))
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m")
-        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mProfiles\x1b[0m")
-        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m")
+        var max_vis: i64 = 6
+        if rows < 22 { max_vis = 4 }
+        var est_h: i64 = 5 + (pcnt * 2)
+        if pcnt == 0 { est_h = 6 }
+        if est_h > 5 + (max_vis * 2) { est_h = 5 + (max_vis * 2) }
+        var r0: i64 = (rows - est_h) / 2
+        if r0 < 2 { r0 = 2 }
+        var r: i64 = r0
+        var frame: str = "\x1b[?2026h" + dim_backdrop_frame(cols, rows)
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mProfiles\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 10) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mEsc close\x1b[0m"
         r = r + 1
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
         r = r + 1
-        if str_len(listing) == 0 {
-            print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-            print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;148;163;184m(no profiles — press n to add)\x1b[0m")
+        let item_start: i64 = r
+        var scroll_st: i64 = 0
+        if sel >= max_vis { scroll_st = sel - max_vis + 1 }
+        var shown: i64 = 0
+        if pcnt == 0 {
+            frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+            frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;148;163;184m(no profiles — press n to add)\x1b[0m"
             r = r + 1
         } else {
-            let parts: [str] = str_split(listing, "\n")
-            var i: i64 = 0
-            while i < len(parts) && i < 6 {
-                let name: str = str_trim(parts[i])
-                if str_len(name) > 0 {
-                    let pf: str = pdir + "/" + name
-                    let pm: str = read_cfg_file(pf, "model", "-")
-                    let pms: str = read_cfg_file(pf, "models", pm)
-                    var dot: str = "  "
-                    if name == cur_p { dot = "\x1b[38;2;52;211;153m● \x1b[0m\x1b[48;2;12;20;18m" }
-                    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-                    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m" + dot + i64_to_str(i + 1) + ") \x1b[1;38;2;230;242;236m" + name + "\x1b[0m\x1b[48;2;12;20;18m  \x1b[38;2;251;191;36m" + pm + "\x1b[0m")
-                    r = r + 1
-                    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-                    var pms_disp: str = pms
-                    let max_pms: i64 = mw - 10
-                    if str_len(pms_disp) > max_pms && max_pms > 8 {
-                        pms_disp = str_slice(pms_disp, 0, max_pms - 1) + "…"
-                    }
-                    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 7) + "H\x1b[48;2;12;20;18m\x1b[38;2;100;116;139m" + pms_disp + "\x1b[0m")
-                    r = r + 1
+            var i: i64 = scroll_st
+            while i < pcnt && shown < max_vis {
+                let name: str = parts[i]
+                let pf: str = pdir + "/" + name
+                let pm: str = read_cfg_file(pf, "model", "-")
+                let pms: str = read_cfg_file(pf, "models", pm)
+                var rbg: str = "\x1b[48;2;12;20;18m"
+                var marker: str = "  "
+                if i == sel {
+                    rbg = "\x1b[48;2;20;44;36m"
+                    marker = "\x1b[38;2;52;211;153m▸ "
                 }
+                var dot: str = ""
+                if name == cur_p { dot = "\x1b[38;2;52;211;153m● " }
+                var pm_d: str = pm
+                let max_pm: i64 = mw - vis_len(name) - 12
+                if max_pm > 4 && vis_len(pm_d) > max_pm { pm_d = str_slice(pm_d, 0, max_pm - 1) + "…" }
+                frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + rbg + bg + "\x1b[0m"
+                frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 2) + "H" + rbg + marker + dot + "\x1b[1;38;2;230;242;236m" + name + "\x1b[0m" + rbg + "  \x1b[38;2;251;191;36m" + pm_d + "\x1b[0m"
+                r = r + 1
+                var pms_disp: str = pms
+                let max_pms: i64 = mw - 8
+                if vis_len(pms_disp) > max_pms && max_pms > 8 {
+                    pms_disp = str_slice(pms_disp, 0, max_pms - 1) + "…"
+                }
+                frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + rbg + bg + "\x1b[0m"
+                frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 4) + "H" + rbg + "\x1b[38;2;100;116;139m" + pms_disp + "\x1b[0m"
+                r = r + 1
                 i = i + 1
+                shown = shown + 1
             }
         }
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
         r = r + 1
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
-        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m1..9 switch  ·  n new  ·  e <n> edit  ·  d <n> del\x1b[0m")
-        r = r + 1
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-        let act: str = str_trim(input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m❯ \x1b[38;2;230;242;236m"))
-        if str_len(act) == 0 || act == "q" || act == "Q" || act == "__CTRL_C__" {
+        var ft: str = "↑/↓ move · Enter switch · n new · e edit · d del"
+        if vis_len(ft) > mw - 4 { ft = "↑/↓ · Enter · n · e · d · Esc" }
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m" + ft + "\x1b[0m"
+        print(frame + "\x1b[?2026l")
+        let k: str = read_key()
+        var do_switch: i64 = -1
+        var do_edit: i64 = -1
+        var do_del: i64 = -1
+        if k == "__ESC__" || k == "__CTRL_C__" || k == "q" || k == "Q" {
             done = 1
-        } else if act == "n" || act == "N" {
+        } else if k == "__UP__" || k == "k" || k == "K" {
+            if pcnt > 0 { sel = sel - 1; if sel < 0 { sel = pcnt - 1 } }
+        } else if k == "__DOWN__" || k == "j" || k == "J" {
+            if pcnt > 0 { sel = sel + 1; if sel >= pcnt { sel = 0 } }
+        } else if k == "__PGUP__" {
+            if pcnt > 0 { sel = sel - 3; if sel < 0 { sel = 0 } }
+        } else if k == "__PGDN__" {
+            if pcnt > 0 { sel = sel + 3; if sel >= pcnt { sel = pcnt - 1 } }
+        } else if k == "__ENTER__" && pcnt > 0 {
+            do_switch = sel
+        } else if str_len(k) == 1 && str_is_i64(k) && pcnt > 0 {
+            let idx: i64 = str_to_i64(k) - 1
+            if idx >= 0 && idx < pcnt { do_switch = idx }
+        } else if k == "n" || k == "N" {
             cmd_setup()
-        } else if str_is_i64(act) && str_len(listing) > 0 {
-            let parts: [str] = str_split(listing, "\n")
-            let idx: i64 = str_to_i64(act) - 1
-            if idx >= 0 && idx < len(parts) {
-                let target: str = str_trim(parts[idx])
-                let pf: str = pdir + "/" + target
-                let cur_mode: str = read_cfg("mode", "ask")
-                let cur_eff: str = read_cfg("effort", "medium")
-                let cur_assist: str = read_cfg("fm_assist", "off")
-                let new_body: str = "provider=" + read_cfg_file(pf, "provider", target) + "\napi_url=" + read_cfg_file(pf, "api_url", "") + "\nmodel=" + read_cfg_file(pf, "model", "") + "\nmodels=" + read_cfg_file(pf, "models", "") + "\napi_key=" + read_cfg_file(pf, "api_key", "") + "\nmode=" + cur_mode + "\neffort=" + cur_eff + "\nfm_assist=" + cur_assist + "\nmax_steps=10\nsafe_mode=1\n"
-                fs_write(config_path(), new_body)
-                done = 1
-            }
-        } else if (str_starts_with(act, "d ") || (str_starts_with(act, "d") && str_len(act) >= 2 && str_is_i64(str_slice(act, 1, str_len(act))))) && str_len(listing) > 0 {
-            var num: str = str_trim(str_slice(act, 1, str_len(act)))
-            if str_starts_with(act, "d ") { num = str_trim(str_slice(act, 2, str_len(act))) }
-            if str_is_i64(num) {
-                let parts: [str] = str_split(listing, "\n")
-                let idx: i64 = str_to_i64(num) - 1
-                if idx >= 0 && idx < len(parts) {
-                    let target: str = str_trim(parts[idx])
-                    if confirm_action("delete profile `" + target + "`") == 1 {
-                        fs_remove(pdir + "/" + target)
-                    }
+            print("\x1b[?25l\x1b[?1000h\x1b[?1006h")
+        } else if (k == "e" || k == "E") && pcnt > 0 {
+            do_edit = sel
+        } else if (k == "d" || k == "D") && pcnt > 0 {
+            do_del = sel
+        } else if str_starts_with(k, "__CLICK__:") {
+            let cp: [str] = str_split(k, ":")
+            if len(cp) >= 3 && str_is_i64(cp[1]) && str_is_i64(cp[2]) {
+                let cc: i64 = str_to_i64(cp[1])
+                let cr: i64 = str_to_i64(cp[2])
+                if cc >= mpad + 1 && cc <= mpad + mw && cr >= item_start && cr < item_start + (shown * 2) {
+                    let pick: i64 = scroll_st + ((cr - item_start) / 2)
+                    if pick >= 0 && pick < pcnt { do_switch = pick }
+                } else if cc < mpad + 1 || cc > mpad + mw || cr < r0 || cr > r {
+                    done = 1
                 }
             }
-        } else if (str_starts_with(act, "e ") || (str_starts_with(act, "e") && str_len(act) >= 2 && str_is_i64(str_slice(act, 1, str_len(act))))) && str_len(listing) > 0 {
-            var num: str = str_trim(str_slice(act, 1, str_len(act)))
-            if str_starts_with(act, "e ") { num = str_trim(str_slice(act, 2, str_len(act))) }
-            if str_is_i64(num) {
-                let parts: [str] = str_split(listing, "\n")
-                let idx: i64 = str_to_i64(num) - 1
-                if idx >= 0 && idx < len(parts) {
-                    let target: str = str_trim(parts[idx])
-                    let pf: str = pdir + "/" + target
-                    let cur_url: str = read_cfg_file(pf, "api_url", "")
-                    let cur_key: str = read_cfg_file(pf, "api_key", "")
-                    let cur_models: str = read_cfg_file(pf, "models", read_cfg_file(pf, "model", ""))
-                    let in_name: str = modal_prompt_line("Edit Profile · Name", "Current: " + target + "\nLeave blank to keep current name.", "Enter to continue · Ctrl+C to cancel")
-                    if in_name == "__CTRL_C__" { continue }
-                    var new_name: str = target
-                    if str_len(in_name) > 0 { new_name = str_replace(str_lower(in_name), " ", "-") }
-                    let in_url: str = modal_prompt_line("Edit Profile · API URL", "Profile: " + new_name + "\nCurrent: " + cur_url, "Leave blank to keep current URL")
-                    if in_url == "__CTRL_C__" { continue }
+        }
+        if do_switch >= 0 && do_switch < pcnt {
+            let target: str = parts[do_switch]
+            let pf: str = pdir + "/" + target
+            let cur_mode: str = read_cfg("mode", "ask")
+            let cur_eff: str = read_cfg("effort", "medium")
+            let cur_assist: str = read_cfg("fm_assist", "off")
+            let new_body: str = "provider=" + read_cfg_file(pf, "provider", target) + "\napi_url=" + read_cfg_file(pf, "api_url", "") + "\nmodel=" + read_cfg_file(pf, "model", "") + "\nmodels=" + read_cfg_file(pf, "models", "") + "\napi_key=" + read_cfg_file(pf, "api_key", "") + "\nmode=" + cur_mode + "\neffort=" + cur_eff + "\nfm_assist=" + cur_assist + "\nmax_steps=10\nsafe_mode=1\n"
+            fs_write(config_path(), new_body)
+            done = 1
+        } else if do_del >= 0 && do_del < pcnt {
+            let target: str = parts[do_del]
+            if confirm_action("delete profile `" + target + "`") == 1 {
+                fs_remove(pdir + "/" + target)
+            }
+            print("\x1b[?25l\x1b[?1000h\x1b[?1006h")
+        } else if do_edit >= 0 && do_edit < pcnt {
+            let target: str = parts[do_edit]
+            let pf: str = pdir + "/" + target
+            let cur_url: str = read_cfg_file(pf, "api_url", "")
+            let cur_key: str = read_cfg_file(pf, "api_key", "")
+            let cur_models: str = read_cfg_file(pf, "models", read_cfg_file(pf, "model", ""))
+            print("\x1b[?25h\x1b[?1000l\x1b[?1006l")
+            let in_name: str = modal_prompt_line("Edit Profile · Name", "Current: " + target + "\nLeave blank to keep current name.", "Enter to continue · Ctrl+C to cancel")
+            if in_name != "__CTRL_C__" {
+                var new_name: str = target
+                if str_len(in_name) > 0 { new_name = str_replace(str_lower(in_name), " ", "-") }
+                let in_url: str = modal_prompt_line("Edit Profile · API URL", "Profile: " + new_name + "\nCurrent: " + cur_url, "Leave blank to keep current URL")
+                if in_url != "__CTRL_C__" {
                     var new_url: str = cur_url
                     if str_len(in_url) > 0 {
                         let nu: str = normalize_api_url(in_url)
                         if str_len(nu) > 0 { new_url = nu }
                     }
                     let in_key: str = modal_prompt_line("Edit Profile · API Key", "Profile: " + new_name + "\nLeave blank to keep existing key.", "Enter to continue · Ctrl+C to cancel")
-                    if in_key == "__CTRL_C__" { continue }
-                    var new_key: str = cur_key
-                    if str_len(in_key) > 0 { new_key = in_key }
-                    let in_m: str = modal_prompt_line("Edit Profile · Model(s)", "Current: " + cur_models + "\nComma-separated or single model name.", "Leave blank to keep current models")
-                    if in_m == "__CTRL_C__" { continue }
-                    var new_m: str = cur_models
-                    if str_len(in_m) > 0 { new_m = in_m }
-                    var first_m: str = new_m
-                    if str_contains(new_m, ",") {
-                        let mp: [str] = str_split(new_m, ",")
-                        first_m = str_trim(mp[0])
+                    if in_key != "__CTRL_C__" {
+                        var new_key: str = cur_key
+                        if str_len(in_key) > 0 { new_key = in_key }
+                        let in_m: str = modal_prompt_line("Edit Profile · Model(s)", "Current: " + cur_models + "\nComma-separated or single model name.", "Leave blank to keep current models")
+                        if in_m != "__CTRL_C__" {
+                            var new_m: str = cur_models
+                            if str_len(in_m) > 0 { new_m = in_m }
+                            var first_m: str = new_m
+                            if str_contains(new_m, ",") {
+                                let mp_arr: [str] = str_split(new_m, ",")
+                                first_m = str_trim(mp_arr[0])
+                            }
+                            let cur_assist: str = read_cfg("fm_assist", "off")
+                            let nb: str = "provider=" + new_name + "\napi_url=" + new_url + "\nmodel=" + first_m + "\nmodels=" + new_m + "\napi_key=" + new_key + "\nmode=" + read_cfg("mode", "ask") + "\neffort=" + read_cfg("effort", "medium") + "\nfm_assist=" + cur_assist + "\nmax_steps=10\nsafe_mode=1\n"
+                            if new_name != target { fs_remove(pf) }
+                            fs_write(pdir + "/" + new_name, nb)
+                            if target == cur_p { fs_write(config_path(), nb) }
+                            show_info_modal("Profile Updated", "provider: " + new_name + "\nmodel:    " + first_m + "\nmodels:   " + new_m, "Press Enter to return to Profiles")
+                        }
                     }
-                    let cur_assist: str = read_cfg("fm_assist", "off")
-                    let nb: str = "provider=" + new_name + "\napi_url=" + new_url + "\nmodel=" + first_m + "\nmodels=" + new_m + "\napi_key=" + new_key + "\nmode=" + read_cfg("mode", "ask") + "\neffort=" + read_cfg("effort", "medium") + "\nfm_assist=" + cur_assist + "\nmax_steps=10\nsafe_mode=1\n"
-                    if new_name != target { fs_remove(pf) }
-                    fs_write(pdir + "/" + new_name, nb)
-                    if target == cur_p { fs_write(config_path(), nb) }
-                    show_info_modal("Profile Updated", "provider: " + new_name + "\nmodel:    " + first_m + "\nmodels:   " + new_m, "Press Enter to return to Profiles")
                 }
             }
+            print("\x1b[?25l\x1b[?1000h\x1b[?1006h")
         }
     }
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
     return 0
 }
 
@@ -239,11 +300,11 @@ fn show_error_modal(title: str, msg: str, hint: str) -> i64 {
     if mw < 34 { mw = 34 }
     var mpad: i64 = (cols - mw) / 2
     if mpad < 2 { mpad = 2 }
-    let mp: str = str_repeat(" ", mpad)
+    let mp: str = "\x1b[" + i64_to_str(mpad + 1) + "G"
     let bg: str = str_repeat(" ", mw)
     var r: i64 = (rows - 5) / 2
     if r < 3 { r = 3 }
-    print(dim_backdrop_frame(cols, rows) + "\x1b[?25l\x1b[?1000l\x1b[?1006l")
+    print(dim_backdrop_frame(cols, rows) + "\x1b[?25l\x1b[?1000h\x1b[?1006h")
     var d_title: str = title
     if vis_len(d_title) > mw - 14 { d_title = clip_utf8_plain(d_title, mw - 15) + "…" }
     var d_msg: str = msg
@@ -261,7 +322,7 @@ fn show_error_modal(title: str, msg: str, hint: str) -> i64 {
     print("\x1b[" + i64_to_str(r + 4) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;148;163;184m" + d_hint + "\x1b[0m")
     while 1 == 1 {
         let k: str = read_key()
-        if k == "__ENTER__" || k == "__ESC__" || k == "__CTRL_C__" || k == "q" || k == "Q" || k == " " { break }
+        if k == "__ENTER__" || k == "__ESC__" || k == "__CTRL_C__" || k == "q" || k == "Q" || k == " " || str_starts_with(k, "__CLICK__:") { break }
     }
     print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
     return 0
@@ -276,14 +337,14 @@ fn show_info_modal(title: str, lines_csv: str, hint: str) -> i64 {
     if mw < 34 { mw = 34 }
     var mpad: i64 = (cols - mw) / 2
     if mpad < 2 { mpad = 2 }
-    let mp: str = str_repeat(" ", mpad)
+    let mp: str = "\x1b[" + i64_to_str(mpad + 1) + "G"
     let bg: str = str_repeat(" ", mw)
     let blist: [str] = str_split(lines_csv, "\n")
     var bh: i64 = len(blist)
     if bh > 12 { bh = 12 }
     var r: i64 = (rows - (bh + 4)) / 2
     if r < 2 { r = 2 }
-    var frame: str = "\x1b[?2026h" + dim_backdrop_frame(cols, rows) + "\x1b[?25l\x1b[?1000l\x1b[?1006l"
+    var frame: str = "\x1b[?2026h" + dim_backdrop_frame(cols, rows) + "\x1b[?25l\x1b[?1000h\x1b[?1006h"
     var d_title: str = title
     if vis_len(d_title) > mw - 14 { d_title = clip_utf8_plain(d_title, mw - 15) + "…" }
     frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
@@ -310,7 +371,7 @@ fn show_info_modal(title: str, lines_csv: str, hint: str) -> i64 {
     print(frame + "\x1b[?2026l")
     while 1 == 1 {
         let k: str = read_key()
-        if k == "__ENTER__" || k == "__ESC__" || k == "__CTRL_C__" || k == "q" || k == "Q" || k == " " { break }
+        if k == "__ENTER__" || k == "__ESC__" || k == "__CTRL_C__" || k == "q" || k == "Q" || k == " " || str_starts_with(k, "__CLICK__:") { break }
     }
     print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
     return 0
@@ -488,33 +549,41 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
             r = r + 1
             var mi: i64 = 0
             var shown: i64 = 0
-            for entry in rows_list {
-                let ep: [str] = str_split(entry, "|")
-                let name: str = ep[0]
-                let desc: str = ep[1]
-                if str_len(lfilt) == 0 || str_contains(str_lower(name), lfilt) || str_contains(str_lower(desc), lfilt) {
-                    if mi == sel { chosen = name }
-                    if mi >= scroll_st && shown < max_vis {
-                        var row_bg: str = "\x1b[48;2;12;20;18m"
-                        var marker: str = "  "
-                        if mi == sel {
-                            row_bg = "\x1b[48;2;20;44;36m"
-                            marker = "▸ "
+            var pass: i64 = 0
+            while pass < 2 {
+                for entry in rows_list {
+                    let ep: [str] = str_split(entry, "|")
+                    let name: str = ep[0]
+                    let desc: str = ep[1]
+                    let n_hit: i64 = 0
+                    if str_len(lfilt) == 0 || str_contains(str_lower(name), lfilt) { n_hit = 1 }
+                    let d_hit: i64 = 0
+                    if str_len(lfilt) > 0 && n_hit == 0 && str_contains(str_lower(desc), lfilt) { d_hit = 1 }
+                    if (pass == 0 && n_hit == 1) || (pass == 1 && d_hit == 1) {
+                        if mi == sel { chosen = name }
+                        if mi >= scroll_st && shown < max_vis {
+                            var row_bg: str = "\x1b[48;2;12;20;18m"
+                            var marker: str = "  "
+                            if mi == sel {
+                                row_bg = "\x1b[48;2;20;44;36m"
+                                marker = "▸ "
+                            }
+                            var d_show: str = desc
+                            var d_max: i64 = mw - str_len(name) - 9
+                            if d_max < 0 { d_max = 0 }
+                            if str_len(d_show) > d_max {
+                                if d_max >= 2 { d_show = str_slice(d_show, 0, d_max - 1) + "…" }
+                                else { d_show = "" }
+                            }
+                            frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + mp + row_bg + bg + "\x1b[0m"
+                            frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 2) + "H" + row_bg + "\x1b[38;2;52;211;153m" + marker + "\x1b[1;38;2;251;191;36m" + name + "\x1b[0m" + row_bg + "  \x1b[38;2;148;163;184m" + d_show + "\x1b[0m"
+                            r = r + 1
+                            shown = shown + 1
                         }
-                        var d_show: str = desc
-                        var d_max: i64 = mw - str_len(name) - 9
-                        if d_max < 0 { d_max = 0 }
-                        if str_len(d_show) > d_max {
-                            if d_max >= 2 { d_show = str_slice(d_show, 0, d_max - 1) + "…" }
-                            else { d_show = "" }
-                        }
-                        frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + mp + row_bg + bg + "\x1b[0m"
-                        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 2) + "H" + row_bg + "\x1b[38;2;52;211;153m" + marker + "\x1b[1;38;2;251;191;36m" + name + "\x1b[0m" + row_bg + "  \x1b[38;2;148;163;184m" + d_show + "\x1b[0m"
-                        r = r + 1
-                        shown = shown + 1
+                        mi = mi + 1
                     }
-                    mi = mi + 1
                 }
+                pass = pass + 1
             }
             if shown == 0 {
                 frame = frame + "\x1b[" + i64_to_str(r) + ";1H\x1b[2K" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
@@ -543,7 +612,7 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
         }
         let k: str = read_key()
         if k == "__ESC__" || k == "__CTRL_C__" {
-            print("\x1b[0m\x1b[?25h")
+            print("\x1b[0m\x1b[?25h\x1b[?1000h\x1b[?1006h")
             return ""
         }
         if k == "__UP__" {
@@ -559,14 +628,14 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
             if match_count > 0 && sel >= match_count { sel = match_count - 1 }
             dirty = 1
         } else if k == "__ENTER__" || k == "__TAB__" {
-            print("\x1b[0m\x1b[?25h")
+            print("\x1b[0m\x1b[?25h\x1b[?1000h\x1b[?1006h")
             let tf: str = str_trim(filt)
             if str_contains(tf, " ") { return "/" + tf }
             if str_len(chosen) > 0 { return chosen }
             return ""
         } else if k == "__BS__" {
             if str_len(filt) == 0 {
-                print("\x1b[0m\x1b[?25h")
+                print("\x1b[0m\x1b[?25h\x1b[?1000h\x1b[?1006h")
                 return ""
             }
             filt = str_slice(filt, 0, str_len(filt) - 1)
@@ -580,7 +649,7 @@ fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64
             dirty = 1
         }
     }
-    print("\x1b[?25h")
+    print("\x1b[?25h\x1b[?1000h\x1b[?1006h")
     return ""
 }
 
@@ -738,7 +807,7 @@ fn cmd_at_palette(anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
         }
         let k: str = read_key()
         if k == "__ESC__" || k == "__CTRL_C__" {
-            print("\x1b[0m\x1b[?25h")
+            print("\x1b[0m\x1b[?25h\x1b[?1000h\x1b[?1006h")
             return ""
         }
         if k == "__UP__" {
@@ -754,12 +823,12 @@ fn cmd_at_palette(anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
             if match_count > 0 && sel >= match_count { sel = match_count - 1 }
             dirty = 1
         } else if k == "__ENTER__" || k == "__TAB__" {
-            print("\x1b[0m\x1b[?25h")
+            print("\x1b[0m\x1b[?25h\x1b[?1000h\x1b[?1006h")
             if str_len(chosen) > 0 { return chosen }
             return ""
         } else if k == "__BS__" {
             if str_len(filt) == 0 {
-                print("\x1b[0m\x1b[?25h")
+                print("\x1b[0m\x1b[?25h\x1b[?1000h\x1b[?1006h")
                 return ""
             }
             filt = str_slice(filt, 0, str_len(filt) - 1)
@@ -771,6 +840,7 @@ fn cmd_at_palette(anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
             dirty = 1
         }
     }
+    print("\x1b[?25h\x1b[?1000h\x1b[?1006h")
     return ""
 }
 
@@ -913,7 +983,7 @@ fn cmd_stats_modal() -> i64 {
         if mw < 38 { mw = 38 }
         var mpad: i64 = (cols - mw) / 2
         if mpad < 2 { mpad = 2 }
-        let mp: str = str_repeat(" ", mpad)
+        let mp: str = "\x1b[" + i64_to_str(mpad + 1) + "G"
         let bg: str = str_repeat(" ", mw)
         var r: i64 = (rows / 2) - 7
         if r < 2 { r = 2 }
@@ -922,7 +992,7 @@ fn cmd_stats_modal() -> i64 {
         var frame: str = "\x1b[?2026h" + dim_backdrop_frame(cols, rows)
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
         frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mStats · " + scope_lbl + "\x1b[0m"
-        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 10) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mEsc close\x1b[0m"
         r = r + 1
         let l1: str = "turns:    " + i64_to_str(tot_turns) + " replies (" + i64_to_str(t_user) + " prompts)"
         let l2: str = "usage:    ↑" + i64_to_str(tot_in) + " ↓" + i64_to_str(tot_out) + " tok (" + i64_to_str(tot_in + tot_out) + " total)"
@@ -967,7 +1037,7 @@ fn cmd_stats_modal() -> i64 {
             }
         }
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
-        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139ma toggle session/all · q close\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139ma toggle session/all · Esc close\x1b[0m"
         print(frame + "\x1b[?2026l")
         let k: str = read_key()
         if k == "q" || k == "__ESC__" || k == "__CTRL_C__" { break }
@@ -1002,7 +1072,7 @@ fn cmd_find_modal(init_q: str, cols_in: i64, rows_in: i64) -> str {
         if mw < 38 { mw = 38 }
         var mpad: i64 = (cols - mw) / 2
         if mpad < 2 { mpad = 2 }
-        let mp: str = str_repeat(" ", mpad)
+        let mp: str = "\x1b[" + i64_to_str(mpad + 1) + "G"
         let bg: str = str_repeat(" ", mw)
         var max_vis: i64 = 8
         var match_count: i64 = 0
@@ -1196,7 +1266,7 @@ fn cmd_diff_modal() -> i64 {
         if max_s < 0 { max_s = 0 }
         if scroll > max_s { scroll = max_s }
         if scroll < 0 { scroll = 0 }
-        let mp: str = str_repeat(" ", mpad)
+        let mp: str = "\x1b[" + i64_to_str(mpad + 1) + "G"
         let bg: str = str_repeat(" ", mw)
         var r: i64 = (rows - (vh + 2)) / 2
         if r < 2 { r = 2 }
@@ -1204,7 +1274,7 @@ fn cmd_diff_modal() -> i64 {
         let hdr_title: str = "Git Diff · " + mode_lbl
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
         frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153m" + hdr_title + "\x1b[0m"
-        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 10) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mEsc close\x1b[0m"
         r = r + 1
         if mode_lbl == "clean" {
             frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
@@ -1249,8 +1319,8 @@ fn cmd_diff_modal() -> i64 {
                 shown = shown + 1
             }
         }
-        var ft: str = "j/k or ↑/↓ scroll · r rewind last edit · q close"
-        if str_len(ft) > mw - 4 { ft = "j/k scroll · r rewind · q close" }
+        var ft: str = "↑/↓ scroll · r rewind last edit · Esc close"
+        if str_len(ft) > mw - 4 { ft = "↑/↓ scroll · r rewind · Esc" }
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
         frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m" + ft + "\x1b[0m"
         print(frame + "\x1b[?2026l")
@@ -1584,8 +1654,9 @@ fn format_trace_block(trace_n: i64, trace_buf: str, n_list: i64, n_search: i64, 
 }
 
 fn sidebar_w(cols: i64) -> i64 {
-    if read_cfg("sidebar", "0") == "1" && cols >= 90 {
-        return 24
+    if read_cfg("sidebar", "0") == "1" {
+        if cols >= 90 { return 24 }
+        if cols >= 62 { return 20 }
     }
     return 0
 }
@@ -1605,46 +1676,70 @@ fn list_recent_sessions() -> str {
     return out
 }
 
-fn draw_sidebar(cols: i64, rows: i64) -> i64 {
+fn draw_sidebar_sel(cols: i64, rows: i64, sel_idx: i64) -> i64 {
     let sb_w: i64 = sidebar_w(cols)
     if sb_w == 0 { return 0 }
     let active: str = active_session_id()
     let sraw: str = list_recent_sessions()
-    let slist: [str] = str_split(sraw, "\n")
+    let slist_raw: [str] = str_split(sraw, "\n")
+    var slist_clean: str = ""
+    var scnt: i64 = 0
+    for sr in slist_raw {
+        let st: str = str_trim(sr)
+        if str_len(st) > 0 {
+            if str_len(slist_clean) > 0 { slist_clean = slist_clean + "\n" }
+            slist_clean = slist_clean + st
+            scnt = scnt + 1
+        }
+    }
+    let slist: [str] = str_split(slist_clean, "\n")
     let bg: str = "\x1b[48;2;12;20;18m"
     let abg: str = "\x1b[48;2;20;44;36m"
+    let fbg: str = "\x1b[48;2;26;58;47m"
     let brd: str = "\x1b[48;2;12;20;18m\x1b[38;2;30;48;42m│\x1b[0m"
+    var vh: i64 = rows - 5
+    if vh < 1 { vh = 1 }
+    var scroll_st: i64 = 0
+    if sel_idx >= vh { scroll_st = sel_idx - vh + 1 }
     var frame: str = "\x1b[?2026h"
-    // Row 2: header
-    frame = frame + "\x1b[2;1H" + bg + "  \x1b[1;38;2;52;211;153mSessions\x1b[0m" + bg + "          \x1b[1;38;2;45;212;191m+ \x1b[0m" + bg + "  \x1b[0m" + brd
-    // Row 3: divider
+    var hgap: i64 = sb_w - 14
+    if hgap < 1 { hgap = 1 }
+    var hdr_col: str = "\x1b[1;38;2;52;211;153m"
+    if sel_idx >= 0 { hdr_col = "\x1b[1;38;2;251;191;36m" }
+    if sel_idx >= 0 {
+        var r1gap: i64 = cols - 20
+        if r1gap < 1 { r1gap = 1 }
+        frame = frame + "\x1b[1;1H\x1b[2K\x1b[48;2;10;16;14m  \x1b[38;2;52;211;153m≡\x1b[0m\x1b[48;2;10;16;14m  \x1b[1;38;2;45;212;191m#\x1b[38;2;251;191;36m1\x1b[0m\x1b[48;2;10;16;14m \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m\x1b[48;2;10;16;14m" + str_repeat(" ", r1gap) + "\x1b[0m"
+    }
+    frame = frame + "\x1b[2;1H" + bg + "  " + hdr_col + "Sessions\x1b[0m" + bg + str_repeat(" ", hgap) + "\x1b[1;38;2;45;212;191m+ \x1b[0m" + bg + "  \x1b[0m" + brd
     frame = frame + "\x1b[3;1H" + bg + "\x1b[38;2;30;48;42m" + str_repeat("─", sb_w) + "\x1b[0m" + brd
     var r: i64 = 4
-    var si: i64 = 0
+    var si: i64 = scroll_st
+    let max_nm: i64 = sb_w - 5
     while r <= rows - 2 {
-        var sname: str = ""
-        while si < len(slist) {
-            let cand: str = str_trim(slist[si])
-            si = si + 1
-            if str_len(cand) > 0 { sname = cand; break }
-        }
-        if str_len(sname) > 0 {
+        if si < scnt {
+            let sname: str = slist[si]
             var disp: str = sname
-            if str_len(disp) > 19 { disp = str_slice(disp, 0, 18) + "…" }
+            if vis_len(disp) > max_nm && max_nm > 4 { disp = str_slice(disp, 0, max_nm - 1) + "…" }
             var pad_n: i64 = sb_w - 3 - vis_len(disp)
             if pad_n < 0 { pad_n = 0 }
-            if sname == active {
+            if si == sel_idx {
+                frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + fbg + " \x1b[38;2;251;191;36m▸\x1b[1;38;2;230;242;236m " + disp + str_repeat(" ", pad_n) + "\x1b[0m" + brd
+            } else if sname == active {
                 frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + abg + " \x1b[38;2;52;211;153m●\x1b[1;38;2;230;242;236m " + disp + str_repeat(" ", pad_n) + "\x1b[0m" + brd
             } else {
                 frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + bg + "   \x1b[38;2;148;163;184m" + disp + str_repeat(" ", pad_n) + "\x1b[0m" + brd
             }
+            si = si + 1
         } else {
             frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + bg + str_repeat(" ", sb_w) + "\x1b[0m" + brd
         }
         r = r + 1
     }
     if rows - 1 >= 4 {
-        let hint: str = " ≡ hide · + new"
+        var hint: str = " ≡ hide · + new"
+        if sel_idx >= 0 { hint = " ↑/↓ · Enter · d" }
+        if vis_len(hint) > sb_w { hint = clip_utf8_plain(hint, sb_w) }
         var hpad: i64 = sb_w - vis_len(hint)
         if hpad < 0 { hpad = 0 }
         frame = frame + "\x1b[" + i64_to_str(rows - 1) + ";1H" + bg + "\x1b[38;2;100;116;139m" + hint + str_repeat(" ", hpad) + "\x1b[0m" + brd
@@ -1652,6 +1747,118 @@ fn draw_sidebar(cols: i64, rows: i64) -> i64 {
     frame = frame + "\x1b[" + i64_to_str(rows) + ";1H" + bg + str_repeat(" ", sb_w) + "\x1b[0m" + brd
     print(frame + "\x1b[?2026l")
     return sb_w
+}
+
+fn draw_sidebar(cols: i64, rows: i64) -> i64 {
+    return draw_sidebar_sel(cols, rows, -1)
+}
+
+fn sidebar_focus_loop(cols: i64, rows: i64) -> str {
+    let sb_w: i64 = sidebar_w(cols)
+    if sb_w == 0 { return "__UNFOCUS__" }
+    var sel: i64 = 0
+    let cur_act: str = active_session_id()
+    let init_raw: str = str_trim(list_recent_sessions())
+    let init_list: [str] = str_split(init_raw, "\n")
+    var ii: i64 = 0
+    while ii < len(init_list) {
+        if str_trim(init_list[ii]) == cur_act { sel = ii; break }
+        ii = ii + 1
+    }
+    print("\x1b[?25l\x1b[?1000h\x1b[?1006h")
+    while 1 == 1 {
+        let sraw: str = str_trim(list_recent_sessions())
+        var sclean: str = ""
+        var scnt: i64 = 0
+        if str_len(sraw) > 0 {
+            let sparts: [str] = str_split(sraw, "\n")
+            for sp in sparts {
+                let st: str = str_trim(sp)
+                if str_len(st) > 0 {
+                    if str_len(sclean) > 0 { sclean = sclean + "\n" }
+                    sclean = sclean + st
+                    scnt = scnt + 1
+                }
+            }
+        }
+        let slist: [str] = str_split(sclean, "\n")
+        if scnt == 0 { sel = 0 }
+        else {
+            if sel < 0 { sel = 0 }
+            if sel >= scnt { sel = scnt - 1 }
+        }
+        var vh: i64 = rows - 5
+        if vh < 1 { vh = 1 }
+        var scroll_st: i64 = 0
+        if sel >= vh { scroll_st = sel - vh + 1 }
+        draw_sidebar_sel(cols, rows, sel)
+        let k: str = read_key()
+        if k == "__CTRL_B__" {
+            print("\x1b[?25h\x1b[?1000h\x1b[?1006h")
+            return "__CLOSE__"
+        } else if k == "__ESC__" || k == "__TAB__" || k == "q" || k == "Q" || k == "__CTRL_C__" || k == "__RIGHT__" {
+            print("\x1b[?25h\x1b[?1000h\x1b[?1006h")
+            return "__UNFOCUS__"
+        } else if k == "__UP__" || k == "k" || k == "K" {
+            if scnt > 0 { sel = sel - 1; if sel < 0 { sel = scnt - 1 } }
+        } else if k == "__DOWN__" || k == "j" || k == "J" {
+            if scnt > 0 { sel = sel + 1; if sel >= scnt { sel = 0 } }
+        } else if k == "__PGUP__" {
+            if scnt > 0 { sel = sel - 3; if sel < 0 { sel = 0 } }
+        } else if k == "__PGDN__" {
+            if scnt > 0 { sel = sel + 3; if sel >= scnt { sel = scnt - 1 } }
+        } else if k == "__ENTER__" && scnt > 0 {
+            let target: str = slist[sel]
+            print("\x1b[?25h\x1b[?1000h\x1b[?1006h")
+            return "__SWITCH__:" + target
+        } else if k == "n" || k == "N" {
+            print("\x1b[?25h\x1b[?1000h\x1b[?1006h")
+            return "__NEW__"
+        } else if (k == "d" || k == "D") && scnt > 0 {
+            let target: str = slist[sel]
+            if confirm_action("delete session `" + target + "`") == 1 {
+                fs_remove(session_file(target))
+                if target == active_session_id() { new_session_id() }
+            }
+            print("\x1b[?25l\x1b[?1000h\x1b[?1006h")
+            return "__REDRAW__"
+        } else if str_starts_with(k, "__CLICK__:") {
+            let cp: [str] = str_split(k, ":")
+            if len(cp) >= 3 && str_is_i64(cp[1]) && str_is_i64(cp[2]) {
+                let cc: i64 = str_to_i64(cp[1])
+                let cr: i64 = str_to_i64(cp[2])
+                if cr == 1 && cc >= 1 && cc <= 6 {
+                    print("\x1b[?25h\x1b[?1000h\x1b[?1006h")
+                    return "__CLOSE__"
+                }
+                if cr == 2 && cc >= sb_w - 5 && cc <= sb_w {
+                    print("\x1b[?25h\x1b[?1000h\x1b[?1006h")
+                    return "__NEW__"
+                }
+                if cr == rows - 1 && cc <= 10 {
+                    print("\x1b[?25h\x1b[?1000h\x1b[?1006h")
+                    return "__CLOSE__"
+                }
+                if cr == rows - 1 && cc >= 11 && cc <= sb_w {
+                    print("\x1b[?25h\x1b[?1000h\x1b[?1006h")
+                    return "__NEW__"
+                }
+                if cr >= 4 && cr <= rows - 2 && cc >= 1 && cc <= sb_w {
+                    let pick: i64 = scroll_st + (cr - 4)
+                    if pick >= 0 && pick < scnt {
+                        print("\x1b[?25h\x1b[?1000h\x1b[?1006h")
+                        return "__SWITCH__:" + slist[pick]
+                    }
+                }
+                if cc > sb_w {
+                    print("\x1b[?25h\x1b[?1000h\x1b[?1006h")
+                    return "__UNFOCUS__"
+                }
+            }
+        }
+    }
+    print("\x1b[?25h\x1b[?1000h\x1b[?1006h")
+    return "__UNFOCUS__"
 }
 
 fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_off: i64, h_off: i64) -> i64 {
@@ -1885,10 +2092,31 @@ fn replay_session_viewport_h(sid: str, cols: i64, rows: i64, model: str, scroll_
 
 fn cmd_memory_modal() -> i64 {
     let mp_file: str = memory_path()
+    var sel: i64 = 0
     var done: i64 = 0
+    print("\x1b[?25l\x1b[?1000h\x1b[?1006h")
     while done == 0 {
         var raw: str = ""
         if fs_exists(mp_file) { raw = str_trim(fs_read(mp_file)) }
+        var mclean: str = ""
+        var mcnt: i64 = 0
+        if str_len(raw) > 0 {
+            let pr: [str] = str_split(raw, "\n")
+            for p0 in pr {
+                let pt: str = str_trim(p0)
+                if str_len(pt) > 0 {
+                    if str_len(mclean) > 0 { mclean = mclean + "\n" }
+                    mclean = mclean + pt
+                    mcnt = mcnt + 1
+                }
+            }
+        }
+        let parts: [str] = str_split(mclean, "\n")
+        if mcnt == 0 { sel = 0 }
+        else {
+            if sel < 0 { sel = 0 }
+            if sel >= mcnt { sel = mcnt - 1 }
+        }
         let cols: i64 = term_width()
         if cols < 40 { cols = 80 }
         let rows: i64 = term_height()
@@ -1897,58 +2125,92 @@ fn cmd_memory_modal() -> i64 {
         if mw < 34 { mw = 34 }
         var mpad: i64 = (cols - mw) / 2
         if mpad < 2 { mpad = 2 }
-        let mp: str = str_repeat(" ", mpad)
+        let mp: str = "\x1b[" + i64_to_str(mpad + 1) + "G"
         let bg: str = str_repeat(" ", mw)
-        var r: i64 = (rows / 2) - 6
-        if r < 2 { r = 2 }
+        var max_vis: i64 = 8
+        var est_h: i64 = 3 + mcnt
+        if mcnt == 0 { est_h = 4 }
+        if est_h > 3 + max_vis { est_h = 3 + max_vis }
+        var r0: i64 = (rows - est_h) / 2
+        if r0 < 2 { r0 = 2 }
+        var r: i64 = r0
         var frame: str = "\x1b[?2026h" + dim_backdrop_frame(cols, rows)
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
         frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mMemory (auto-learned)\x1b[0m"
-        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 10) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mEsc close\x1b[0m"
         r = r + 1
-        if str_len(raw) == 0 {
+        var scroll_st: i64 = 0
+        if sel >= max_vis { scroll_st = sel - max_vis + 1 }
+        if mcnt == 0 {
             frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
-            frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;148;163;184m(empty — say 'always...' / 'jangan...' or /learn)\x1b[0m"
+            frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;148;163;184m(empty — press n to add or use /learn)\x1b[0m"
             r = r + 1
         } else {
-            let parts: [str] = str_split(raw, "\n")
-            var i: i64 = 0
-            while i < len(parts) && i < 8 {
-                let ln: str = str_trim(parts[i])
-                if str_len(ln) > 0 {
-                    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
-                    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;230;242;236m" + i64_to_str(i + 1) + ") " + cap_output(ln, mw - 8) + "\x1b[0m"
-                    r = r + 1
-                }
+            var i: i64 = scroll_st
+            var shown: i64 = 0
+            while i < mcnt && shown < max_vis {
+                let ln: str = parts[i]
+                var rbg: str = "\x1b[48;2;12;20;18m"
+                var mk: str = "  "
+                if i == sel { rbg = "\x1b[48;2;20;44;36m"; mk = "\x1b[38;2;52;211;153m▸ " }
+                frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + rbg + bg + "\x1b[0m"
+                frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 2) + "H" + rbg + mk + "\x1b[38;2;230;242;236m" + cap_output(ln, mw - 6) + "\x1b[0m"
+                r = r + 1
                 i = i + 1
+                shown = shown + 1
             }
         }
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
-        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139mn add  ·  c clear all  ·  q close\x1b[0m"
-        r = r + 1
-        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m↑/↓ · n add · d del · c clear · Esc close\x1b[0m"
         print(frame + "\x1b[?2026l")
-        let act: str = str_trim(input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m❯ \x1b[38;2;230;242;236m"))
-        print("\x1b[0m")
-        if str_len(act) == 0 || act == "q" || act == "Q" || act == "__CTRL_C__" {
+        let k: str = read_key()
+        if k == "__ESC__" || k == "__CTRL_C__" || k == "q" || k == "Q" {
             done = 1
-        } else if act == "c" || act == "C" {
+        } else if k == "__UP__" || k == "k" || k == "K" {
+            if mcnt > 0 { sel = sel - 1; if sel < 0 { sel = mcnt - 1 } }
+        } else if k == "__DOWN__" || k == "j" || k == "J" {
+            if mcnt > 0 { sel = sel + 1; if sel >= mcnt { sel = 0 } }
+        } else if k == "c" || k == "C" {
             fs_remove(mp_file)
-        } else if act == "n" || act == "N" {
+        } else if (k == "d" || k == "D") && mcnt > 0 {
+            var rebuilt: str = ""
+            var ri: i64 = 0
+            while ri < mcnt {
+                if ri != sel { rebuilt = rebuilt + parts[ri] + "\n" }
+                ri = ri + 1
+            }
+            if str_len(rebuilt) == 0 { fs_remove(mp_file) }
+            else { fs_write(mp_file, rebuilt) }
+        } else if k == "n" || k == "N" {
+            print("\x1b[?25h\x1b[?1000l\x1b[?1006l")
             let nr: str = modal_prompt_line("Memory · Add Rule", "Write a short preference or constraint.\nExample: Always reply concisely in Indonesian.", "Enter to save · Ctrl+C to cancel")
             if str_len(nr) > 0 && nr != "__CTRL_C__" { save_memory_rule(nr) }
+            print("\x1b[?25l\x1b[?1000h\x1b[?1006h")
         }
     }
-    print("\x1b[0m\x1b[2J\x1b[H")
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
     return 0
 }
 
 fn cmd_skills_modal() -> i64 {
     let home: str = env_get("HOME")
-    let scan_cmd: str = "echo krwg-tools; (ls -1 '" + home + "/.config/numbawang/skills' 2>/dev/null; ls -1 '" + home + "/.gemini/skills' 2>/dev/null) | grep -v '^krwg-tools$' | sort -u | head -n 14"
+    let scan_cmd: str = "echo krwg-tools; (ls -1 '" + home + "/.config/numbawang/skills' 2>/dev/null; ls -1 '" + home + "/.gemini/skills' 2>/dev/null) | grep -v '^krwg-tools$' | sort -u | head -n 20"
     let listing: str = str_trim(proc_capture(scan_cmd))
-    let parts: [str] = str_split(listing, "\n")
+    let raw_parts: [str] = str_split(listing, "\n")
+    var sclean: str = ""
+    var scnt: i64 = 0
+    for rp in raw_parts {
+        let rt: str = str_trim(rp)
+        if str_len(rt) > 0 {
+            if str_len(sclean) > 0 { sclean = sclean + "\n" }
+            sclean = sclean + rt
+            scnt = scnt + 1
+        }
+    }
+    let parts: [str] = str_split(sclean, "\n")
+    var sel: i64 = 0
     var done: i64 = 0
+    print("\x1b[?25l\x1b[?1000h\x1b[?1006h")
     while done == 0 {
         let active_csv: str = "," + read_cfg("skills", "krwg-tools") + ","
         let cols: i64 = term_width()
@@ -1959,80 +2221,137 @@ fn cmd_skills_modal() -> i64 {
         if mw < 34 { mw = 34 }
         var mpad: i64 = (cols - mw) / 2
         if mpad < 2 { mpad = 2 }
-        let mp: str = str_repeat(" ", mpad)
+        let mp: str = "\x1b[" + i64_to_str(mpad + 1) + "G"
         let bg: str = str_repeat(" ", mw)
-        var r: i64 = (rows / 2) - 8
-        if r < 2 { r = 2 }
+        var max_vis: i64 = 12
+        if rows - 6 < max_vis { max_vis = rows - 6 }
+        if max_vis < 4 { max_vis = 4 }
+        if sel < 0 { sel = 0 }
+        if scnt > 0 && sel >= scnt { sel = scnt - 1 }
+        var scroll_st: i64 = 0
+        if sel >= max_vis { scroll_st = sel - max_vis + 1 }
+        var vh: i64 = scnt
+        if vh > max_vis { vh = max_vis }
+        var r0: i64 = (rows - (vh + 3)) / 2
+        if r0 < 2 { r0 = 2 }
+        var r: i64 = r0
         var frame: str = "\x1b[?2026h" + dim_backdrop_frame(cols, rows)
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
         frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mSkills (SKILL.md)\x1b[0m"
-        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 10) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mEsc close\x1b[0m"
         r = r + 1
-        var i: i64 = 0
-        while i < len(parts) && i < 15 {
-            let nm: str = str_trim(parts[i])
-            if str_len(nm) > 0 {
-                var dot: str = "  "
-                if str_contains(active_csv, "," + nm + ",") {
-                    dot = "\x1b[38;2;52;211;153m● \x1b[0m\x1b[48;2;12;20;18m"
-                }
-                var tag: str = "built-in"
-                let sp: str = find_skill_path(nm)
-                if str_contains(sp, ".gemini/skills") { tag = "gemini" }
-                else if str_contains(sp, ".config/numbawang") { tag = "local" }
-                else if str_contains(sp, ".numbawang/skills") { tag = "project" }
-                frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
-                frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m" + dot + i64_to_str(i + 1) + ") \x1b[1;38;2;230;242;236m" + nm + "\x1b[0m\x1b[48;2;12;20;18m  \x1b[38;2;100;116;139m" + tag + "\x1b[0m"
-                r = r + 1
+        let item_start: i64 = r
+        var i: i64 = scroll_st
+        var shown: i64 = 0
+        while i < scnt && shown < max_vis {
+            let nm: str = parts[i]
+            var rbg: str = "\x1b[48;2;12;20;18m"
+            var mk: str = "  "
+            if i == sel { rbg = "\x1b[48;2;20;44;36m"; mk = "\x1b[38;2;52;211;153m▸ " }
+            var dot: str = "  "
+            if str_contains(active_csv, "," + nm + ",") {
+                dot = "\x1b[38;2;52;211;153m● "
             }
+            var tag: str = "built-in"
+            let sp: str = find_skill_path(nm)
+            if str_contains(sp, ".gemini/skills") { tag = "gemini" }
+            else if str_contains(sp, ".config/numbawang") { tag = "local" }
+            else if str_contains(sp, ".numbawang/skills") { tag = "project" }
+            var dnm: str = nm
+            if vis_len(dnm) > mw - 16 { dnm = str_slice(dnm, 0, mw - 17) + "…" }
+            frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + rbg + bg + "\x1b[0m"
+            frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 2) + "H" + rbg + mk + dot + "\x1b[1;38;2;230;242;236m" + dnm + "\x1b[0m" + rbg + "  \x1b[38;2;100;116;139m" + tag + "\x1b[0m"
+            r = r + 1
             i = i + 1
+            shown = shown + 1
         }
         frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
-        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m1..15 toggle active  ·  q close\x1b[0m"
-        r = r + 1
-        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m↑/↓ move · Enter/Space toggle · Esc close\x1b[0m"
         print(frame + "\x1b[?2026l")
-        let act: str = str_trim(input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m❯ \x1b[38;2;230;242;236m"))
-        print("\x1b[0m")
-        if str_len(act) == 0 || act == "q" || act == "Q" || act == "__CTRL_C__" {
+        let k: str = read_key()
+        var do_tog: i64 = -1
+        if k == "__ESC__" || k == "__CTRL_C__" || k == "q" || k == "Q" {
             done = 1
-        } else if str_is_i64(act) {
-            let idx: i64 = str_to_i64(act) - 1
-            if idx >= 0 && idx < len(parts) {
-                let target: str = str_trim(parts[idx])
-                var new_list: str = ""
-                let cur_parts: [str] = str_split(read_cfg("skills", "krwg-tools"), ",")
-                var found: i64 = 0
-                for cp in cur_parts {
-                    let cnm: str = str_trim(cp)
-                    if str_len(cnm) == 0 { continue }
-                    if cnm == target {
-                        found = 1
-                    } else {
-                        if str_len(new_list) > 0 { new_list = new_list + "," }
-                        new_list = new_list + cnm
-                    }
+        } else if k == "__UP__" || k == "k" || k == "K" {
+            if scnt > 0 { sel = sel - 1; if sel < 0 { sel = scnt - 1 } }
+        } else if k == "__DOWN__" || k == "j" || k == "J" {
+            if scnt > 0 { sel = sel + 1; if sel >= scnt { sel = 0 } }
+        } else if k == "__PGUP__" {
+            if scnt > 0 { sel = sel - 4; if sel < 0 { sel = 0 } }
+        } else if k == "__PGDN__" {
+            if scnt > 0 { sel = sel + 4; if sel >= scnt { sel = scnt - 1 } }
+        } else if (k == "__ENTER__" || k == " ") && scnt > 0 {
+            do_tog = sel
+        } else if str_len(k) == 1 && str_is_i64(k) {
+            let idx: i64 = str_to_i64(k) - 1
+            if idx >= 0 && idx < scnt { do_tog = idx }
+        } else if str_starts_with(k, "__CLICK__:") {
+            let cp: [str] = str_split(k, ":")
+            if len(cp) >= 3 && str_is_i64(cp[1]) && str_is_i64(cp[2]) {
+                let cc: i64 = str_to_i64(cp[1])
+                let cr: i64 = str_to_i64(cp[2])
+                if cc >= mpad + 1 && cc <= mpad + mw && cr >= item_start && cr < item_start + shown {
+                    sel = scroll_st + (cr - item_start)
+                    do_tog = sel
+                } else if cc < mpad + 1 || cc > mpad + mw || cr < r0 || cr > r {
+                    done = 1
                 }
-                if found == 0 {
-                    if str_len(new_list) > 0 { new_list = new_list + "," }
-                    new_list = new_list + target
-                }
-                set_cfg("skills", new_list)
             }
         }
+        if do_tog >= 0 && do_tog < scnt {
+            let target: str = parts[do_tog]
+            var new_list: str = ""
+            let cur_parts: [str] = str_split(read_cfg("skills", "krwg-tools"), ",")
+            var found: i64 = 0
+            for cp in cur_parts {
+                let cnm: str = str_trim(cp)
+                if str_len(cnm) == 0 { continue }
+                if cnm == target {
+                    found = 1
+                } else {
+                    if str_len(new_list) > 0 { new_list = new_list + "," }
+                    new_list = new_list + cnm
+                }
+            }
+            if found == 0 {
+                if str_len(new_list) > 0 { new_list = new_list + "," }
+                new_list = new_list + target
+            }
+            set_cfg("skills", new_list)
+        }
     }
-    print("\x1b[0m\x1b[2J\x1b[H")
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
     return 0
 }
 
 fn cmd_models_modal(cur_model: str) -> str {
     var done: i64 = 0
     var selected: str = cur_model
+    var filt: str = ""
+    var sel: i64 = 0
+    print("\x1b[?25l\x1b[?1000h\x1b[?1006h")
     while done == 0 {
         let prov: str = read_cfg("provider", "none")
         var mcsv: str = read_cfg("models", cur_model)
         if str_len(str_trim(mcsv)) == 0 { mcsv = cur_model }
-        let parts: [str] = str_split(mcsv, ",")
+        let raw_parts: [str] = str_split(mcsv, ",")
+        let lfilt: str = str_lower(filt)
+        var mclean: str = ""
+        var mcnt: i64 = 0
+        for rp in raw_parts {
+            let rt: str = str_trim(rp)
+            if str_len(rt) > 0 && (str_len(lfilt) == 0 || str_contains(str_lower(rt), lfilt)) {
+                if str_len(mclean) > 0 { mclean = mclean + "\n" }
+                mclean = mclean + rt
+                mcnt = mcnt + 1
+            }
+        }
+        let parts: [str] = str_split(mclean, "\n")
+        if mcnt == 0 { sel = 0 }
+        else {
+            if sel < 0 { sel = 0 }
+            if sel >= mcnt { sel = mcnt - 1 }
+        }
         let cols: i64 = term_width()
         if cols < 40 { cols = 80 }
         let rows: i64 = term_height()
@@ -2041,69 +2360,131 @@ fn cmd_models_modal(cur_model: str) -> str {
         if mw < 34 { mw = 34 }
         var mpad: i64 = (cols - mw) / 2
         if mpad < 2 { mpad = 2 }
-        let mp: str = str_repeat(" ", mpad)
+        let mp: str = "\x1b[" + i64_to_str(mpad + 1) + "G"
         let bg: str = str_repeat(" ", mw)
-        var r: i64 = (rows / 2) - 6
-        if r < 3 { r = 3 }
-        print(dim_backdrop_frame(cols, rows))
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m")
-        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mModels · " + prov + "\x1b[0m")
-        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m")
+        var max_vis: i64 = 9
+        if rows - 6 < max_vis { max_vis = rows - 6 }
+        if max_vis < 3 { max_vis = 3 }
+        var vh: i64 = mcnt
+        if vh == 0 { vh = 1 }
+        if vh > max_vis { vh = max_vis }
+        var r0: i64 = (rows - (vh + 4)) / 2
+        if r0 < 2 { r0 = 2 }
+        var r: i64 = r0
+        var frame: str = "\x1b[?2026h" + dim_backdrop_frame(cols, rows)
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mModels · " + prov + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 10) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mEsc close\x1b[0m"
         r = r + 1
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
         r = r + 1
-        var i: i64 = 0
+        let item_start: i64 = r
+        var scroll_st: i64 = 0
+        if sel >= max_vis { scroll_st = sel - max_vis + 1 }
         var shown: i64 = 0
-        while i < len(parts) && shown < 9 {
-            let mname: str = str_trim(parts[i])
-            if str_len(mname) > 0 {
-                var dot: str = "  "
-                if mname == selected { dot = "\x1b[38;2;52;211;153m● \x1b[0m\x1b[48;2;12;20;18m" }
+        if mcnt == 0 {
+            frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+            frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;251;191;36mEnter to use custom: " + cap_output(filt, mw - 27) + "\x1b[0m"
+            r = r + 1
+        } else {
+            var i: i64 = scroll_st
+            while i < mcnt && shown < max_vis {
+                let mname: str = parts[i]
+                var rbg: str = "\x1b[48;2;12;20;18m"
+                var mk: str = "  "
+                if i == sel { rbg = "\x1b[48;2;20;44;36m"; mk = "\x1b[38;2;52;211;153m▸ " }
+                var dot: str = ""
+                if mname == selected { dot = "\x1b[38;2;52;211;153m● " }
                 var mdisp: str = mname
-                if str_len(mdisp) > mw - 10 { mdisp = str_slice(mdisp, 0, mw - 11) + "…" }
-                print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-                print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m" + dot + i64_to_str(shown + 1) + ") \x1b[1;38;2;230;242;236m" + mdisp + "\x1b[0m")
+                if vis_len(mdisp) > mw - 10 { mdisp = str_slice(mdisp, 0, mw - 11) + "…" }
+                frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + rbg + bg + "\x1b[0m"
+                frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 2) + "H" + rbg + mk + dot + "\x1b[1;38;2;230;242;236m" + mdisp + "\x1b[0m"
                 r = r + 1
+                i = i + 1
                 shown = shown + 1
             }
-            i = i + 1
         }
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
         r = r + 1
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
-        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m1..9 switch  ·  or type model name\x1b[0m")
-        r = r + 1
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-        let act: str = str_trim(input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m❯ \x1b[38;2;230;242;236m"))
-        print("\x1b[0m")
-        if str_len(act) == 0 || act == "q" || act == "Q" || act == "__CTRL_C__" {
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
+        var ft: str = "↑/↓ move · Enter switch · type to filter"
+        if str_len(filt) > 0 { ft = "filter: " + filt + "  (Enter select · Esc close)" }
+        if vis_len(ft) > mw - 6 { ft = clip_utf8_plain(ft, mw - 7) + "…" }
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m" + ft + "\x1b[0m"
+        print(frame + "\x1b[?2026l")
+        let k: str = read_key()
+        var pick_name: str = ""
+        if k == "__ESC__" || k == "__CTRL_C__" {
             done = 1
-        } else if str_is_i64(act) {
-            let idx: i64 = str_to_i64(act) - 1
-            if idx >= 0 && idx < len(parts) {
-                selected = str_trim(parts[idx])
-                set_cfg("model", selected)
-                let pf: str = config_dir() + "/profiles/" + prov
-                if fs_exists(pf) { set_cfg_file(pf, "model", selected) }
-                done = 1
+        } else if k == "__UP__" {
+            if mcnt > 0 { sel = sel - 1; if sel < 0 { sel = mcnt - 1 } }
+        } else if k == "__DOWN__" {
+            if mcnt > 0 { sel = sel + 1; if sel >= mcnt { sel = 0 } }
+        } else if k == "__PGUP__" {
+            if mcnt > 0 { sel = sel - 3; if sel < 0 { sel = 0 } }
+        } else if k == "__PGDN__" {
+            if mcnt > 0 { sel = sel + 3; if sel >= mcnt { sel = mcnt - 1 } }
+        } else if k == "__BS__" {
+            if str_len(filt) > 0 { filt = str_slice(filt, 0, str_len(filt) - 1); sel = 0 }
+        } else if k == "__ENTER__" {
+            if mcnt > 0 { pick_name = parts[sel] }
+            else if str_len(str_trim(filt)) >= 2 { pick_name = str_trim(filt) }
+        } else if str_starts_with(k, "__CLICK__:") {
+            let cp: [str] = str_split(k, ":")
+            if len(cp) >= 3 && str_is_i64(cp[1]) && str_is_i64(cp[2]) {
+                let cc: i64 = str_to_i64(cp[1])
+                let cr: i64 = str_to_i64(cp[2])
+                if cc >= mpad + 1 && cc <= mpad + mw && cr >= item_start && cr < item_start + shown {
+                    let pidx: i64 = scroll_st + (cr - item_start)
+                    if pidx >= 0 && pidx < mcnt { pick_name = parts[pidx] }
+                } else if cc < mpad + 1 || cc > mpad + mw || cr < r0 || cr > r {
+                    done = 1
+                }
             }
-        } else if str_len(act) >= 2 && !str_contains(act, "/") && !str_contains(act, " ") {
-            selected = act
+        } else if str_len(k) == 1 {
+            filt = filt + k
+            sel = 0
+        }
+        if str_len(pick_name) > 0 {
+            selected = pick_name
             set_cfg("model", selected)
+            let pf: str = config_dir() + "/profiles/" + prov
+            if fs_exists(pf) { set_cfg_file(pf, "model", selected) }
             done = 1
         }
     }
-    print("\x1b[0m\x1b[2J\x1b[H")
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
     return selected
 }
 
 fn cmd_sessions_modal() -> i64 {
     let sdir: str = sessions_dir()
     fs_mkdir(sdir)
+    var sel: i64 = 0
     var done: i64 = 0
+    print("\x1b[?25l\x1b[?1000h\x1b[?1006h")
     while done == 0 {
         let cur_s: str = active_session_id()
         let listing: str = str_trim(proc_capture("ls -1t '" + sdir + "'/*.jsonl 2>/dev/null | xargs -I{} basename {} .jsonl"))
+        var sclean: str = ""
+        var scnt: i64 = 0
+        if str_len(listing) > 0 {
+            let rp: [str] = str_split(listing, "\n")
+            for r0s in rp {
+                let rt: str = str_trim(r0s)
+                if str_len(rt) > 0 {
+                    if str_len(sclean) > 0 { sclean = sclean + "\n" }
+                    sclean = sclean + rt
+                    scnt = scnt + 1
+                }
+            }
+        }
+        let parts: [str] = str_split(sclean, "\n")
+        if scnt == 0 { sel = 0 }
+        else {
+            if sel < 0 { sel = 0 }
+            if sel >= scnt { sel = scnt - 1 }
+        }
         let cols: i64 = term_width()
         if cols < 40 { cols = 80 }
         let rows: i64 = term_height()
@@ -2112,74 +2493,106 @@ fn cmd_sessions_modal() -> i64 {
         if mw < 34 { mw = 34 }
         var mpad: i64 = (cols - mw) / 2
         if mpad < 2 { mpad = 2 }
-        let mp: str = str_repeat(" ", mpad)
+        let mp: str = "\x1b[" + i64_to_str(mpad + 1) + "G"
         let bg: str = str_repeat(" ", mw)
-        var r: i64 = (rows / 2) - 6
-        if r < 3 { r = 3 }
-        print(dim_backdrop_frame(cols, rows))
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m")
-        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mSessions\x1b[0m")
-        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 7) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mq close\x1b[0m")
+        var max_vis: i64 = 8
+        if rows - 6 < max_vis { max_vis = rows - 6 }
+        if max_vis < 3 { max_vis = 3 }
+        var vh: i64 = scnt
+        if vh == 0 { vh = 1 }
+        if vh > max_vis { vh = max_vis }
+        var r0: i64 = (rows - (vh + 4)) / 2
+        if r0 < 2 { r0 = 2 }
+        var r: i64 = r0
+        var frame: str = "\x1b[?2026h" + dim_backdrop_frame(cols, rows)
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;20;36;31m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;20;36;31m\x1b[1;38;2;52;211;153mSessions\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + mw - 10) + "H\x1b[48;2;20;36;31m\x1b[38;2;148;163;184mEsc close\x1b[0m"
         r = r + 1
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
         r = r + 1
-        if str_len(listing) == 0 {
-            print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-            print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;148;163;184m(no saved sessions yet)\x1b[0m")
+        let item_start: i64 = r
+        var scroll_st: i64 = 0
+        if sel >= max_vis { scroll_st = sel - max_vis + 1 }
+        var shown: i64 = 0
+        if scnt == 0 {
+            frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+            frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;148;163;184m(no saved sessions yet — press n for new)\x1b[0m"
             r = r + 1
         } else {
-            let parts: [str] = str_split(listing, "\n")
-            var i: i64 = 0
-            while i < len(parts) && i < 8 {
-                let sname: str = str_trim(parts[i])
-                if str_len(sname) > 0 {
-                    let sf: str = session_file(sname)
-                    let cnt: str = str_trim(proc_capture("wc -l < '" + sf + "' 2>/dev/null"))
-                    var dot: str = "  "
-                    if sname == cur_s { dot = "\x1b[38;2;52;211;153m● \x1b[0m\x1b[48;2;12;20;18m" }
-                    print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-                    print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m" + dot + i64_to_str(i + 1) + ") \x1b[1;38;2;230;242;236m" + sname + "\x1b[0m\x1b[48;2;12;20;18m  \x1b[38;2;100;116;139m" + cnt + " msgs\x1b[0m")
-                    r = r + 1
-                }
+            var i: i64 = scroll_st
+            while i < scnt && shown < max_vis {
+                let sname: str = parts[i]
+                let sf: str = session_file(sname)
+                let cnt: str = str_trim(proc_capture("wc -l < '" + sf + "' 2>/dev/null"))
+                var rbg: str = "\x1b[48;2;12;20;18m"
+                var mk: str = "  "
+                if i == sel { rbg = "\x1b[48;2;20;44;36m"; mk = "\x1b[38;2;52;211;153m▸ " }
+                var dot: str = ""
+                if sname == cur_s { dot = "\x1b[38;2;52;211;153m● " }
+                var sdisp: str = sname
+                if vis_len(sdisp) > mw - 18 { sdisp = str_slice(sdisp, 0, mw - 19) + "…" }
+                frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + rbg + bg + "\x1b[0m"
+                frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 2) + "H" + rbg + mk + dot + "\x1b[1;38;2;230;242;236m" + sdisp + "\x1b[0m" + rbg + "  \x1b[38;2;100;116;139m" + cnt + " msgs\x1b[0m"
+                r = r + 1
                 i = i + 1
+                shown = shown + 1
             }
         }
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
         r = r + 1
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m")
-        print("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m1..9 switch  ·  n new  ·  d <n> del\x1b[0m")
-        r = r + 1
-        print("\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m")
-        let act: str = str_trim(input("\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;52;211;153m❯ \x1b[38;2;230;242;236m"))
-        print("\x1b[0m")
-        if str_len(act) == 0 || act == "q" || act == "Q" || act == "__CTRL_C__" {
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m↑/↓ move · Enter switch · n new · d del\x1b[0m"
+        print(frame + "\x1b[?2026l")
+        let k: str = read_key()
+        var do_sw: i64 = -1
+        var do_del: i64 = -1
+        if k == "__ESC__" || k == "__CTRL_C__" || k == "q" || k == "Q" {
             done = 1
-        } else if act == "n" || act == "N" {
+        } else if k == "__UP__" || k == "k" || k == "K" {
+            if scnt > 0 { sel = sel - 1; if sel < 0 { sel = scnt - 1 } }
+        } else if k == "__DOWN__" || k == "j" || k == "J" {
+            if scnt > 0 { sel = sel + 1; if sel >= scnt { sel = 0 } }
+        } else if k == "__PGUP__" {
+            if scnt > 0 { sel = sel - 3; if sel < 0 { sel = 0 } }
+        } else if k == "__PGDN__" {
+            if scnt > 0 { sel = sel + 3; if sel >= scnt { sel = scnt - 1 } }
+        } else if k == "__ENTER__" && scnt > 0 {
+            do_sw = sel
+        } else if str_len(k) == 1 && str_is_i64(k) && scnt > 0 {
+            let idx: i64 = str_to_i64(k) - 1
+            if idx >= 0 && idx < scnt { do_sw = idx }
+        } else if k == "n" || k == "N" {
             new_session_id()
             done = 1
-        } else if str_is_i64(act) && str_len(listing) > 0 {
-            let parts: [str] = str_split(listing, "\n")
-            let idx: i64 = str_to_i64(act) - 1
-            if idx >= 0 && idx < len(parts) {
-                set_active_session(str_trim(parts[idx]))
-                done = 1
-            }
-        } else if (str_starts_with(act, "d ") || (str_starts_with(act, "d") && str_len(act) >= 2 && str_is_i64(str_slice(act, 1, str_len(act))))) && str_len(listing) > 0 {
-            var num: str = str_trim(str_slice(act, 1, str_len(act)))
-            if str_is_i64(num) {
-                let parts: [str] = str_split(listing, "\n")
-                let idx: i64 = str_to_i64(num) - 1
-                if idx >= 0 && idx < len(parts) {
-                    let target: str = str_trim(parts[idx])
-                    if confirm_action("delete session `" + target + "`") == 1 {
-                        fs_remove(session_file(target))
-                        if target == cur_s { new_session_id() }
-                    }
+        } else if (k == "d" || k == "D") && scnt > 0 {
+            do_del = sel
+        } else if str_starts_with(k, "__CLICK__:") {
+            let cp: [str] = str_split(k, ":")
+            if len(cp) >= 3 && str_is_i64(cp[1]) && str_is_i64(cp[2]) {
+                let cc: i64 = str_to_i64(cp[1])
+                let cr: i64 = str_to_i64(cp[2])
+                if cc >= mpad + 1 && cc <= mpad + mw && cr >= item_start && cr < item_start + shown {
+                    let pidx: i64 = scroll_st + (cr - item_start)
+                    if pidx >= 0 && pidx < scnt { do_sw = pidx }
+                } else if cc < mpad + 1 || cc > mpad + mw || cr < r0 || cr > r {
+                    done = 1
                 }
             }
         }
+        if do_sw >= 0 && do_sw < scnt {
+            set_active_session(parts[do_sw])
+            done = 1
+        } else if do_del >= 0 && do_del < scnt {
+            let target: str = parts[do_del]
+            if confirm_action("delete session `" + target + "`") == 1 {
+                fs_remove(session_file(target))
+                if target == cur_s { new_session_id() }
+            }
+            print("\x1b[?25l\x1b[?1000h\x1b[?1006h")
+        }
     }
-    print("\x1b[0m\x1b[2J\x1b[H")
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
     return 0
 }
 
@@ -2195,63 +2608,107 @@ fn confirm_folder_trust_modal() -> i64 {
             if td != "/" && str_starts_with(cwd, td + "/") { return 1 }
         }
     }
-    let cols: i64 = term_width()
-    if cols < 40 { cols = 80 }
-    let rows: i64 = term_height()
-    var mw: i64 = 64
-    if cols - 6 < mw { mw = cols - 6 }
-    if mw < 38 { mw = 38 }
-    var mpad: i64 = (cols - mw) / 2
-    if mpad < 2 { mpad = 2 }
-    let mp: str = str_repeat(" ", mpad)
-    let bg: str = str_repeat(" ", mw)
-    var r: i64 = (rows / 2) - 5
-    if r < 3 { r = 3 }
-    var disp_cwd: str = cwd
-    if str_len(disp_cwd) > mw - 8 {
-        disp_cwd = "..." + str_slice(disp_cwd, str_len(disp_cwd) - (mw - 11), str_len(disp_cwd))
-    }
-    var warn_line: str = "nw can read files here and, with permission, edit/run."
-    if cwd == "/" {
-        warn_line = "Warning: root / is read-only — prefer a project folder."
-    }
-    var frame: str = "\x1b[?2026h" + dim_backdrop_frame(cols, rows) + "\x1b[?1000l\x1b[?1006l"
-    frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;38;30;14m" + bg + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;38;30;14m\x1b[1;38;2;251;191;36mConfirm folder trust\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 1) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";1H" + mp + "\x1b[48;2;18;30;27m" + bg + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 2) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;18;30;27m\x1b[1;38;2;45;212;191m" + disp_cwd + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 3) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 4) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 4) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;148;163;184m" + warn_line + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 5) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 6) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 6) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[1;38;2;52;211;153m1)\x1b[0m\x1b[48;2;12;20;18m \x1b[38;2;230;242;236mYes (this session)\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 7) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 7) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[1;38;2;251;191;36m2)\x1b[0m\x1b[48;2;12;20;18m \x1b[38;2;230;242;236mYes, and remember this folder\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 8) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 8) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;248;113;113m3)\x1b[0m\x1b[48;2;12;20;18m \x1b[38;2;148;163;184mNo (Esc to exit)\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 9) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
-    frame = frame + "\x1b[" + i64_to_str(r + 9) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139mPress 1, 2, or 3 / Esc\x1b[0m"
-    print(frame + "\x1b[?2026l")
+    var sel: i64 = 0
+    if cwd != "/" { sel = 1 }
     var chosen: i64 = -1
+    print("\x1b[?25l\x1b[?1000h\x1b[?1006h")
     while chosen == -1 {
+        let cols: i64 = term_width()
+        if cols < 40 { cols = 80 }
+        let rows: i64 = term_height()
+        var mw: i64 = 64
+        if cols - 6 < mw { mw = cols - 6 }
+        if mw < 38 { mw = 38 }
+        var mpad: i64 = (cols - mw) / 2
+        if mpad < 2 { mpad = 2 }
+        let mp: str = "\x1b[" + i64_to_str(mpad + 1) + "G"
+        let bg: str = str_repeat(" ", mw)
+        var r: i64 = (rows / 2) - 5
+        if r < 3 { r = 3 }
+        var disp_cwd: str = cwd
+        if str_len(disp_cwd) > mw - 8 {
+            disp_cwd = "..." + str_slice(disp_cwd, str_len(disp_cwd) - (mw - 11), str_len(disp_cwd))
+        }
+        var warn_line: str = "nw can read files here and, with permission, edit/run."
+        if cwd == "/" {
+            warn_line = "Warning: root / is read-only — prefer a project folder."
+        }
+        var b0: str = "\x1b[48;2;12;20;18m"
+        var m0: str = "  "
+        if sel == 0 { b0 = "\x1b[48;2;20;44;36m"; m0 = "\x1b[38;2;52;211;153m▸ " }
+        var b1: str = "\x1b[48;2;12;20;18m"
+        var m1: str = "  "
+        if sel == 1 { b1 = "\x1b[48;2;20;44;36m"; m1 = "\x1b[38;2;251;191;36m▸ " }
+        var b2: str = "\x1b[48;2;12;20;18m"
+        var m2: str = "  "
+        if sel == 2 { b2 = "\x1b[48;2;46;20;22m"; m2 = "\x1b[38;2;248;113;113m▸ " }
+        var frame: str = "\x1b[?2026h" + dim_backdrop_frame(cols, rows)
+        frame = frame + "\x1b[" + i64_to_str(r) + ";1H" + mp + "\x1b[48;2;38;30;14m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;38;30;14m\x1b[1;38;2;251;191;36mConfirm folder trust\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r + 1) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r + 2) + ";1H" + mp + "\x1b[48;2;18;30;27m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r + 2) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;18;30;27m\x1b[1;38;2;45;212;191m" + disp_cwd + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r + 3) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r + 4) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r + 4) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;12;20;18m\x1b[38;2;148;163;184m" + warn_line + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r + 5) + ";1H" + mp + "\x1b[48;2;12;20;18m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r + 6) + ";1H" + mp + b0 + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r + 6) + ";" + i64_to_str(mpad + 2) + "H" + b0 + m0 + "\x1b[38;2;230;242;236mYes (this session)\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r + 7) + ";1H" + mp + b1 + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r + 7) + ";" + i64_to_str(mpad + 2) + "H" + b1 + m1 + "\x1b[38;2;230;242;236mYes, and remember this folder\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r + 8) + ";1H" + mp + b2 + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r + 8) + ";" + i64_to_str(mpad + 2) + "H" + b2 + m2 + "\x1b[38;2;248;113;113mNo (Esc to exit)\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r + 9) + ";1H" + mp + "\x1b[48;2;16;26;23m" + bg + "\x1b[0m"
+        frame = frame + "\x1b[" + i64_to_str(r + 9) + ";" + i64_to_str(mpad + 3) + "H\x1b[48;2;16;26;23m\x1b[38;2;100;116;139m↑/↓ move · Enter select · 1-3 jump · Esc exit\x1b[0m"
+        print(frame + "\x1b[?2026l")
         let k: str = read_key()
-        if k == "1" {
+        if k == "__UP__" || k == "k" || k == "K" {
+            sel = sel - 1
+            if sel < 0 { sel = 2 }
+        } else if k == "__DOWN__" || k == "j" || k == "J" {
+            sel = sel + 1
+            if sel > 2 { sel = 0 }
+        } else if k == "1" {
             chosen = 1
-        } else if k == "2" || (k == "__ENTER__" && cwd != "/") {
+        } else if k == "2" {
             fs_mkdir(config_dir())
             var old_t: str = ""
             if fs_exists(tfile) { old_t = fs_read(tfile) }
             fs_write(tfile, old_t + cwd + "\n")
             chosen = 1
-        } else if k == "__ENTER__" {
-            chosen = 1
         } else if k == "3" || k == "__ESC__" || k == "__CTRL_C__" || k == "q" || k == "Q" {
             chosen = 0
+        } else if k == "__ENTER__" || k == " " {
+            if sel == 0 {
+                chosen = 1
+            } else if sel == 1 {
+                fs_mkdir(config_dir())
+                var old_t: str = ""
+                if fs_exists(tfile) { old_t = fs_read(tfile) }
+                fs_write(tfile, old_t + cwd + "\n")
+                chosen = 1
+            } else {
+                chosen = 0
+            }
+        } else if str_starts_with(k, "__CLICK__:") {
+            let cp: [str] = str_split(k, ":")
+            if len(cp) >= 3 && str_is_i64(cp[1]) && str_is_i64(cp[2]) {
+                let cc: i64 = str_to_i64(cp[1])
+                let cr: i64 = str_to_i64(cp[2])
+                if cc >= mpad + 1 && cc <= mpad + mw {
+                    if cr == r + 6 { chosen = 1 }
+                    else if cr == r + 7 {
+                        fs_mkdir(config_dir())
+                        var old_t: str = ""
+                        if fs_exists(tfile) { old_t = fs_read(tfile) }
+                        fs_write(tfile, old_t + cwd + "\n")
+                        chosen = 1
+                    } else if cr == r + 8 { chosen = 0 }
+                }
+            }
         }
     }
-    print("\x1b[0m\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h")
+    print("\x1b[0m\x1b[2J\x1b[H\x1b[?25h\x1b[?1000h\x1b[?1006h")
     return chosen
 }
 

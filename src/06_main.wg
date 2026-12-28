@@ -205,6 +205,25 @@ fn cmd_repl(is_resume: i64) -> i64 {
             home_mode = 0
             print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
             replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            if nsb_b == "1" && sidebar_w(cols) > 0 {
+                let sact: str = sidebar_focus_loop(cols, rows)
+                if sact == "__CLOSE__" {
+                    set_cfg("sidebar", "0")
+                } else if sact == "__NEW__" {
+                    new_session_id()
+                    scroll_off = 0
+                    h_off = 0
+                } else if str_starts_with(sact, "__SWITCH__:") {
+                    let tsid: str = str_slice(sact, 11, str_len(sact))
+                    if str_len(tsid) > 0 && fs_exists(session_file(tsid)) {
+                        set_active_session(tsid)
+                        scroll_off = 0
+                        h_off = 0
+                    }
+                }
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            }
             skip_chrome = 0
             continue
         }
@@ -268,7 +287,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
             if len(cparts) >= 3 && str_is_i64(cparts[1]) && str_is_i64(cparts[2]) {
                 let ccol: i64 = str_to_i64(cparts[1])
                 let crow: i64 = str_to_i64(cparts[2])
-                if crow == 1 && ccol >= 1 && ccol <= 5 {
+                if crow == 1 && ccol >= 1 && ccol <= 6 {
                     let cur_sb: str = read_cfg("sidebar", "0")
                     var nsb: str = "1"
                     if cur_sb == "1" { nsb = "0" }
@@ -276,16 +295,57 @@ fn cmd_repl(is_resume: i64) -> i64 {
                     home_mode = 0
                     print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                     replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+                    if nsb == "1" && sidebar_w(cols) > 0 {
+                        let sact_c: str = sidebar_focus_loop(cols, rows)
+                        if sact_c == "__CLOSE__" {
+                            set_cfg("sidebar", "0")
+                        } else if sact_c == "__NEW__" {
+                            new_session_id()
+                            scroll_off = 0
+                            h_off = 0
+                        } else if str_starts_with(sact_c, "__SWITCH__:") {
+                            let tsid_c: str = str_slice(sact_c, 11, str_len(sact_c))
+                            if str_len(tsid_c) > 0 && fs_exists(session_file(tsid_c)) {
+                                set_active_session(tsid_c)
+                                scroll_off = 0
+                                h_off = 0
+                            }
+                        }
+                        print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
+                        replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+                    }
                     skip_chrome = 0
                     continue
                 }
                 let clk_sb: i64 = sidebar_w(cols)
                 if home_mode == 0 && clk_sb > 0 && ccol >= 1 && ccol <= clk_sb {
-                    if crow == 2 && ccol >= 18 {
+                    if crow == 2 && ccol >= clk_sb - 5 {
                         new_session_id()
                         scroll_off = 0
+                        h_off = 0
                         print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                         replay_session_viewport_h(active_session_id(), cols, rows, model, 0, 0)
+                        skip_chrome = 0
+                        continue
+                    }
+                    if crow == 2 && ccol < clk_sb - 5 {
+                        let sact_h: str = sidebar_focus_loop(cols, rows)
+                        if sact_h == "__CLOSE__" {
+                            set_cfg("sidebar", "0")
+                        } else if sact_h == "__NEW__" {
+                            new_session_id()
+                            scroll_off = 0
+                            h_off = 0
+                        } else if str_starts_with(sact_h, "__SWITCH__:") {
+                            let tsid_h: str = str_slice(sact_h, 11, str_len(sact_h))
+                            if str_len(tsid_h) > 0 && fs_exists(session_file(tsid_h)) {
+                                set_active_session(tsid_h)
+                                scroll_off = 0
+                                h_off = 0
+                            }
+                        }
+                        print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
+                        replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
                         skip_chrome = 0
                         continue
                     }
@@ -299,6 +359,7 @@ fn cmd_repl(is_resume: i64) -> i64 {
                     if crow == rows - 1 && ccol >= 11 {
                         new_session_id()
                         scroll_off = 0
+                        h_off = 0
                         print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                         replay_session_viewport_h(active_session_id(), cols, rows, model, 0, 0)
                         skip_chrome = 0
@@ -703,7 +764,25 @@ fn cmd_repl(is_resume: i64) -> i64 {
             var nsb2: str = "1"
             if cur_sb2 == "1" { nsb2 = "0" }
             set_cfg("sidebar", nsb2)
-            if home_mode == 0 {
+            home_mode = 0
+            print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
+            replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            if nsb2 == "1" && sidebar_w(cols) > 0 {
+                let sact2: str = sidebar_focus_loop(cols, rows)
+                if sact2 == "__CLOSE__" {
+                    set_cfg("sidebar", "0")
+                } else if sact2 == "__NEW__" {
+                    new_session_id()
+                    scroll_off = 0
+                    h_off = 0
+                } else if str_starts_with(sact2, "__SWITCH__:") {
+                    let tsid2: str = str_slice(sact2, 11, str_len(sact2))
+                    if str_len(tsid2) > 0 && fs_exists(session_file(tsid2)) {
+                        set_active_session(tsid2)
+                        scroll_off = 0
+                        h_off = 0
+                    }
+                }
                 print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
                 replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
             }
