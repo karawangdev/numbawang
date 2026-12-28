@@ -27,6 +27,9 @@ fn cmd_repl(is_resume: i64) -> i64 {
     var effort_str: str = read_cfg("effort", "medium")
     var save_str: str = save_pill_label()
     var cursor_row: i64 = 3
+    let repl_start_ms: i64 = time_ms()
+    var ms_tok_shown: i64 = 0
+    var ms_msg_shown: i64 = 0
     if is_resume == 1 && fs_exists(session_file(active_session_id())) {
         home_mode = 0
         let init_cols: i64 = term_width()
@@ -877,6 +880,35 @@ fn cmd_repl(is_resume: i64) -> i64 {
             cmd_outline(str_trim(str_slice(line, 9, str_len(line))))
         } else if str_starts_with(line, "/run ") {
             cmd_run(str_trim(str_slice(line, 5, str_len(line))))
+        } else if line == "/rotate" {
+            let rf_list: str = "◢,◣,◤,◥,◢,◣"
+            let rfs: [str] = str_split(rf_list, ",")
+            for rf in rfs {
+                let rmsg: str = "\r\x1b[2K  \x1b[48;2;20;36;31m\x1b[1;38;2;251;191;36m " + rf + " \x1b[0m \x1b[38;2;52;211;153mRotating the board...\x1b[0m"
+                proc_system("printf '%s' " + shell_quote(rmsg) + " >/dev/tty 2>/dev/null")
+                sleep_ms(70)
+            }
+            proc_system("printf '\\r\\x1b[2K' >/dev/tty 2>/dev/null")
+            if fs_exists("/tmp/nw_vp.key") { fs_remove("/tmp/nw_vp.key") }
+            if home_mode == 0 {
+                print("\x1b[2J\x1b[H\x1b[2;" + i64_to_str(rows - 6) + "r")
+                replay_session_viewport_h(active_session_id(), cols, rows, model, scroll_off, h_off)
+            }
+            print("  \x1b[48;2;20;44;36m\x1b[1;38;2;251;191;36m ✦ \x1b[0m \x1b[38;2;52;211;153mBoard rotated!\x1b[0m \x1b[38;2;148;163;184m(viewport cache cleared · 0 tok)\x1b[0m")
+        } else if line == "/numberwang" || line == "/spin" {
+            let nums: [str] = str_split("73,3.14159,404,376,1024,7,-1,2048,99,42,1337,88", ",")
+            let picked_n: str = nums[time_ms() % len(nums)]
+            let vd: i64 = (time_ms() / 7) % 3
+            var vtxt: str = "THAT'S NUMBAWANG!"
+            var vbg: str = "\x1b[48;2;20;44;36m\x1b[1;38;2;251;191;36m"
+            if vd == 1 {
+                vtxt = "Sorry, NOT Numberwang."
+                vbg = "\x1b[48;2;46;20;22m\x1b[1;38;2;248;113;113m"
+            } else if vd == 2 {
+                vtxt = "THAT'S WANGERNUMB!"
+                vbg = "\x1b[48;2;38;30;14m\x1b[1;38;2;251;191;36m"
+            }
+            print("  \x1b[48;2;20;36;31m\x1b[1;38;2;45;212;191m " + picked_n + " \x1b[0m  " + vbg + " " + vtxt + " \x1b[0m  \x1b[38;2;100;116;139m(0 tok)\x1b[0m")
         } else if line == "/tool list" || line == "/tools" || line == "/tool" {
             cmd_tool_list()
         } else if line == "/prove" {
@@ -901,6 +933,17 @@ fn cmd_repl(is_resume: i64) -> i64 {
                 scroll_off = 0
                 replay_session_viewport(active_session_id(), cols, rows, model, 0)
             }
+            if ms_tok_shown == 0 && session_saved_tok() >= 10000 {
+                ms_tok_shown = 1
+                print("  \x1b[48;2;38;30;14m\x1b[1;38;2;251;191;36m ★ Bonus Round \x1b[0m \x1b[38;2;52;211;153m10k+ tokens saved this session!\x1b[0m")
+            }
+            if ms_msg_shown == 0 && fs_exists(session_file(active_session_id())) {
+                let lc_s: str = str_trim(proc_capture("wc -l < " + shell_quote(session_file(active_session_id())) + " 2>/dev/null"))
+                if str_is_i64(lc_s) && str_to_i64(lc_s) >= 100 {
+                    ms_msg_shown = 1
+                    print("  \x1b[48;2;38;30;14m\x1b[1;38;2;251;191;36m ★ Century Round \x1b[0m \x1b[38;2;52;211;153m" + lc_s + " messages in this session!\x1b[0m")
+                }
+            }
         }
     }
     proc_system("stty echo < /dev/tty 2>/dev/null")
@@ -915,14 +958,34 @@ fn cmd_repl(is_resume: i64) -> i64 {
         proc_system("printf '%s' " + shell_quote(resume_cmd) + " | pbcopy 2>/dev/null || true")
         copied_note = "  \x1b[38;2;100;116;139m(copied — Cmd+V)\x1b[0m"
     }
-    let q_idx: i64 = time_ms() % 6
+    let elapsed_ms: i64 = time_ms() - repl_start_ms
+    let saved_exit: i64 = session_saved_tok()
+    let bin_kb_s: str = str_trim(proc_capture("b=$(command -v nw 2>/dev/null); [ -n \"$b\" ] && sz=$(stat -f%z \"$b\" 2>/dev/null) && echo $((sz / 1024)) || echo 376"))
+    var bin_kb: str = "376"
+    if str_is_i64(bin_kb_s) && str_to_i64(bin_kb_s) > 0 { bin_kb = bin_kb_s }
+    let hr_s: str = str_trim(proc_capture("date +%H 2>/dev/null"))
+    var hr_now: i64 = 12
+    if str_is_i64(hr_s) { hr_now = str_to_i64(hr_s) }
     var quote: str = "That's NumbaWang! See you on the next round."
-    if q_idx == 0 { quote = "Hope we helped you become NumbaWang!" }
-    else if q_idx == 1 { quote = "That's NumbaWang! See you on the next round." }
-    else if q_idx == 2 { quote = "Stay sharp, stay #1 — ship it!" }
-    else if q_idx == 3 { quote = "~250 KB of pure Wang, signing off." }
-    else if q_idx == 4 { quote = "Rotate the board! Catch you next session." }
-    else { quote = "Another round, another #1. Back soon!" }
+    if has_sess == 0 && elapsed_ms < 15000 {
+        quote = "Quick round! Wangernumb awaits."
+    } else if saved_exit >= 500 {
+        quote = "Colosson approves! ~" + i64_to_str(saved_exit) + " tok saved this session."
+    } else if hr_now >= 0 && hr_now < 5 {
+        quote = "Even Julie and Simon are asleep. Push & rest!"
+    } else {
+        let q_idx: i64 = time_ms() % 10
+        if q_idx == 0 { quote = "Hope we helped you become NumbaWang!" }
+        else if q_idx == 1 { quote = "That's NumbaWang! See you on the next round." }
+        else if q_idx == 2 { quote = "Stay sharp, stay #1 — ship it!" }
+        else if q_idx == 3 { quote = "~" + bin_kb + " KB of pure Wang, signing off." }
+        else if q_idx == 4 { quote = "Let's rotate the board! Catch you next session." }
+        else if q_idx == 5 { quote = "Another round, another #1. Back soon!" }
+        else if q_idx == 6 { quote = "Wait — that's Wangernumb! See you next round." }
+        else if q_idx == 7 { quote = "No, 42 is NOT Numberwang. Try 43." }
+        else if q_idx == 8 { quote = "That's Numberwang — and the tests agree." }
+        else { quote = "Pure Wang, zero bloat. Good game!" }
+    }
     print("")
     print("  \x1b[38;2;45;212;191m    ██  ██     ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumba\x1b[38;2;52;211;153mWang\x1b[0m  \x1b[38;2;100;116;139mv0.0.5\x1b[0m")
     print("  \x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m   \x1b[38;2;148;163;184m" + quote + "\x1b[0m")

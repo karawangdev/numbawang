@@ -133,12 +133,12 @@ fn cmd_tool_list() -> i64 {
 }
 
 fn cmd_prove(cmd: str) -> i64 {
-    print("Proving: " + cmd)
+    print("  \x1b[38;2;148;163;184mProving:\x1b[0m " + cmd)
     let rc: i64 = proc_system(cmd)
     if rc == 0 {
-        print("NUMBAWANG! Proof passed.")
+        print("  \x1b[48;2;20;44;36m\x1b[1;38;2;251;191;36m ★ THAT'S NUMBAWANG! \x1b[0m \x1b[38;2;52;211;153mProof passed.\x1b[0m")
     } else {
-        print("PROOF FAILED (exit " + i64_to_str(rc) + "). Fix before claiming done.")
+        print("  \x1b[48;2;46;20;22m\x1b[1;38;2;248;113;113m NOT NUMBAWANG \x1b[0m \x1b[38;2;148;163;184mProof failed (exit " + i64_to_str(rc) + "). Fix before claiming done.\x1b[0m")
     }
     return rc
 }
@@ -157,7 +157,7 @@ fn print_tui_header() -> i64 {
         let sp: str = str_repeat(" ", gap)
         print("  \x1b[38;2;45;212;191m     ██  ██      ▄██ \x1b[0m   \x1b[1;38;2;230;242;236mNumbaWang\x1b[0m  \x1b[38;2;251;191;36mv0.0.5\x1b[0m      " + sp + "\x1b[38;2;31;47;42m╭────────────────────────────╮\x1b[0m")
         print("  \x1b[38;2;52;211;153m  ██████████  ▄████ \x1b[0m   \x1b[38;2;148;163;184mself-compiling harness\x1b[0m  " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;52;211;153m●\x1b[0m \x1b[1;38;2;226;232;240m" + model + "\x1b[0m" + str_repeat(" ", 24 - str_len(model)) + " \x1b[38;2;31;47;42m│\x1b[0m")
-        print("  \x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m   \x1b[38;2;100;116;139mpure Wang · ~250 KB\x1b[0m     " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;100;116;139mmode:\x1b[0m \x1b[38;2;251;191;36m" + mode_str + "\x1b[0m" + str_repeat(" ", 20 - str_len(mode_str)) + " \x1b[38;2;31;47;42m│\x1b[0m")
+        print("  \x1b[38;2;16;185;129m    ██  ██      ██  \x1b[0m   \x1b[38;2;100;116;139mpure Wang · native\x1b[0m      " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;100;116;139mmode:\x1b[0m \x1b[38;2;251;191;36m" + mode_str + "\x1b[0m" + str_repeat(" ", 20 - str_len(mode_str)) + " \x1b[38;2;31;47;42m│\x1b[0m")
         print("  \x1b[38;2;5;150;105m ██████████    ██   \x1b[0m   \x1b[38;2;52;211;153m\"That's NumbaWang!\"\x1b[0m     " + sp + "\x1b[38;2;31;47;42m│\x1b[0m \x1b[38;2;148;163;184m/setup  /models  /compact\x1b[0m  \x1b[38;2;31;47;42m│\x1b[0m")
         print("  \x1b[38;2;251;191;36m   ██  ██   ▄██████ \x1b[0m                           " + sp + "\x1b[38;2;31;47;42m╰────────────────────────────╯\x1b[0m")
     } else if cols >= 64 {

@@ -491,6 +491,14 @@ fn try_zero_token_reflex(prompt: str) -> i64 {
     if str_contains(lp, ".") || str_contains(lp, "/") || str_contains(lp, "(") || str_contains(lp, "{") {
         has_tech = 1
     }
+    if lp == "numberwang?" || lp == "is this numberwang?" || lp == "is that numberwang?" || lp == "is it numberwang?" || lp == "numbawang?" || lp == "is this numbawang?" {
+        let nv: i64 = time_ms() % 3
+        var nr: str = "THAT'S NUMBAWANG! Congratulations!"
+        if nv == 1 { nr = "Sorry, that's NOT Numberwang. Let's rotate the board!" }
+        else if nv == 2 { nr = "Wait... that's WANGERNUMB!" }
+        print("  \x1b[48;2;20;36;31m\x1b[1;38;2;251;191;36m 0 tok \x1b[0m \x1b[38;2;52;211;153m" + nr + "\x1b[0m")
+        return log_zero_tok(prompt, nr)
+    }
     if has_tech == 0 && str_len(lp) <= 24 {
         let thanks_set: str = ",ok,oke,okay,sip,siap,mantap,mantul,keren,gokil,cakep,bagus,jos,nice,cool,good,great,awesome,perfect,done,thanks,thank you,thanks a lot,thx,ty,tysm,makasih,makasih ya,makasih banyak,terimakasih,terima kasih,terima kasih banyak,hatur nuhun,nuhun,matur nuwun,suwun,gracias,muchas gracias,arigato,arigatou,domo,got it,sip lah,mantap jiwa,gg,wp,noted,oke sip,ok sip,sip dah,oke deh,gas,gass,"
         let greet_set: str = ",hi,hello,hey,hii,hiii,halo,halllo,hai,hay,yo,yoo,p,pp,tes,test,testing,ping,hola,ohayo,konnichiwa,sampurasun,oy,oi,sup,wassup,whatsup,pagi,siang,sore,malam,gm,gn,good morning,good night,"
@@ -697,7 +705,14 @@ fn stream_chat_post(url: str, body: str, api_key: str, model: str, label: str, i
             let el_s: i64 = el_ms / 1000
             let el_d: i64 = (el_ms % 1000) / 100
             var st_lbl: str = "thinking"
-            if suppress_echo == 1 { st_lbl = "calling tool" }
+            if suppress_echo == 1 {
+                st_lbl = "calling tool"
+            } else {
+                let s_phase: i64 = (tick / 12) % 4
+                if s_phase == 1 { st_lbl = "checking the board" }
+                else if s_phase == 2 { st_lbl = "consulting Colosson" }
+                else if s_phase == 3 { st_lbl = "checking Wangernumb" }
+            }
             let sp_line: str = "\r\x1b[2K  \x1b[48;2;20;36;31m\x1b[38;2;251;191;36m #" + i64_to_str(num) + " \x1b[0m \x1b[38;2;52;211;153m" + st_lbl + "\x1b[0m \x1b[38;2;100;116;139m· " + label + " · " + i64_to_str(el_s) + "." + i64_to_str(el_d) + "s  ·  Ctrl+C to interrupt\x1b[0m"
             proc_system("printf '%s' " + shell_quote(sp_line) + " >/dev/tty 2>/dev/null")
         }

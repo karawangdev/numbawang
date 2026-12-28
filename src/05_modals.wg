@@ -232,6 +232,14 @@ fn render_home_screen(cols: i64, rows: i64, sid: str, mode_str: str, model: str,
     if mid_r < 3 { mid_r = 3 }
 
     var badge_txt: str = " ✦ v0.0.5 · Ctrl+B sidebar · / commands "
+    let b_today: str = today_ymd()
+    if str_ends_with(b_today, "-01-01") {
+        badge_txt = " ✦ Happy New Round · That's NumbaWang! "
+    } else if str_ends_with(b_today, "-10-10") {
+        badge_txt = " ✦ 10/10 — Pure Numberwang Day! "
+    } else if str_ends_with(b_today, "-12-31") {
+        badge_txt = " ✦ Final Round of the Year · Rotate the Board! "
+    }
     if str_len(badge_txt) > cols - 4 { badge_txt = " ✦ v0.0.5 · / commands " }
     var bpad: i64 = (cols - vis_len(badge_txt)) / 2
     if bpad < 2 { bpad = 2 }
@@ -486,7 +494,7 @@ fn confirm_action_modal(label: str) -> i64 {
 }
 
 fn cmd_palette(initial_filter: str, anchor_row: i64, anchor_col: i64, box_w: i64) -> str {
-    let items: str = "/sidebar|Toggle left sessions sidebar (≡ / Ctrl+B)\n/stats|Token usage & savings dashboard\n/find|Search messages & jump to date\n/export|Export active session to Markdown\n/diff|Review colored git diff (+ rewind)\n/trace|Toggle expand/collapse tool trace\n/icons|Toggle unicode / Nerd Font icons\n/apple|Use Apple Foundation Models (on-device)\n/assist|Toggle local token saver (fm / ollama)\n/refine|Refine prompt with local model\n/copilot|Login GitHub Copilot provider (OAuth)\n/rewind|Undo last file edit/write\n/memory|View/edit learned preferences\n/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|Pick or switch active provider models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/help|Show command summary modal\n/clear|Clear screen\n/quit|Exit NumbaWang"
+    let items: str = "/sidebar|Toggle left sessions sidebar (≡ / Ctrl+B)\n/stats|Token usage & savings dashboard\n/find|Search messages & jump to date\n/export|Export active session to Markdown\n/diff|Review colored git diff (+ rewind)\n/trace|Toggle expand/collapse tool trace\n/icons|Toggle unicode / Nerd Font icons\n/apple|Use Apple Foundation Models (on-device)\n/assist|Toggle local token saver (fm / ollama)\n/refine|Refine prompt with local model\n/copilot|Login GitHub Copilot provider (OAuth)\n/rewind|Undo last file edit/write\n/memory|View/edit learned preferences\n/skills|Toggle SKILL.md skills (krwg-tools)\n/copy|Copy last code block to clipboard\n/setup|Configure provider & API key\n/profiles|Manage saved provider profiles\n/models|Pick or switch active provider models\n/model|Show or switch active model\n/mode|Cycle ask / auto-edit / yolo\n/effort|Cycle low / medium / high\n/new|Start a new chat session\n/sessions|Manage & switch conversations\n/resume|Resume a session by ID\n/compact|Compact session to 12 msgs\n/tools|List compiled native tools\n/prove|Run proof-first test command\n/read|Read a file into context\n/outline|Show Wang AST outline\n/run|Execute a shell command\n/rotate|Rotate the board & refresh viewport\n/numberwang|Spin a random Numberwang verdict (0 tok)\n/mouse|Enable clickable footer pills\n/status|Show active model & session\n/help|Show command summary modal\n/clear|Clear screen\n/quit|Exit NumbaWang"
     let rows_list: [str] = str_split(items, "\n")
     var filt: str = initial_filter
     var sel: i64 = 0
